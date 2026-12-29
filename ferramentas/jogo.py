@@ -3,10 +3,15 @@
   ... checar arq.gd [...]          verifica sintaxe e tipos dos scripts
   ... testar area [area...]        roda testes/teste_<area>.gd sem janela
   ... foto saida.png chave=valor   captura de tela real (ver jogo/testes/foto.gd)
+  ... desempenho [chave=valor]     FPS em 1920x1080 de dia e de noite, sozinho na fila (ver jogo/testes/desempenho.gd)
   ... blender script.py [args]     Blender sem janela
+  testar, foto e desempenho aceitam, para não tropeçar em arquivo que outro agente ainda está gravando:
+      --gravado          usa só o que já está em commit
+      --so=pasta[,...]   o que está em commit + as SUAS pastas de jogo/ como estão agora (ex.: --so=vida)
+      (jogo/testes vai sempre como está agora; recurso novo precisa de `importar` antes)
   ... salvar "mensagem" caminhos   commit só dos caminhos dados (relativos a D:/pmsp)
 """
-import contextlib, msvcrt, os, pathlib, re, subprocess, sys, time
+import collections, contextlib, msvcrt, os, pathlib, re, subprocess, sys, time
 
 RAIZ = pathlib.Path("D:/pmsp")
 F = pathlib.Path("D:/pmsp_ferramentas")
@@ -33,7 +38,7 @@ def vaga(*opcoes):
                 f.close()
                 continue
             try:
-                yield
+                yield nome
             finally:
                 f.seek(0)
                 msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
@@ -58,7 +63,14 @@ def rodar(cmd, tempo, ignorar=r"^\s*$", manter=None, linhas=120):
     texto = [l for l in saida.decode("utf8", "replace").splitlines() if not re.search(ignorar, l)]
     if manter:
         texto = [l for l in texto if re.search(manter, l, re.I)]
-    print("\n".join(texto[-linhas:]))
+    # Erro repetido a cada quadro esconderia o resto: cada linha igual sai no máximo 2 vezes.
+    vezes = collections.Counter()
+    unicas = []
+    for l in texto:
+        vezes[l] += 1
+        if vezes[l] <= 2:
+            unicas.append(l)
+    print("\n".join(unicas[-linhas:]))
     if cod == 124:
         print(f"TEMPO ESGOTADO ({tempo}s)")
     return cod
@@ -66,6 +78,32 @@ def rodar(cmd, tempo, ignorar=r"^\s*$", manter=None, linhas=120):
 
 BANNER = r"^\s*$|^(Godot Engine|Vulkan|D3D12|OpenGL)"
 PROJ = ["--path", str(RAIZ / "jogo")]
+
+
+def espelhar(de, para):
+    r = subprocess.run(["robocopy", str(de), str(para), "/MIR", "/R:2", "/W:1", "/NFL", "/NDL", "/NJH", "/NJS", "/NP"], capture_output=True)
+    if r.returncode >= 8:
+        sys.exit(f"não copiou {de}: " + r.stdout.decode("cp850", "replace"))
+
+
+def projeto(nome_vaga, a):
+    """Devolve (--path ..., resto dos argumentos). Com --gravado/--so monta uma cópia própria da vaga, com índice
+    do git separado: não encosta na pasta de trabalho nem no índice compartilhado."""
+    so = [p for x in a if x.startswith("--so=") for p in x[5:].split(",") if p]
+    resto = [x for x in a if x != "--gravado" and not x.startswith("--so=")]
+    if len(resto) == len(a):
+        return PROJ, a
+    copia = F / "isolado" / nome_vaga
+    copia.mkdir(parents=True, exist_ok=True)
+    amb = dict(os.environ, GIT_DIR=str(RAIZ / ".git"), GIT_WORK_TREE=str(copia), GIT_INDEX_FILE=str(F / "isolado" / (nome_vaga + ".indice")))
+    for g in (["read-tree", "--reset", "-u", "HEAD"], ["clean", "-fdxq", "-e", ".godot"]):
+        subprocess.run(["git", *g], cwd=copia, env=amb, check=True)
+    for pasta in [".godot", "testes", *so]:
+        origem = RAIZ / "jogo" / pasta
+        if not origem.is_dir():
+            sys.exit(f"--so: não existe a pasta jogo/{pasta}")
+        espelhar(origem, copia / "jogo" / pasta)
+    return ["--path", str(copia / "jogo")], resto
 
 
 def main():
@@ -87,13 +125,21 @@ def main():
                 print("checado", arq)
         sys.exit(0)
     elif cmd == "testar":
-        with vaga("godot1", "godot2"):
-            sys.exit(rodar([GODOT, "--headless", "--fixed-fps", "60", *PROJ, "res://testes/executor.tscn", "--", "--sem-menu", *a], 170, BANNER))
+        with vaga("godot1", "godot2") as v:
+            proj, a = projeto(v, a)
+            sys.exit(rodar([GODOT, "--headless", "--fixed-fps", "60", *proj, "res://testes/executor.tscn", "--", "--sem-menu", *a], 170, BANNER))
     elif cmd == "foto":
         saida = str(pathlib.Path(a[0]).resolve()).replace("\\", "/")
-        with vaga("godot1", "godot2"):
-            sys.exit(rodar([GODOT, *PROJ, "--audio-driver", "Dummy", "--windowed", "--resolution", "1280x720", "--position",
+        with vaga("godot1", "godot2") as v:
+            proj, a = projeto(v, a)
+            sys.exit(rodar([GODOT, *proj, "--audio-driver", "Dummy", "--windowed", "--resolution", "1280x720", "--position",
                             "6000,6000", "res://testes/foto.tscn", "--", "--sem-menu", "saida=" + saida, *a[1:]], 100, BANNER, None, 40))
+    elif cmd == "desempenho":
+        saida = str(RAIZ / "capturas/desempenho").replace("\\", "/")
+        with vaga("godot1") as v, vaga("godot2"), vaga("blender1"):
+            proj, a = projeto(v, a)
+            sys.exit(rodar([GODOT, *proj, "--audio-driver", "Dummy", "--windowed", "--resolution", "1920x1080", "--position",
+                            "6000,6000", "res://testes/desempenho.tscn", "--", "--sem-menu", "saida=" + saida, *a], 100, BANNER, None, 60))
     elif cmd == "blender":
         with vaga("blender1"):
             sys.exit(rodar([BLENDER, "-b", "--factory-startup", "-P", str(pathlib.Path(a[0]).resolve()), "--", *a[1:]], 280,

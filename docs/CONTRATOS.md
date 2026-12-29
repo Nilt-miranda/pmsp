@@ -36,6 +36,9 @@ Cada sistema é um autoload com assinaturas já escritas em `jogo/<pasta>/<nome>
 - **Tempo nos testes** (28/12): `testar` roda com passo fixo, o mais rápido que o PC conseguir: 2 s de jogo levam milésimos. Espere por condição (`await ate(func(): return ..., segundos)`), quadros ou `create_timer`; nunca por `Time.get_ticks_msec()`. Cada teste tem 90 s reais (`limite_segundos`).
 - **Dados do usuário** (28/12): pelo `jogo.py`, `user://` fica em `D:/pmsp_ferramentas/dados_usuario`, não em C:.
 - **Tecla C = `equipe`** (28/12): conversa com os colegas e rumo da viatura, do `quartel`. Hora extra e serviço extra são pagos pelo `quartel`; salário mensal é do `rotina`.
+- **Som** (28/12, `carreira`): ids em `jogo/audio/LISTA.md`. `Audio.tocar(id, pos)` avulso; laço sem nó: `tocar`/`parar(id)`; preso a um nó: `Audio.anexar(id, no)`; motor: `Audio.rotacao(player, rpm, carga)` a cada quadro. Ambiente de rua e de interiores toca sozinho.
+- **NPC, acréscimos** (28/12, `npcs`): `levantar()`, `ponto_mao()`, sinais `escapou()` e `estado_mudou(novo)`; `fugir_de` aceita posição ou nó; ficha com `reacao_forcada`, `sinais`, `oficio`, `aparencia`; `itens` é lista de textos com os ids ilícitos da `abordagem`.
+- **Não derrubar os outros** (28/12): o seu `.gd` principal é carregado por todo mundo. Grave primeiro os arquivos que ele usa e só depois o que faz `preload`; faça commit da versão que carrega assim que ela existir. Para testar sem depender do que os outros estão gravando: `jogo.py testar <area> --so=<sua_pasta>` (commit + suas pastas) ou `--gravado` (só commit). Vale também para `foto` e `desempenho`.
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.
