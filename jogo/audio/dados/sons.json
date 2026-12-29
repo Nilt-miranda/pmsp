@@ -1,0 +1,803 @@
+{
+ "sons": {
+  "passo_asfalto": {
+   "arquivos": [
+    "passo_asfalto_1.wav",
+    "passo_asfalto_2.wav",
+    "passo_asfalto_3.wav",
+    "passo_asfalto_4.wav",
+    "passo_asfalto_5.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 22.0,
+   "tamanho": 3.0,
+   "tom": 0.06
+  },
+  "passo_piso": {
+   "arquivos": [
+    "passo_piso_1.wav",
+    "passo_piso_2.wav",
+    "passo_piso_3.wav",
+    "passo_piso_4.wav",
+    "passo_piso_5.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 22.0,
+   "tamanho": 3.0,
+   "tom": 0.06
+  },
+  "passo_grama": {
+   "arquivos": [
+    "passo_grama_1.wav",
+    "passo_grama_2.wav",
+    "passo_grama_3.wav",
+    "passo_grama_4.wav",
+    "passo_grama_5.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 18.0,
+   "tamanho": 3.0,
+   "tom": 0.06
+  },
+  "porta": {
+   "arquivos": [
+    "porta_1.wav",
+    "porta_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -6.0,
+   "alcance": 25.0,
+   "tamanho": 4.0,
+   "tom": 0.04
+  },
+  "porta_carro": {
+   "arquivos": [
+    "porta_carro_1.wav",
+    "porta_carro_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -4.0,
+   "alcance": 35.0,
+   "tamanho": 5.0,
+   "tom": 0.04
+  },
+  "portao": {
+   "arquivos": [
+    "portao.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -4.0,
+   "alcance": 45.0,
+   "tamanho": 6.0,
+   "tom": 0.03
+  },
+  "chaves": {
+   "arquivos": [
+    "chaves_1.wav",
+    "chaves_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 12.0,
+   "tamanho": 2.5,
+   "tom": 0.05
+  },
+  "algema": {
+   "arquivos": [
+    "algema_1.wav",
+    "algema_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -5.0,
+   "alcance": 20.0,
+   "tamanho": 3.0,
+   "tom": 0.03
+  },
+  "papel": {
+   "arquivos": [
+    "papel_1.wav",
+    "papel_2.wav",
+    "papel_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.06
+  },
+  "carimbo": {
+   "arquivos": [
+    "carimbo.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -6.0,
+   "alcance": 14.0,
+   "tamanho": 3.0,
+   "tom": 0.03
+  },
+  "talher": {
+   "arquivos": [
+    "talher_1.wav",
+    "talher_2.wav",
+    "talher_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 14.0,
+   "tamanho": 2.5,
+   "tom": 0.05
+  },
+  "xicara": {
+   "arquivos": [
+    "xicara_1.wav",
+    "xicara_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -9.0,
+   "alcance": 14.0,
+   "tamanho": 2.5,
+   "tom": 0.05
+  },
+  "comer": {
+   "arquivos": [
+    "comer_1.wav",
+    "comer_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.05
+  },
+  "beber": {
+   "arquivos": [
+    "beber.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.04
+  },
+  "maquina_cartao": {
+   "arquivos": [
+    "maquina_cartao.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 12.0,
+   "tamanho": 2.5,
+   "tom": 0.0
+  },
+  "cafe_maquina": {
+   "arquivos": [
+    "cafe_maquina.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 16.0,
+   "tamanho": 3.0,
+   "tom": 0.03
+  },
+  "chapa": {
+   "arquivos": [
+    "chapa.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 14.0,
+   "tamanho": 3.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "chuveiro": {
+   "arquivos": [
+    "chuveiro.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 14.0,
+   "tamanho": 3.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "ferro_academia": {
+   "arquivos": [
+    "ferro_academia_1.wav",
+    "ferro_academia_2.wav",
+    "ferro_academia_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 28.0,
+   "tamanho": 4.0,
+   "tom": 0.06
+  },
+  "esteira": {
+   "arquivos": [
+    "esteira.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 18.0,
+   "tamanho": 3.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "bola_sinuca": {
+   "arquivos": [
+    "bola_sinuca_1.wav",
+    "bola_sinuca_2.wav",
+    "bola_sinuca_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 18.0,
+   "tamanho": 3.0,
+   "tom": 0.05
+  },
+  "bola_cacapa": {
+   "arquivos": [
+    "bola_cacapa.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -6.0,
+   "alcance": 18.0,
+   "tamanho": 3.0,
+   "tom": 0.04
+  },
+  "vidro_quebrando": {
+   "arquivos": [
+    "vidro_quebrando.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 0.0,
+   "alcance": 70.0,
+   "tamanho": 8.0,
+   "tom": 0.04
+  },
+  "motor_partida": {
+   "arquivos": [
+    "motor_partida.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -6.0,
+   "alcance": 40.0,
+   "tamanho": 6.0,
+   "tom": 0.03
+  },
+  "buzina": {
+   "arquivos": [
+    "buzina.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 0.0,
+   "alcance": 120.0,
+   "tamanho": 14.0,
+   "tom": 0.02
+  },
+  "buzina_moto": {
+   "arquivos": [
+    "buzina_moto.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -2.0,
+   "alcance": 100.0,
+   "tamanho": 12.0,
+   "tom": 0.02
+  },
+  "batida": {
+   "arquivos": [
+    "batida_1.wav",
+    "batida_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 2.0,
+   "alcance": 120.0,
+   "tamanho": 14.0,
+   "tom": 0.06
+  },
+  "freada": {
+   "arquivos": [
+    "freada.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -6.0,
+   "alcance": 80.0,
+   "tamanho": 9.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "sirene_wail": {
+   "arquivos": [
+    "sirene_wail.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 2.0,
+   "alcance": 320.0,
+   "tamanho": 26.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "sirene_yelp": {
+   "arquivos": [
+    "sirene_yelp.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 2.0,
+   "alcance": 320.0,
+   "tamanho": 26.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "radio_abre": {
+   "arquivos": [
+    "radio_abre_1.wav",
+    "radio_abre_2.wav"
+   ],
+   "barramento": "Radio",
+   "db": -6.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.02
+  },
+  "radio_fecha": {
+   "arquivos": [
+    "radio_fecha_1.wav",
+    "radio_fecha_2.wav"
+   ],
+   "barramento": "Radio",
+   "db": -6.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.02
+  },
+  "radio_chamada": {
+   "arquivos": [
+    "radio_chamada.wav"
+   ],
+   "barramento": "Radio",
+   "db": -6.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.0
+  },
+  "radio_erro": {
+   "arquivos": [
+    "radio_erro.wav"
+   ],
+   "barramento": "Radio",
+   "db": -8.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.0
+  },
+  "radio_tecla": {
+   "arquivos": [
+    "radio_tecla.wav"
+   ],
+   "barramento": "Radio",
+   "db": -8.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.03
+  },
+  "radio_chiado": {
+   "arquivos": [
+    "radio_chiado_1.wav",
+    "radio_chiado_2.wav"
+   ],
+   "barramento": "Radio",
+   "db": -8.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.03
+  },
+  "radio_bipe": {
+   "arquivos": [
+    "radio_bipe.wav"
+   ],
+   "barramento": "Radio",
+   "db": -8.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.0
+  },
+  "radio_fundo": {
+   "arquivos": [
+    "radio_fundo.wav"
+   ],
+   "barramento": "Radio",
+   "db": -22.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "tiro_pistola": {
+   "arquivos": [
+    "tiro_pistola_1.wav",
+    "tiro_pistola_2.wav",
+    "tiro_pistola_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 6.0,
+   "alcance": 350.0,
+   "tamanho": 32.0,
+   "tom": 0.03
+  },
+  "tiro_revolver": {
+   "arquivos": [
+    "tiro_revolver_1.wav",
+    "tiro_revolver_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 6.0,
+   "alcance": 350.0,
+   "tamanho": 32.0,
+   "tom": 0.03
+  },
+  "tiro_fuzil": {
+   "arquivos": [
+    "tiro_fuzil_1.wav",
+    "tiro_fuzil_2.wav",
+    "tiro_fuzil_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 8.0,
+   "alcance": 500.0,
+   "tamanho": 42.0,
+   "tom": 0.03
+  },
+  "tiro_longe": {
+   "arquivos": [
+    "tiro_longe_1.wav",
+    "tiro_longe_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": 0.0,
+   "alcance": 600.0,
+   "tamanho": 60.0,
+   "tom": 0.05
+  },
+  "clique_vazio": {
+   "arquivos": [
+    "clique_vazio.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.03
+  },
+  "recarga_pistola": {
+   "arquivos": [
+    "recarga_pistola.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -7.0,
+   "alcance": 14.0,
+   "tamanho": 3.0,
+   "tom": 0.02
+  },
+  "recarga_fuzil": {
+   "arquivos": [
+    "recarga_fuzil.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -6.0,
+   "alcance": 16.0,
+   "tamanho": 3.0,
+   "tom": 0.02
+  },
+  "sacar_arma": {
+   "arquivos": [
+    "sacar_arma.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -10.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.04
+  },
+  "arma_guardar": {
+   "arquivos": [
+    "arma_guardar.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -11.0,
+   "alcance": 10.0,
+   "tamanho": 2.5,
+   "tom": 0.04
+  },
+  "capsula": {
+   "arquivos": [
+    "capsula_1.wav",
+    "capsula_2.wav",
+    "capsula_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -14.0,
+   "alcance": 10.0,
+   "tamanho": 2.0,
+   "tom": 0.08
+  },
+  "impacto_bala": {
+   "arquivos": [
+    "impacto_bala_1.wav",
+    "impacto_bala_2.wav",
+    "impacto_bala_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -2.0,
+   "alcance": 50.0,
+   "tamanho": 6.0,
+   "tom": 0.08
+  },
+  "soco": {
+   "arquivos": [
+    "soco_1.wav",
+    "soco_2.wav",
+    "soco_3.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -3.0,
+   "alcance": 25.0,
+   "tamanho": 4.0,
+   "tom": 0.07
+  },
+  "bloqueio": {
+   "arquivos": [
+    "bloqueio_1.wav",
+    "bloqueio_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -5.0,
+   "alcance": 22.0,
+   "tamanho": 4.0,
+   "tom": 0.07
+  },
+  "queda": {
+   "arquivos": [
+    "queda_1.wav",
+    "queda_2.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -3.0,
+   "alcance": 25.0,
+   "tamanho": 4.0,
+   "tom": 0.05
+  },
+  "celular_toque": {
+   "arquivos": [
+    "celular_toque.wav"
+   ],
+   "barramento": "Interface",
+   "db": -6.0,
+   "alcance": 12.0,
+   "tamanho": 3.0,
+   "tom": 0.0
+  },
+  "celular_vibra": {
+   "arquivos": [
+    "celular_vibra.wav"
+   ],
+   "barramento": "Interface",
+   "db": -8.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.0
+  },
+  "notificacao": {
+   "arquivos": [
+    "notificacao.wav"
+   ],
+   "barramento": "Interface",
+   "db": -6.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.0
+  },
+  "notificacao_ruim": {
+   "arquivos": [
+    "notificacao_ruim.wav"
+   ],
+   "barramento": "Interface",
+   "db": -6.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.0
+  },
+  "promocao": {
+   "arquivos": [
+    "promocao.wav"
+   ],
+   "barramento": "Interface",
+   "db": -5.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.0
+  },
+  "ui_foco": {
+   "arquivos": [
+    "ui_foco.wav"
+   ],
+   "barramento": "Interface",
+   "db": -8.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.03
+  },
+  "ui_ok": {
+   "arquivos": [
+    "ui_ok.wav"
+   ],
+   "barramento": "Interface",
+   "db": -8.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.02
+  },
+  "ui_erro": {
+   "arquivos": [
+    "ui_erro.wav"
+   ],
+   "barramento": "Interface",
+   "db": -10.0,
+   "alcance": 8.0,
+   "tamanho": 2.0,
+   "tom": 0.0
+  },
+  "ambiente_dia": {
+   "arquivos": [
+    "ambiente_dia.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -12.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "ambiente_noite": {
+   "arquivos": [
+    "ambiente_noite.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -12.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "grilo": {
+   "arquivos": [
+    "grilo.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -24.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "cachorro_longe": {
+   "arquivos": [
+    "cachorro_longe_1.wav",
+    "cachorro_longe_2.wav",
+    "cachorro_longe_3.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -20.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.08
+  },
+  "ambiente_bar": {
+   "arquivos": [
+    "ambiente_bar.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -12.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "ambiente_padaria": {
+   "arquivos": [
+    "ambiente_padaria.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -14.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "ambiente_academia": {
+   "arquivos": [
+    "ambiente_academia.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -14.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "ambiente_interno": {
+   "arquivos": [
+    "ambiente_interno.wav"
+   ],
+   "barramento": "Ambiente",
+   "db": -20.0,
+   "alcance": 0.0,
+   "tamanho": 0.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "motor_carro": {
+   "camadas": [
+    "motor_carro_lenta.wav",
+    "motor_carro_media.wav",
+    "motor_carro_alta.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 70.0,
+   "tamanho": 7.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "motor_diesel": {
+   "camadas": [
+    "motor_diesel_lenta.wav",
+    "motor_diesel_media.wav",
+    "motor_diesel_alta.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 70.0,
+   "tamanho": 7.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "motor_moto": {
+   "camadas": [
+    "motor_moto_lenta.wav",
+    "motor_moto_media.wav",
+    "motor_moto_alta.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -8.0,
+   "alcance": 70.0,
+   "tamanho": 7.0,
+   "tom": 0.0,
+   "laco": true
+  },
+  "motor_transito": {
+   "arquivos": [
+    "motor_carro_media.wav"
+   ],
+   "barramento": "Efeitos",
+   "db": -12.0,
+   "alcance": 50.0,
+   "tamanho": 6.0,
+   "tom": 0.12,
+   "laco": true
+  }
+ },
+ "apelidos": {
+  "ui_papel": "papel",
+  "ui_carimbo": "carimbo",
+  "arma_sacar": "sacar_arma",
+  "arma_vazia": "clique_vazio",
+  "arma_recarregar": "recarga_pistola",
+  "queda_corpo": "queda",
+  "telefone": "celular_toque"
+ }
+}
