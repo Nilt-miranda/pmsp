@@ -1,0 +1,35 @@
+# Contratos entre sistemas
+
+Cada sistema é um autoload com assinaturas já escritas em `jogo/<pasta>/<nome>.gd`. **Essas assinaturas e o que os comentários prometem são o contrato**: o dono troca o miolo, não o formato. Precisa mudar? Combine com quem usa (SendMessage) e avise o `pm`. Acrescentar função é livre.
+
+- Falar com outro sistema: função do contrato para pedir, sinal de `Eventos` para avisar. Nunca alcance nós internos dos outros (`get_node` em cena alheia).
+- `Jogo.jogador` é null no menu; `Jogo.principal` tem os contêineres `exterior`, `interior`, `pessoas`, `veiculos`.
+- Quem precisa preparar a partida escuta `Eventos.jogo_iniciado(novo)`. Quem tem estado implementa `novo_jogo()` (zerar), `exportar()` e `importar()`. JSON devolve números como float e chaves como texto: converta ao importar.
+- Tempo de jogo: `Relogio` (sinais `minuto_passou`, `hora_passou`, `dia_passou`). Não crie outro relógio. Prazos guardam `Relogio.minutos`.
+- Trava do jogador: `Jogo.travar("id")` / `destravar("id")`.
+- Interagir (tecla E): nó no grupo `interativo`, camada 5, com `pode_interagir`, `texto_interacao`, `interagir`; ou use `comum/componentes/interativo.gd`.
+- Interiores: `res://interiores/<id>.tscn` com `Entrada` (Marker3D). Cada interior expõe pontos nomeados (Marker3D dentro de um nó `Pontos`) e o dono do sistema liga o comportamento ao ouvir `Eventos.interior_entrou(id)`.
+
+## Pontos nomeados dos interiores
+| Interior | Pontos | Quem usa |
+|---|---|---|
+| casa | cama, geladeira, fogao, guarda_roupa, tv, chuveiro, mesa | rotina |
+| academia | supino, esteira, agachamento, saco, tatame, recepcao | rotina |
+| batalhao | vestiario, armaria, prelecao, escala, comando, rancho, saida_patio, cadeia | quartel (cadeia: carreira) |
+| delegacia | balcao, entrega_preso, cela | ocorrencias |
+| padaria | balcao, mesa_1, mesa_2, caixa | carreira |
+| bar | balcao, sinuca, mesa_1, mesa_2 | carreira |
+| mercado | caixa, prateleiras | rotina |
+| hospital | recepcao, leito | combate |
+
+## Fluxos entre sistemas
+1. **Pegar serviço**: Quartel (vestiário → `jogador.vestir(true)`; armaria → `Combate.receber_arma`; preleção → `equipe`) → sai pelo pátio → `Veiculos.criar("viatura_...")` → `Eventos.servico_iniciado`.
+2. **Ocorrência**: Ocorrencias.criar → Copom.despachar → aceita → objetivo na Interface → chegada → roteiro do tipo usa Populacao, Abordagem, Combate → detido vai ao DP → BO → Ocorrencias.encerrar → Carreira pontua.
+3. **Abordar (F)**: jogador acha o alvo pela mira → `Abordagem.abordar(alvo, ctx)`.
+4. **Placa**: Veiculos gera roubados em `dia_passou` → jogador lê a placa → Copom.consultar_placa → Abordagem.
+5. **Força**: Combate aplica dano e avalia → Eventos → Carreira pune ou Jogo.terminar.
+6. **Dirigir**: interagir com o veículo → `veiculo.entrar(jogador, assento)`; `jogador.veiculo` preenchido. Sem poder dirigir, o colega dirige.
+
+## Testar
+`python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.
+Teclas: ver `[input]` em project.godot (WASD, Shift, Espaço, Ctrl, E interagir, V câmera, Q rádio, F abordar, T celular, M mapa, Tab ficha, Esc pausa, 1/2/3 armas, R recarregar, G sirene, H farol, B buzina).

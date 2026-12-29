@@ -1,0 +1,6 @@
+.godot/
+*.blend1
+*.tmp
+__pycache__/
+/exportado/
+/capturas/

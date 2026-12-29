@@ -1,0 +1,35 @@
+{
+  "nome": "Distrito de Vila Aurora",
+  "observacao": "Metros. X = leste, Z = sul, Y = cima. Frente de um lugar = para onde a porta olha.",
+  "limite": 262,
+  "ruas": {
+    "norte_sul": [
+      {"x": -240, "nome": "Rua Ipês", "largura": 10}, {"x": -120, "nome": "Rua Sabará", "largura": 10},
+      {"x": 0, "nome": "Avenida Bandeirantes do Sul", "largura": 16},
+      {"x": 120, "nome": "Rua Itapuã", "largura": 10}, {"x": 240, "nome": "Rua do Matadouro", "largura": 10}],
+    "leste_oeste": [
+      {"z": -240, "nome": "Rua Taquari", "largura": 10}, {"z": -120, "nome": "Rua Coronel Lisboa", "largura": 10},
+      {"z": 0, "nome": "Avenida Nove de Julho Nova", "largura": 16},
+      {"z": 120, "nome": "Rua das Palmeiras", "largura": 10}, {"z": 240, "nome": "Rua da Olaria", "largura": 10}],
+    "extensao": [-250, 250], "calcada": 3, "altura_calcada": 0.15, "mao": "direita"
+  },
+  "bairros": {
+    "vila_aurora": {"nome": "Vila Aurora", "x": [-262, 0], "z": [-262, 0], "crime": 0.8, "perfil": "misto, sobrados e comércio pequeno"},
+    "centro": {"nome": "Centro", "x": [0, 262], "z": [-262, 0], "crime": 1.0, "perfil": "prédios, comércio, bancos"},
+    "jardim_palmeiras": {"nome": "Jardim das Palmeiras", "x": [-262, 0], "z": [0, 262], "crime": 0.6, "perfil": "residencial, casas térreas, praça"},
+    "vila_operaria": {"nome": "Vila Operária", "x": [0, 262], "z": [0, 262], "crime": 1.4, "perfil": "galpões, bares, comunidade Morro do Sabiá no quarteirão sudeste"}
+  },
+  "lugares": {
+    "casa": {"nome": "Sua casa", "porta": [-180, 0.15, 112], "frente": [0, 0, 1], "interior": true, "terreno": {"x": [-190, -170], "z": [92, 112]}},
+    "padaria": {"nome": "Padaria Estrela da Manhã", "porta": [-150, 0.15, 128], "frente": [0, 0, -1], "interior": true, "terreno": {"x": [-162, -138], "z": [128, 148]}},
+    "academia": {"nome": "Academia Ferro Velho", "porta": [-60, 0.15, -11], "frente": [0, 0, 1], "interior": true, "terreno": {"x": [-75, -45], "z": [-35, -11]}},
+    "batalhao": {"nome": "57º BPM/M", "porta": [50, 0.15, -11], "frente": [0, 0, 1], "interior": true, "terreno": {"x": [25, 75], "z": [-45, -11]},
+      "patio": {"centro": [92, 0, -28], "vagas": [[82, 0, -34], [87, 0, -34], [92, 0, -34], [97, 0, -34], [102, 0, -34]], "saida": [92, 0, -6]}},
+    "delegacia": {"nome": "98º Distrito Policial", "porta": [180, 0.15, 11], "frente": [0, 0, -1], "interior": true, "terreno": {"x": [160, 200], "z": [11, 40]}},
+    "bar": {"nome": "Bar do Tonhão", "porta": [60, 0.15, 128], "frente": [0, 0, -1], "interior": true, "terreno": {"x": [48, 72], "z": [128, 148]}},
+    "mercado": {"nome": "Mercado Bom Dia", "porta": [-60, 0.15, 11], "frente": [0, 0, -1], "interior": true, "terreno": {"x": [-75, -45], "z": [11, 35]}},
+    "hospital": {"nome": "Pronto-Socorro Municipal", "porta": [180, 0.15, -11], "frente": [0, 0, 1], "interior": true, "terreno": {"x": [155, 205], "z": [-50, -11]}},
+    "praca": {"nome": "Praça da Matriz", "porta": [-60, 0.15, 60], "frente": [0, 0, 1], "interior": false, "terreno": {"x": [-100, -20], "z": [40, 105]}}
+  },
+  "blitz": [{"id": "av_sul", "pos": [4, 0, 180], "direcao": [0, 0, -1]}, {"id": "av_leste", "pos": [180, 0, -4], "direcao": [-1, 0, 0]}, {"id": "av_norte", "pos": [-4, 0, -180], "direcao": [0, 0, 1]}]
+}
