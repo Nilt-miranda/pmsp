@@ -1,0 +1,130 @@
+extends "res://testes/caso.gd"
+
+
+func _rua() -> void:
+	await iniciar_partida()
+	Mundo.sair_interior()
+	var chao := StaticBody3D.new() # o teste de gente não depende da rua estar pronta
+	var f := CollisionShape3D.new()
+	f.shape = WorldBoundaryShape3D.new()
+	chao.add_child(f)
+	add_child(chao)
+	Jogo.jogador.teleportar(Transform3D(Basis(), Vector3(-60, 0.2, 9.5)))
+	await quadros(5)
+
+
+func _pessoa(d: Dictionary = {}, desloca := Vector3(0, 0, -4)) -> Node3D:
+	return Populacao.criar(d, Jogo.jogador.global_position + desloca, "teste")
+
+
+func teste_ficha_e_criacao() -> void:
+	await _rua()
+	for papel in ["civil", "suspeito", "vitima", "testemunha", "policial", "comerciante"]:
+		var f: Dictionary = Populacao.nova_ficha(papel)
+		igual(f.papel, papel, "papel")
+		conferir(f.nome.contains(" ") and f.idade >= 18, "nome e idade de " + papel)
+		var n := _pessoa(f)
+		conferir(n != null and n.is_in_group("npc") and n.collision_layer == 4, "nó de " + papel)
+	var n := _pessoa({"genero": "f", "idade": 70})
+	igual(n.ficha.genero, "f", "criar respeita genero")
+	igual(Populacao.perto(Jogo.jogador.global_position, 20, "policial").size(), 1, "perto por papel")
+
+
+func teste_andar_seguir_e_parar() -> void:
+	await _rua()
+	var n := _pessoa()
+	var chegou := [false]
+	n.chegou.connect(func(): chegou[0] = true)
+	n.ir_para(n.global_position + Vector3(4, 0, 0))
+	igual(n.estado, "andando", "estado ao andar")
+	await quadros(260)
+	conferir(chegou[0] and n.estado == "parado", "chegou e parou (%s)" % n.estado)
+	Jogo.jogador.teleportar(Transform3D(Basis(), n.global_position + Vector3(9, 0, 0)))
+	n.seguir(Jogo.jogador)
+	await quadros(300)
+	conferir(n.global_position.distance_to(Jogo.jogador.global_position) < 3.0, "seguiu o jogador")
+
+
+func teste_reacoes_de_parada() -> void:
+	await _rua()
+	var esperado := {"obedeceu": "abordado", "fugiu": "fugindo", "reagiu": "agredindo"}
+	for r in esperado:
+		var n := _pessoa({"reacao_forcada": r, "armado": ""}, Vector3(0, 0, -12))
+		igual(n.mandar_parar(Jogo.jogador), r, "resposta")
+		igual(n.estado, esperado[r], "estado depois de " + r)
+		n.queue_free()
+	var conta := {}
+	for i in 200:
+		var n := _pessoa({"papel": "civil", "temperamento": "calmo", "cooperacao": 80.0, "procurado": false, "embriaguez": 0.0, "itens": []})
+		var r: String = n.mandar_parar(Jogo.jogador)
+		conta[r] = conta.get(r, 0) + 1
+		n.free()
+	conferir(conta.get("obedeceu", 0) > 110, "calmo costuma obedecer: %s" % conta)
+
+
+func teste_render_algemar_conduzir_soltar() -> void:
+	await _rua()
+	var n := _pessoa()
+	var rendeu := [0]
+	n.rendeu.connect(func(): rendeu[0] += 1)
+	n.render()
+	n.render()
+	igual(rendeu[0], 1, "sinal rendeu uma vez")
+	n.algemar()
+	conferir(n.algemado and n.estado == "algemado", "algemado")
+	n.fugir_de(Jogo.jogador)
+	igual(n.estado, "algemado", "algemado não foge")
+	n.seguir(Jogo.jogador)
+	igual(n.estado, "seguindo", "conduzido")
+	n.soltar()
+	conferir(not n.algemado and n.estado == "parado", "solto")
+
+
+func teste_fuga_cansa() -> void:
+	await _rua()
+	var n := _pessoa({"temperamento": "calmo", "idade": 25, "armado": ""})
+	n.fugir_de(Jogo.jogador)
+	await quadros(90)
+	conferir(n.global_position.distance_to(Jogo.jogador.global_position) > 6.0, "afastou-se")
+	n._folego = 0.0
+	Jogo.jogador.teleportar(n.global_transform.translated(Vector3(0, 0.1, 1.5)))
+	for i in 12:
+		await quadros(12)
+		if n.estado == "fugindo":
+			Jogo.jogador.teleportar(n.global_transform.translated(Vector3(0, 0.1, 1.5)))
+	igual(n.estado, "rendido", "cansado e alcançado, entrega-se")
+
+
+func teste_dano() -> void:
+	await _rua()
+	var mortos := [0]
+	var conta := func(_n, _a, _c): mortos[0] += 1
+	Eventos.npc_morto.connect(conta)
+	var a := _pessoa()
+	a.levar_dano(200, "soco", Jogo.jogador)
+	igual(a.estado, "caido", "soco derruba sem matar")
+	a.levantar()
+	igual(a.estado, "parado", "levanta")
+	a.levar_dano(200, "tiro", Jogo.jogador)
+	a.levar_dano(200, "tiro", Jogo.jogador)
+	igual(a.estado, "morto", "tiro mata")
+	igual(mortos[0], 1, "npc_morto uma vez")
+	Eventos.npc_morto.disconnect(conta)
+	conferir(a.ponto_mao().is_inside_tree(), "ponto da mão")
+
+
+func teste_interior_e_mesma_cara() -> void:
+	await _rua()
+	var colega := _pessoa({"papel": "policial", "id": 77, "nome": "Rita Prado", "genero": "f", "idade": 31})
+	var rosto: Dictionary = colega.ficha.aparencia
+	colega.seguir(Jogo.jogador)
+	Mundo.entrar_interior("batalhao")
+	await quadros(3)
+	conferir(colega.global_position.distance_to(Jogo.jogador.global_position) < 4.0, "colega entrou junto")
+	var balconista := _pessoa({"papel": "comerciante"}, Vector3(1, 0, 1))
+	conferir(balconista.can_process(), "NPC de interior não congela")
+	Mundo.sair_interior()
+	await quadros(3)
+	conferir(not is_instance_valid(balconista), "quem ficou no interior some")
+	conferir(is_instance_valid(colega) and colega.global_position.y > -10.0, "colega saiu junto")
+	igual(_pessoa({"papel": "policial", "id": 77, "genero": "f", "idade": 31}).ficha.aparencia, rosto, "mesmo id, mesmo rosto")
