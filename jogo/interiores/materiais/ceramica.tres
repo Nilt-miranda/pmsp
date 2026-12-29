@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://interiores/texturas/ceramica.png" id="t"]
+[ext_resource type="Texture2D" path="res://interiores/texturas/ceramica_n.png" id="n"]
+
+[resource]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("t")
+normal_enabled = true
+normal_texture = ExtResource("n")
+roughness = 0.3
+metallic = 0
+uv1_scale = Vector3(1.1111, 1.1111, 1)

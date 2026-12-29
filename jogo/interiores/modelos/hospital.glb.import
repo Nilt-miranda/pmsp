@@ -1,0 +1,129 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://baia2b7jwrbqc"
+path="res://.godot/imported/hospital.glb-a9465f2125bcba1b1e271ba1a5642935.scn"
+
+[deps]
+
+source_file="res://interiores/modelos/hospital.glb"
+dest_files=["res://.godot/imported/hospital.glb-a9465f2125bcba1b1e271ba1a5642935.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name="Modelo"
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+mesh_library/create_categories_from_hierarchy=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=true
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=true
+meshes/light_baking=0
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=false
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"azulejo": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/azulejo.tres"
+},
+"borracha": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/borracha.tres"
+},
+"brilho": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/brilho.tres",
+"use_external/path": "res://interiores/materiais/brilho.tres"
+},
+"ceramica": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/ceramica.tres"
+},
+"cimento": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/cimento.tres"
+},
+"espelho": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/espelho.tres"
+},
+"granilite": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/granilite.tres",
+"use_external/path": "res://interiores/materiais/granilite.tres"
+},
+"impresso": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/impresso.tres"
+},
+"inox": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/inox.tres"
+},
+"janela": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/janela.tres"
+},
+"luz": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/luz.tres"
+},
+"madeira": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/madeira.tres"
+},
+"metal": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/metal.tres"
+},
+"parede": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/parede.tres",
+"use_external/path": "res://interiores/materiais/parede.tres"
+},
+"pintura": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/pintura.tres"
+},
+"taco": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/taco.tres"
+},
+"tecido": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/tecido.tres"
+},
+"vidro": {
+"use_external/enabled": true,
+"use_external/path": "res://interiores/materiais/vidro.tres"
+},
+"vinilico": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/vinilico.tres",
+"use_external/path": "res://interiores/materiais/vinilico.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=0

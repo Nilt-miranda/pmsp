@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://interiores/materiais/janela.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://interiores/texturas/rua_dia.png" id="dia"]
+[ext_resource type="Texture2D" path="res://interiores/texturas/rua_noite.png" id="noite"]
+
+[resource]
+shader = ExtResource("s")
+shader_parameter/dia = ExtResource("dia")
+shader_parameter/noite = ExtResource("noite")
+shader_parameter/claridade = 1.0
