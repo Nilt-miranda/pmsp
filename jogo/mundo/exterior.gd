@@ -1,23 +1,43 @@
 extends Node3D
-## PROVISÓRIO — o agente `mundo` substitui.
+## O distrito visto da rua. Monta tudo por código a partir do mapa.json e do kit de peças.
 
 const Interativo := preload("res://comum/componentes/interativo.gd")
+const Planta := preload("res://mundo/planta.gd")
+const Chao := preload("res://mundo/chao.gd")
+const Ceu := preload("res://mundo/ceu.gd")
+const Quadras := preload("res://mundo/quadras.gd")
+
+var ceu: Ceu
 
 
 func _ready() -> void:
-	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-50, 30, 0)
-	add_child(sol)
-	var chao := StaticBody3D.new()
-	var f := CollisionShape3D.new()
-	f.shape = WorldBoundaryShape3D.new()
-	chao.add_child(f)
-	var m := MeshInstance3D.new()
-	m.mesh = PlaneMesh.new()
-	m.mesh.size = Vector2(524, 524)
-	chao.add_child(m)
-	add_child(chao)
-	for id in Dados.mapa().lugares:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var ruido: Texture2D = load("res://mundo/texturas/ruido.png")
+	var mat_rua := _material("res://mundo/shaders/rua.gdshader", ruido)
+	var mat_piso := _material("res://mundo/shaders/piso.gdshader", ruido)
+	var mat_kit := _material("res://mundo/shaders/kit.gdshader", ruido)
+	var quadras := Quadras.new()
+	quadras.planejar()
+	Chao.montar(self, mat_rua, mat_piso, quadras.rebaixos)
+	quadras.montar(self, mat_kit, mat_piso)
+	ceu = Ceu.new()
+	ceu.name = "Ceu"
+	add_child(ceu)
+	ceu.preparar([mat_rua, mat_piso, mat_kit], ruido)
+	_portas()
+	Eventos.interior_entrou.connect(func(_id: String) -> void: ceu.modo_interno(true))
+	Eventos.interior_saiu.connect(func(_id: String) -> void: ceu.modo_interno(false))
+
+
+static func _material(caminho: String, ruido: Texture2D) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(caminho)
+	m.set_shader_parameter("ruido", ruido)
+	return m
+
+
+func _portas() -> void:
+	for id: String in Dados.mapa().lugares:
 		var l := Dados.lugar(id)
 		if not l.interior:
 			continue
@@ -25,5 +45,5 @@ func _ready() -> void:
 		a.raio = 1.2
 		a.texto = "Entrar: " + l.nome
 		a.position = Dados.vetor(l.porta) + Vector3.UP
-		a.acionado.connect(func(_j): Mundo.entrar_interior(id))
+		a.acionado.connect(func(_j: Node3D) -> void: Mundo.entrar_interior(id))
 		add_child(a)

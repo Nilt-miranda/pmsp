@@ -1,9 +1,31 @@
 extends Node
 ## CONTRATO do agente `mundo` (cidade externa) — interiores são do agente `interiores`.
 
+const Planta := preload("res://mundo/planta.gd")
+const Sinais := preload("res://mundo/sinais.gd")
+const Pedestres := preload("res://mundo/pedestres.gd")
+const Comunidade := preload("res://mundo/comunidade.gd")
+
 var interior_atual := ""
 var bairro_atual := ""
 var _retorno := Transform3D.IDENTITY
+var _malha: Pedestres
+var _tempo_sinais := 0.0
+var _espera := 0.0
+
+
+func _physics_process(delta: float) -> void:
+	_tempo_sinais += delta
+	_espera -= delta
+	if _espera > 0.0:
+		return
+	_espera = 0.4
+	if em_interior() or not is_instance_valid(Jogo.jogador) or Jogo.estado != Jogo.Estado.JOGANDO:
+		return
+	var b := bairro_em(Jogo.jogador.global_position)
+	if b != "" and b != bairro_atual:
+		bairro_atual = b
+		Eventos.bairro_mudou.emit(b)
 
 
 ## Id do bairro numa posição ("" fora do mapa).
@@ -35,24 +57,60 @@ func endereco_em(pos: Vector3) -> String:
 func calcada_perto(pos: Vector3) -> Vector3:
 	var melhor := pos
 	var dist := INF
-	for r in Dados.mapa().ruas.norte_sul:
-		for lado in [-1.0, 1.0]:
-			var c := Vector3(r.x + lado * (r.largura / 2.0 + 1.5), 0.15, clampf(pos.z, -248, 248))
-			if c.distance_to(pos) < dist:
-				dist = c.distance_to(pos)
-				melhor = c
-	for r in Dados.mapa().ruas.leste_oeste:
-		for lado in [-1.0, 1.0]:
-			var c := Vector3(clampf(pos.x, -248, 248), 0.15, r.z + lado * (r.largura / 2.0 + 1.5))
-			if c.distance_to(pos) < dist:
-				dist = c.distance_to(pos)
-				melhor = c
+	for q in Planta.quarteiroes():
+		var r: Rect2 = (q.rua as Rect2).grow(-Planta.LIVRE)
+		var p := Vector2(clampf(pos.x, r.position.x, r.end.x), clampf(pos.z, r.position.y, r.end.y))
+		var beiras := [Vector2(r.position.x, p.y), Vector2(r.end.x, p.y), Vector2(p.x, r.position.y), Vector2(p.x, r.end.y)]
+		for b: Vector2 in beiras:
+			var d := b.distance_to(Vector2(pos.x, pos.z))
+			if d < dist:
+				dist = d
+				melhor = Vector3(b.x, Planta.ALTURA, b.y)
 	return melhor
 
 
 func calcada_aleatoria(bairro: String = "") -> Vector3:
 	var b: Dictionary = Dados.mapa().bairros.get(bairro, {"x": [-240, 240], "z": [-240, 240]})
 	return calcada_perto(Vector3(randf_range(b.x[0] + 14, b.x[1] - 14), 0, randf_range(b.z[0] + 14, b.z[1] - 14)))
+
+
+## Malha de pedestres: {"pontos": PackedVector3Array, "ligacoes": Array[PackedInt32Array],
+## "travessia": {"a_b" com a < b: true} nos trechos que cruzam a rua pela faixa}. Não alterar o que volta.
+func malha_pedestres() -> Dictionary:
+	_garantir_malha()
+	return {"pontos": _malha.pontos, "ligacoes": _malha.ligacoes, "travessia": _malha.travessia}
+
+
+## Caminho a pé por calçadas, faixas, praça e vielas até perto de `para` (que é o último ponto).
+func rota_a_pe(de: Vector3, para: Vector3) -> PackedVector3Array:
+	_garantir_malha()
+	return _malha.rota(de, para)
+
+
+func _garantir_malha() -> void:
+	if _malha == null:
+		_malha = Pedestres.new()
+		_malha.montar()
+
+
+## Altura do piso (sem contar objetos): rua 0, calçada 0,15, morro da comunidade.
+func altura_piso(pos: Vector3) -> float:
+	for q in Planta.quarteiroes():
+		if (q.rua as Rect2).has_point(Vector2(pos.x, pos.z)):
+			if q.comunidade and (q.lote as Rect2).has_point(Vector2(pos.x, pos.z)):
+				return Comunidade.altura(pos.x, pos.z)
+			return 0.0 if q.id == "21" and Planta.patio().has_point(Vector2(pos.x, pos.z)) else Planta.ALTURA
+	return Planta.ALTURA if maxf(absf(pos.x), absf(pos.z)) > 245.0 else 0.0
+
+
+## Semáforo do cruzamento (índices x, z de 0 a 4 das ruas do mapa) para quem anda na rua norte-sul ou leste-oeste:
+## "verde", "amarelo", "vermelho" ou "" quando não há semáforo.
+func sinal(cruz: Vector2i, norte_sul: bool) -> String:
+	return Sinais.estado(cruz, norte_sul, _tempo_sinais)
+
+
+func sinal_aberto(cruz: Vector2i, norte_sul: bool) -> bool:
+	return sinal(cruz, norte_sul) in ["verde", ""]
 
 
 func em_interior() -> bool:
@@ -94,6 +152,7 @@ func sair_interior() -> void:
 
 func novo_jogo() -> void:
 	interior_atual = ""
+	bairro_atual = ""
 
 
 func exportar() -> Dictionary:
