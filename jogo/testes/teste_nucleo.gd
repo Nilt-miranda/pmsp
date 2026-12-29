@@ -36,3 +36,22 @@ func teste_salvar_carregar() -> void:
 	conferir(absi(Relogio.minutos - minutos) <= 1, "relógio")
 	igual(Mundo.interior_atual, "", "na rua")
 	DirAccess.remove_absolute(Salvamento.caminho(9))
+
+
+func teste_capturar_e_restaurar() -> void:
+	await iniciar_partida()
+	Vida.dinheiro = 200.0
+	var foto: Dictionary = Salvamento.capturar()
+	for estado in ["jogando", "pausado", "fim"]:
+		Vida.dinheiro = 5.0
+		Relogio.avancar(90)
+		if estado == "pausado":
+			Jogo.pausar(true)
+		elif estado == "fim":
+			Jogo.terminar("teste")
+		conferir(await Jogo.restaurar(foto), "restaurou de " + estado)
+		igual(Vida.dinheiro, 200.0, "dinheiro voltou de " + estado)
+		igual(Jogo.estado, Jogo.Estado.JOGANDO, "jogando depois de " + estado)
+		conferir(not get_tree().paused, "sem pausa depois de " + estado)
+		igual(Mundo.interior_atual, "casa", "em casa depois de " + estado)
+	conferir(not Salvamento.aplicar({}), "recusa fotografia vazia")

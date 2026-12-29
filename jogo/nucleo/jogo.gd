@@ -31,6 +31,14 @@ func carregar_jogo(vaga: int = 0) -> bool:
 	return true
 
 
+## Volta a partida a um Salvamento.capturar(), de qualquer estado (jogando, pausado ou fim de jogo).
+func restaurar(d: Dictionary) -> bool:
+	if not Salvamento.aplicar(d):
+		return false
+	await _comecar(false)
+	return true
+
+
 func _comecar(novo: bool) -> void:
 	_travas.clear()
 	get_tree().paused = false

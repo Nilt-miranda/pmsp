@@ -14,6 +14,8 @@ GODOT = str(F / "godot/Godot_v4.8-stable_win64_console.exe")
 BLENDER = str(F / "blender/blender-5.3.1-windows-x64/blender.exe")
 TRAVAS = F / "trava"
 TRAVAS.mkdir(exist_ok=True)
+DADOS = F / "dados_usuario"
+DADOS.mkdir(exist_ok=True)
 AUTOLOADS = "Eventos|Relogio|Dados|Jogo|Salvamento|Interface|Audio|Mundo|Vida|Carreira|Quartel|Veiculos|Populacao|Copom|Combate|Abordagem|Ocorrencias|Operacoes"
 
 
@@ -43,7 +45,8 @@ def vaga(*opcoes):
 
 
 def rodar(cmd, tempo, ignorar=r"^\s*$", manter=None, linhas=120):
-    amb = dict(os.environ, TMP=str(F / "tmp"), TEMP=str(F / "tmp"))
+    # APPDATA no D: o Godot grava ali saves, logs e cache de shader (user://).
+    amb = dict(os.environ, TMP=str(F / "tmp"), TEMP=str(F / "tmp"), APPDATA=str(DADOS), LOCALAPPDATA=str(DADOS))
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=amb, cwd=RAIZ)
     try:
         saida, _ = p.communicate(timeout=tempo)
@@ -85,7 +88,7 @@ def main():
         sys.exit(0)
     elif cmd == "testar":
         with vaga("godot1", "godot2"):
-            sys.exit(rodar([GODOT, "--headless", *PROJ, "res://testes/executor.tscn", "--", "--sem-menu", *a], 170, BANNER))
+            sys.exit(rodar([GODOT, "--headless", "--fixed-fps", "60", *PROJ, "res://testes/executor.tscn", "--", "--sem-menu", *a], 170, BANNER))
     elif cmd == "foto":
         saida = str(pathlib.Path(a[0]).resolve()).replace("\\", "/")
         with vaga("godot1", "godot2"):

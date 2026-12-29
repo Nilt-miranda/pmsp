@@ -24,15 +24,35 @@ func resumo(vaga: int) -> Dictionary:
 	return d.get("resumo", {}) if d is Dictionary else {}
 
 
-func salvar(vaga: int = 0) -> bool:
-	DirAccess.make_dir_recursive_absolute(PASTA)
-	var d := {"versao": VERSAO, "sistemas": {}, "resumo": {
-		"nome": Jogo.nome_guerra, "data": Relogio.texto_data(), "hora": Relogio.texto_hora(),
-		"dia": Relogio.dia() + 1, "real": Time.get_datetime_string_from_system(false, true)}}
+## Fotografia da partida em memória, independente do estado vivo (passa por JSON, como um save).
+func capturar() -> Dictionary:
+	var sistemas := {}
 	for nome in SISTEMAS:
 		var s := get_node_or_null("/root/" + nome)
 		if s and s.has_method("exportar"):
-			d.sistemas[nome] = s.exportar()
+			sistemas[nome] = s.exportar()
+	return JSON.parse_string(JSON.stringify({"versao": VERSAO, "sistemas": sistemas}))
+
+
+## Devolve aos sistemas o estado de capturar() ou de um save. Não remonta a cena: ver Jogo.restaurar.
+func aplicar(d: Dictionary) -> bool:
+	if int(d.get("versao", 0)) != VERSAO or not d.get("sistemas") is Dictionary:
+		return false
+	# Cópia: quem importa pode guardar o Dictionary recebido e alterá-lo.
+	var sistemas: Dictionary = d.sistemas.duplicate(true)
+	for nome in SISTEMAS:
+		var s := get_node_or_null("/root/" + nome)
+		if s and s.has_method("importar"):
+			s.importar(sistemas.get(nome, {}))
+	return true
+
+
+func salvar(vaga: int = 0) -> bool:
+	DirAccess.make_dir_recursive_absolute(PASTA)
+	var d := capturar()
+	d.resumo = {
+		"nome": Jogo.nome_guerra, "data": Relogio.texto_data(), "hora": Relogio.texto_hora(),
+		"dia": Relogio.dia() + 1, "real": Time.get_datetime_string_from_system(false, true)}
 	# Grava em temporário e troca, para queda de energia não corromper o save.
 	var tmp := caminho(vaga) + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -48,11 +68,7 @@ func carregar(vaga: int = 0) -> bool:
 	if not existe(vaga):
 		return false
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho(vaga)))
-	if not d is Dictionary or int(d.get("versao", 0)) != VERSAO:
+	if not d is Dictionary or not aplicar(d):
 		push_error("Salvamento: save inválido na vaga %d" % vaga)
 		return false
-	for nome in SISTEMAS:
-		var s := get_node_or_null("/root/" + nome)
-		if s and s.has_method("importar"):
-			s.importar(d.sistemas.get(nome, {}))
 	return true

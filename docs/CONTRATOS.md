@@ -30,6 +30,12 @@ Cada sistema é um autoload com assinaturas já escritas em `jogo/<pasta>/<nome>
 5. **Força**: Combate aplica dano e avalia → Eventos → Carreira pune ou Jogo.terminar.
 6. **Dirigir**: interagir com o veículo → `veiculo.entrar(jogador, assento)`; `jogador.veiculo` preenchido. Sem poder dirigir, o colega dirige.
 
+## Decisões do PM
+- **Fotografia da partida** (28/12): `Salvamento.capturar()` devolve a partida em memória e `await Jogo.restaurar(foto)` volta a ela de qualquer estado, até de fim de jogo. Quem guardar uma foto dentro do próprio `exportar()` tira dela a foto anterior, para o save não crescer sem fim.
+- **Erro no console reprova o teste** (28/12): o executor soma `SCRIPT ERROR` e `push_error` às falhas. Erro provocado de propósito: `espera_erro("trecho")`. Aviso não reprova, mas continua sendo defeito.
+- **Tempo nos testes** (28/12): `testar` roda com passo fixo, o mais rápido que o PC conseguir: 2 s de jogo levam milésimos. Espere por condição (`await ate(func(): return ..., segundos)`), quadros ou `create_timer`; nunca por `Time.get_ticks_msec()`. Cada teste tem 90 s reais (`limite_segundos`).
+- **Dados do usuário** (28/12): pelo `jogo.py`, `user://` fica em `D:/pmsp_ferramentas/dados_usuario`, não em C:.
+
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.
 Teclas: ver `[input]` em project.godot (WASD, Shift, Espaço, Ctrl, E interagir, V câmera, Q rádio, F abordar, T celular, M mapa, Tab ficha, Esc pausa, 1/2/3 armas, R recarregar, G sirene, H farol, B buzina).
