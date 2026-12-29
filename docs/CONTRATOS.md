@@ -35,7 +35,8 @@ Cada sistema é um autoload com assinaturas já escritas em `jogo/<pasta>/<nome>
 - **Erro no console reprova o teste** (28/12): o executor soma `SCRIPT ERROR` e `push_error` às falhas. Erro provocado de propósito: `espera_erro("trecho")`. Aviso não reprova, mas continua sendo defeito.
 - **Tempo nos testes** (28/12): `testar` roda com passo fixo, o mais rápido que o PC conseguir: 2 s de jogo levam milésimos. Espere por condição (`await ate(func(): return ..., segundos)`), quadros ou `create_timer`; nunca por `Time.get_ticks_msec()`. Cada teste tem 90 s reais (`limite_segundos`).
 - **Dados do usuário** (28/12): pelo `jogo.py`, `user://` fica em `D:/pmsp_ferramentas/dados_usuario`, não em C:.
+- **Tecla C = `equipe`** (28/12): conversa com os colegas e rumo da viatura, do `quartel`. Hora extra e serviço extra são pagos pelo `quartel`; salário mensal é do `rotina`.
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.
-Teclas: ver `[input]` em project.godot (WASD, Shift, Espaço, Ctrl, E interagir, V câmera, Q rádio, F abordar, T celular, M mapa, Tab ficha, Esc pausa, 1/2/3 armas, R recarregar, G sirene, H farol, B buzina).
+Teclas: ver `[input]` em project.godot (WASD, Shift, Espaço, Ctrl, E interagir, V câmera, Q rádio, F abordar, C equipe/rumo da viatura, T celular, M mapa, Tab ficha, Esc pausa, 1/2/3 armas, R recarregar, G sirene, H farol, B buzina).
