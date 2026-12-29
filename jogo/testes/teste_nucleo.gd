@@ -55,3 +55,19 @@ func teste_capturar_e_restaurar() -> void:
 		conferir(not get_tree().paused, "sem pausa depois de " + estado)
 		igual(Mundo.interior_atual, "casa", "em casa depois de " + estado)
 	conferir(not Salvamento.aplicar({}), "recusa fotografia vazia")
+
+
+func teste_pasta_de_saves() -> void:
+	igual(Salvamento.pasta(), OS.get_environment("OPERACAO_SAVES") + "/", "testes gravam na pasta isolada")
+	conferir(OS.get_environment("OPERACAO_SAVES") != "", "jogo.py define a pasta isolada")
+	# Uma segunda instância, sem a variável, mostra a pasta do jogo de verdade.
+	var isolada := OS.get_environment("OPERACAO_SAVES")
+	OS.set_environment("OPERACAO_SAVES", "")
+	var s: Node = load("res://nucleo/salvamento.gd").new()
+	var esperada := ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir() + "/saves/"
+	igual(s.pasta(), esperada, "no projeto, ao lado da pasta jogo")
+	espera_erro("Could not create directory")
+	conferir(not s._aceita_gravar("Z:/nao/existe"), "recusa pasta onde não dá para gravar")
+	igual(DirAccess.get_files_at(esperada).has("prova_%d.tmp" % OS.get_process_id()), false, "não deixa arquivo de prova")
+	s.free()
+	OS.set_environment("OPERACAO_SAVES", isolada)

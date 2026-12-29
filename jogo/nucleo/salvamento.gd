@@ -2,14 +2,44 @@ extends Node
 ## Salvar/carregar. Todo sistema com estado implementa exportar()->Dictionary e importar(Dictionary).
 
 const VERSAO := 1
-const PASTA := "user://saves/"
 ## Ordem importa: relógio antes de quem consulta a hora.
 const SISTEMAS := ["Relogio", "Jogo", "Mundo", "Vida", "Carreira", "Quartel", "Veiculos", "Populacao",
 	"Copom", "Combate", "Abordagem", "Ocorrencias", "Operacoes", "Interface", "Audio"]
 
 
+var _pasta := ""
+
+
+## Pasta única de tudo que o jogo grava (partidas, opções), terminada em "/". Fica ao lado do jogo:
+## D:/pmsp/saves no projeto, saves/ junto do .exe no exportado; user://saves/ se não der para gravar ali.
+## O jogo.py isola os testes pela variável OPERACAO_SAVES.
+func pasta() -> String:
+	if _pasta != "":
+		return _pasta
+	var base := ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir() if OS.has_feature("editor") \
+			else OS.get_executable_path().get_base_dir()
+	for p in [OS.get_environment("OPERACAO_SAVES"), base.path_join("saves"), "user://saves"]:
+		if p != "" and _aceita_gravar(p):
+			_pasta = p + "/"
+			return _pasta
+	push_error("Salvamento: nenhuma pasta aceita gravação")
+	return "user://saves/"
+
+
+func _aceita_gravar(p: String) -> bool:
+	if DirAccess.make_dir_recursive_absolute(p) != OK:
+		return false
+	var prova := p.path_join("prova_%d.tmp" % OS.get_process_id())
+	var f := FileAccess.open(prova, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.close()
+	DirAccess.remove_absolute(prova)
+	return true
+
+
 func caminho(vaga: int) -> String:
-	return PASTA + "vaga_%d.json" % vaga
+	return pasta() + "vaga_%d.json" % vaga
 
 
 func existe(vaga: int) -> bool:
@@ -48,7 +78,6 @@ func aplicar(d: Dictionary) -> bool:
 
 
 func salvar(vaga: int = 0) -> bool:
-	DirAccess.make_dir_recursive_absolute(PASTA)
 	var d := capturar()
 	d.resumo = {
 		"nome": Jogo.nome_guerra, "data": Relogio.texto_data(), "hora": Relogio.texto_hora(),

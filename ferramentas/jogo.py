@@ -37,6 +37,8 @@ def vaga(*opcoes):
             except OSError:
                 f.close()
                 continue
+            if nome.startswith("godot"):  # saves de teste isolados por vaga: dois testes juntos não se atropelam
+                os.environ["OPERACAO_SAVES"] = str(DADOS / f"saves_{nome}").replace("\\", "/")
             try:
                 yield nome
             finally:
