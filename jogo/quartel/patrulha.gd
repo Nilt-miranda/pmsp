@@ -1,0 +1,682 @@
+extends Node
+## A viatura do turno, os colegas dentro e fora dela, o cartão de patrulha e a conversa pela tecla C.
+
+const Convivio := preload("res://quartel/convivio.gd")
+
+const ASSENTO := {"motorista": "motorista", "encarregado": "passageiro", "P2": "tras_esq", "P3": "tras_dir",
+	"rocam": "motorista"}
+const RAIO_PATIO := 42.0
+const RAIO_META := 26.0
+const MINUTOS_PARADO := 15
+const FORA_DE_ACAO := ["caido", "morto"]
+const ESPERA_EMBARQUE := 6.0
+const ACELERADO := 14.0
+
+var viatura: Node3D
+var corpos := {} ## id do colega -> NPC
+## Para onde o colega motorista vai: {"tipo", "pos": [x, y, z], "urgente", "ate"}
+var rumo := {}
+
+var _embarcando := {} ## id -> segundos que ainda espera antes de entrar de qualquer jeito
+var _proximo_papo := 0
+var _acelera_ate := -1
+var _salvo := {}
+
+
+func _ready() -> void:
+	Eventos.veiculo_entrou.connect(_ao_embarcar)
+	Eventos.veiculo_saiu.connect(_ao_desembarcar)
+	Eventos.ocorrencia_criada.connect(_calma_acabou.unbind(1))
+	Eventos.abordagem_iniciada.connect(_ao_abordar)
+	Eventos.jogador_ferido.connect(_calma_acabou.unbind(2))
+	Eventos.ocorrencia_aceita.connect(func(_oc: Dictionary) -> void: _decidir())
+	Eventos.operacao_iniciada.connect(_ao_iniciar_operacao)
+
+
+func zerar() -> void:
+	viatura = null
+	corpos = {}
+	rumo = {}
+	_embarcando = {}
+	_proximo_papo = 0
+	_acelera_ate = -1
+	_salvo = {}
+
+
+# --- Saída e recolhimento ---------------------------------------------------
+
+func sair_do_patio() -> void:
+	var t: Dictionary = Quartel.proximo_turno()
+	if Mundo.em_interior():
+		Mundo.sair_interior()
+	if t.posto == "rocam":
+		viatura = Veiculos.viatura_para_servico("moto_rocam", {"dona": "quartel"})
+	else:
+		var sorte := absi(hash("viatura%d" % t.inicio))
+		viatura = Veiculos.viatura_para_servico(["viatura_sw4", "viatura_duster"][sorte % 2],
+			{"dona": "quartel", "prefixo": "M-572%02d" % (1 + sorte / 2 % 9)})
+	viatura.chegou.connect(_ao_chegar)
+	var lugar: String = ASSENTO[Quartel.funcao_no_turno(t.posto)]
+	viatura.assentos_permitidos = [lugar]
+	_por_jogador_ao_lado(lugar)
+	if t.posto != "rocam":
+		for m: Dictionary in Quartel.equipe:
+			_criar_corpo(m, true)
+	Quartel.iniciar_servico()
+	_proximo_papo = Relogio.minutos + randi_range(10, 18)
+	_alguem_fala("inicio")
+
+
+func voltar_ao_patio() -> void:
+	Mundo.sair_interior()
+	Quartel.turno_atual.pausa_ate = 0
+	if viatura_no_patio():
+		_por_jogador_ao_lado(Quartel.assento_do_jogador())
+
+
+func _por_jogador_ao_lado(assento: String) -> void:
+	var p: Vector3 = viatura.ponto_porta(assento)
+	var fora: Vector3 = p - viatura.global_position
+	fora = Vector3(fora.x, 0, fora.z).normalized()
+	Jogo.jogador.teleportar(Transform3D(Basis.looking_at(-fora), p + fora * 0.35 + Vector3.UP * 0.1))
+
+
+func _criar_corpo(m: Dictionary, sentado: bool) -> void:
+	var assento: String = ASSENTO[m.funcao]
+	var onde: Vector3 = viatura.ponto_porta(assento) + Vector3.UP * 0.05
+	var n: Node3D = Populacao.criar(Convivio.ficha_corpo(m.id), onde, "quartel")
+	if n == null:
+		return
+	corpos[m.id] = n
+	Quartel.batalhao.conversavel(n, m.id, "viatura")
+	if sentado:
+		viatura.entrar(n, assento)
+
+
+func viatura_no_patio() -> bool:
+	return is_instance_valid(viatura) \
+		and viatura.global_position.distance_to(Dados.vetor(Dados.lugar("batalhao").patio.centro)) < RAIO_PATIO
+
+
+## Entrou no batalhão perto do fim do turno com a viatura no pátio: ela volta para a carga.
+func conferir_patio() -> void:
+	var t: Dictionary = Quartel.turno_atual
+	if not t.has("metas") or t.devolvida or not t.saiu or not Ocorrencias.ativa.is_empty():
+		return
+	if Relogio.minutos >= t.fim - Quartel.batalhao.ANTECEDENCIA_FIM and viatura_no_patio():
+		recolher()
+		t.devolvida = true
+		Interface.notificar("Viatura entregue no pátio.", "bom")
+
+
+## Devolve a viatura e dispensa os colegas. Serve também quando o turno acaba à força.
+func recolher() -> void:
+	parar_de_acelerar()
+	rumo = {}
+	_embarcando = {}
+	_salvo = {}
+	if is_instance_valid(viatura):
+		if viatura.chegou.is_connected(_ao_chegar):
+			viatura.chegou.disconnect(_ao_chegar)
+		Veiculos.devolver_viatura(viatura)
+	viatura = null
+	for n: Variant in corpos.values():
+		if is_instance_valid(n):
+			n.queue_free()
+	corpos = {}
+
+
+# --- Consultas --------------------------------------------------------------
+
+func corpos_validos() -> Array:
+	return corpos.values().filter(func(n: Variant) -> bool:
+		return is_instance_valid(n) and not n.is_queued_for_deletion() and n.estado not in FORA_DE_ACAO)
+
+
+func _corpo(id: String) -> Node3D:
+	var n: Variant = corpos.get(id)
+	return n if is_instance_valid(n) and not n.is_queued_for_deletion() and n.estado not in FORA_DE_ACAO else null
+
+
+func _embarcado() -> bool:
+	return is_instance_valid(viatura) and Jogo.jogador != null and Jogo.jogador.veiculo == viatura
+
+
+## Id de quem dirige, ou "" se o volante é do jogador (ou o motorista não está em condição).
+func colega_motorista() -> String:
+	if not is_instance_valid(viatura):
+		return ""
+	for m: Dictionary in Quartel.equipe:
+		if m.funcao == "motorista" and _corpo(m.id) != null:
+			return m.id
+	return ""
+
+
+func _calmo() -> bool:
+	return Quartel.disponivel() and Ocorrencias.ativa.is_empty() and not Abordagem.em_andamento
+
+
+# --- Cartão de patrulha -----------------------------------------------------
+
+## Pontos do turno: estacionamentos (parar um tempo) e rondas (passar por três lugares).
+func criar_metas(t: Dictionary) -> Array:
+	if t.posto != "patrulha":
+		return []
+	var ordem: Array = Quartel.batalhao.bairros_por_crime()
+	ordem.erase(t.area)
+	var r := []
+	for i in clampi((t.fim - t.inicio) / 144, 0, 9):
+		var bairro: String = ordem[(i / 3) % ordem.size()] if i % 3 == 2 else t.area
+		var pontos := pontos_do_bairro(bairro, "%d_%d" % [t.inicio, i])
+		if i % 2 == 0:
+			r.append({"tipo": "estacionamento", "bairro": bairro, "pontos": [pontos[0]], "passo": 0, "minutos": 0})
+		else:
+			r.append({"tipo": "ronda", "bairro": bairro, "pontos": pontos.slice(0, 3), "passo": 0, "minutos": 0})
+	return r
+
+
+## Meios de quadra do bairro, em ordem sorteada pela semente. Sempre o mesmo resultado para a mesma semente.
+static func pontos_do_bairro(bairro: String, semente: String) -> Array:
+	var b: Dictionary = Dados.mapa().bairros[bairro]
+	var meios := [-180, -60, 60, 180]
+	var r := []
+	for rua: Dictionary in Dados.mapa().ruas.norte_sul:
+		for z: int in meios:
+			if rua.x >= b.x[0] and rua.x < b.x[1] and z >= b.z[0] and z < b.z[1]:
+				r.append([roundi(rua.x + rua.largura / 4.0), 0, z])
+	for rua: Dictionary in Dados.mapa().ruas.leste_oeste:
+		for x: int in meios:
+			if rua.z >= b.z[0] and rua.z < b.z[1] and x >= b.x[0] and x < b.x[1]:
+				r.append([x, 0, roundi(rua.z + rua.largura / 4.0)])
+	r.sort_custom(func(p: Array, q: Array) -> bool: return hash([p, semente]) < hash([q, semente]))
+	return r
+
+
+func meta_atual() -> Dictionary:
+	var t: Dictionary = Quartel.turno_atual
+	return t.metas[t.meta] if t.meta < t.metas.size() else {}
+
+
+func _andar_metas() -> void:
+	var m := meta_atual()
+	if m.is_empty() or not is_instance_valid(viatura):
+		return
+	var alvo := Dados.vetor(m.pontos[m.passo])
+	if viatura.global_position.distance_to(alvo) > RAIO_META \
+			or Jogo.jogador.global_position.distance_to(viatura.global_position) > 40.0:
+		return
+	if m.tipo == "ronda":
+		m.passo += 1
+		if m.passo < m.pontos.size():
+			_seguir_cartao()
+			Quartel.atualizar_objetivo()
+			return
+	else:
+		if not viatura.parado():
+			return
+		m.minutos += 1
+		if m.minutos < MINUTOS_PARADO:
+			return
+	var t: Dictionary = Quartel.turno_atual
+	t.meta += 1
+	t.metas_feitas += 1
+	Carreira.pontuar(2, "Ponto do cartão de patrulha")
+	Carreira.mudar_reputacao(m.bairro, 1.0)
+	if t.meta >= t.metas.size():
+		Carreira.pontuar(6, "Cartão de patrulha completo")
+		Interface.notificar("Cartão de patrulha completo.", "bom")
+	_seguir_cartao()
+	Quartel.atualizar_objetivo()
+
+
+func objetivo() -> Dictionary:
+	var t: Dictionary = Quartel.turno_atual
+	if not t.has("metas"):
+		return {}
+	var dentro := Mundo.interior_atual == "batalhao"
+	var porta := Dados.vetor(Dados.lugar("batalhao").porta)
+	if t.devolvida or Relogio.minutos >= t.fim:
+		if dentro:
+			return Quartel.batalhao.passo("Devolva a arma e encerre o turno", "armaria")
+		if t.devolvida or not is_instance_valid(viatura) or (viatura_no_patio() and not _embarcado()):
+			return {"texto": "Entre no batalhão e devolva a arma", "pos": porta}
+		return {"texto": "Leve a viatura ao pátio do batalhão", "pos": Dados.vetor(Dados.lugar("batalhao").patio.saida)}
+	if dentro:
+		return Quartel.batalhao.passo("Volte à viatura", "saida_patio")
+	if Mundo.em_interior() or t.posto == "rocam" or not is_instance_valid(viatura):
+		return {}
+	if t.pausa_ate > Relogio.minutos:
+		return {"texto": "Refeição no batalhão", "pos": porta}
+	if not _embarcado():
+		return {"texto": "Embarque na %s" % t.viatura, "pos": viatura.global_position}
+	if t.posto == "blitz":
+		var p := _pos_blitz()
+		return {"texto": "Blitz às 21h: %s" % Mundo.endereco_em(p), "pos": p}
+	if rumo.get("tipo", "") == "livre":
+		return {"texto": "Patrulhando: %s" % Mundo.endereco_em(Dados.vetor(rumo.pos)), "pos": Dados.vetor(rumo.pos)}
+	var m := meta_atual()
+	if m.is_empty():
+		return {"texto": "Patrulhe a área: %s" % Quartel.batalhao.nome_bairro(t.area)}
+	var alvo := Dados.vetor(m.pontos[m.passo])
+	if m.tipo == "ronda":
+		return {"texto": "Ronda: passe por %s" % Mundo.endereco_em(alvo), "pos": alvo}
+	return {"texto": "Pare %d min em %s" % [MINUTOS_PARADO, Mundo.endereco_em(alvo)], "pos": alvo}
+
+
+func _pos_blitz() -> Vector3:
+	for b: Dictionary in Dados.mapa().blitz:
+		if b.id == Quartel.turno_atual.ponto:
+			return Dados.vetor(b.pos)
+	return Dados.vetor(Dados.mapa().blitz[0].pos)
+
+
+# --- Rumo, quando o colega dirige -------------------------------------------
+
+## Manda o colega motorista a um lugar. Sem colega no volante, não faz nada.
+func ir(pos: Vector3, tipo: String, urgente: bool = false) -> void:
+	if colega_motorista() == "":
+		return
+	rumo = {"tipo": tipo, "pos": [roundi(pos.x), roundi(pos.y), roundi(pos.z)], "urgente": urgente, "ate": 0}
+	_dirigir()
+
+
+func _dirigir() -> void:
+	if rumo.is_empty() or not _embarcado() or not _embarcando.is_empty() or colega_motorista() == "":
+		return
+	if rumo.urgente:
+		viatura.dirigir_ate(Dados.vetor(rumo.pos), {"urgente": true, "sirene": true})
+	else:
+		viatura.ligar_sirene(false)
+		viatura.dirigir_ate(Dados.vetor(rumo.pos))
+
+
+func _seguir_cartao() -> void:
+	if colega_motorista() == "" or not _embarcado():
+		return
+	var m := meta_atual()
+	if m.is_empty():
+		rumo = {}
+		viatura.circular(36.0)
+	else:
+		ir(Dados.vetor(m.pontos[m.passo]), "cartao")
+
+
+## Escolhe o que o colega faz agora. Chamado quando todos embarcam e quando a situação muda.
+func _decidir() -> void:
+	if not Quartel.em_servico or not Quartel.turno_atual.has("metas") or not _embarcado() \
+			or not _embarcando.is_empty() or colega_motorista() == "":
+		return
+	var t: Dictionary = Quartel.turno_atual
+	if rumo.get("tipo", "") == "pedido":
+		_dirigir()
+	elif not Ocorrencias.ativa.is_empty():
+		var pos: Vector3 = Ocorrencias.ativa.pos
+		if viatura.global_position.distance_to(pos) > 25.0:
+			ir(pos, "ocorrencia", int(Ocorrencias.ativa.get("prioridade", 1)) >= 2)
+	elif Relogio.minutos >= t.fim or t.pausa_ate > Relogio.minutos:
+		ir(Dados.vetor(Dados.lugar("batalhao").patio.saida), "patio")
+	elif t.posto == "blitz":
+		ir(_pos_blitz(), "blitz")
+	elif rumo.get("tipo", "") == "livre":
+		_dirigir()
+	else:
+		_seguir_cartao()
+
+
+func replanejar() -> void:
+	rumo = {}
+	_decidir()
+
+
+func _ao_chegar() -> void:
+	match rumo.get("tipo", ""):
+		"ocorrencia":
+			viatura.ligar_sirene(false)
+			_fala(colega_motorista(), "Chegamos. É aqui.")
+		"livre":
+			rumo.ate = Relogio.minutos + 25
+			viatura.circular(34.0)
+		"patio":
+			_fala(colega_motorista(), "Pronto. Batalhão.")
+		"pedido":
+			viatura.ligar_sirene(false)
+			rumo = {}
+
+
+# --- Embarque e desembarque -------------------------------------------------
+
+func _ao_embarcar(v: Node3D) -> void:
+	if v != viatura or not is_instance_valid(viatura) or not Quartel.em_servico:
+		return
+	_embarcando = {}
+	for m: Dictionary in Quartel.equipe:
+		var n := _corpo(m.id)
+		if n == null or n.veiculo == viatura or n.estado == "agredindo":
+			continue
+		n.ir_para(viatura.ponto_porta(ASSENTO[m.funcao]), true)
+		_embarcando[m.id] = ESPERA_EMBARQUE
+	_decidir()
+	Quartel.atualizar_objetivo()
+
+
+func _process(delta: float) -> void:
+	if _embarcando.is_empty() or not Quartel.em_servico:
+		return
+	if not _embarcado():
+		_embarcando = {}
+		return
+	for id: String in _embarcando.keys():
+		_embarcando[id] -= delta
+		var n := _corpo(id)
+		var assento: String = ASSENTO[_funcao(id)]
+		if n != null and _embarcando[id] > 0.0 and n.global_position.distance_to(viatura.ponto_porta(assento)) > 1.4:
+			continue
+		if n != null:
+			n.parar()
+			viatura.entrar(n, assento)
+		_embarcando.erase(id)
+	if _embarcando.is_empty():
+		_decidir()
+
+
+func _funcao(id: String) -> String:
+	for m: Dictionary in Quartel.equipe:
+		if m.id == id:
+			return m.funcao
+	return "P2"
+
+
+func _ao_desembarcar(v: Node3D) -> void:
+	if v != viatura or not is_instance_valid(viatura) or not Quartel.em_servico:
+		return
+	parar_de_acelerar()
+	_embarcando = {}
+	var atendendo := not Ocorrencias.ativa.is_empty()
+	var omisso := ""
+	var parceiro := ""
+	for m: Dictionary in Quartel.equipe:
+		var n := _corpo(m.id)
+		if n == null or n.veiculo != viatura or (m.funcao == "motorista" and not atendendo):
+			continue
+		if Convivio.relacao(m.id) <= Convivio.RELACAO_RUIM:
+			omisso = m.id
+			continue
+		viatura.sair(n)
+		n.seguir(Jogo.jogador)
+		parceiro = m.id
+	if atendendo and omisso != "":
+		_fala(omisso, Quartel.convivio.fala("omissao", omisso))
+	elif atendendo and parceiro != "" and randf() < 0.7:
+		_fala(parceiro, Quartel.convivio.fala("apoio", parceiro))
+	Quartel.atualizar_objetivo()
+
+
+func _ao_iniciar_operacao(tipo: String) -> void:
+	parar_de_acelerar()
+	if tipo != "blitz" or not is_instance_valid(viatura):
+		return
+	for id: String in corpos:
+		var n := _corpo(id)
+		if n != null:
+			if n.veiculo == viatura:
+				viatura.sair(n)
+			n.parar()
+
+
+# --- Falas espontâneas ------------------------------------------------------
+
+func _fala(id: String, texto: String) -> void:
+	if id == "" or texto == "":
+		return
+	Interface.legenda(Convivio.chamado(id), texto)
+
+
+func _alguem_fala(situacao: String) -> void:
+	var ids := corpos.keys().filter(func(id: String) -> bool: return _corpo(id) != null)
+	if not ids.is_empty():
+		var id: String = ids.pick_random()
+		_fala(id, Quartel.convivio.fala(situacao, id))
+
+
+func _papear() -> void:
+	_proximo_papo = Relogio.minutos + randi_range(14, 26)
+	var ids := corpos.keys().filter(func(id: String) -> bool:
+		var n := _corpo(id)
+		return n != null and n.veiculo == viatura)
+	if ids.is_empty() or not Jogo.controle_livre():
+		return
+	var id: String = ids.pick_random()
+	if Convivio.relacao(id) <= Convivio.RELACAO_RUIM:
+		if randf() < 0.4:
+			_fala(id, Quartel.convivio.fala("atrito", id))
+		return
+	_fala(id, Quartel.convivio.fala("noite" if Relogio.entre(22.0, 5.0) and randf() < 0.5 else "viatura", id))
+
+
+## Colega que se dá bem com o jogador repara nos carros da lista da preleção.
+func _reparar_placas() -> void:
+	var id := Convivio.mais_proximo(Quartel.equipe.filter(func(m: Dictionary) -> bool: return _corpo(m.id) != null))
+	if id == "" or Convivio.relacao(id) < 10.0:
+		return
+	for v: Node3D in Veiculos.perto(viatura.global_position, 32.0):
+		if v == viatura or not v.roubado() or Quartel.turno_atual.avisadas.has(v.ficha.placa) or randf() > 0.6:
+			continue
+		Quartel.turno_atual.avisadas.append(v.ficha.placa)
+		_fala(id, Quartel.convivio.fala("aviso_placa", id, {"placa": v.ficha.placa, "cor": v.ficha.cor,
+			"modelo": String(v.dados.nome).to_lower()}))
+		return
+
+
+func _ao_abordar(_alvo: Node3D) -> void:
+	parar_de_acelerar()
+
+
+func reagir_a_excesso() -> void:
+	var falou := false
+	for n: Node3D in Quartel.colegas_perto(25.0):
+		var id: String = n.ficha.colega
+		var rigoroso: bool = Convivio.colega(id).temperamento in ["calmo", "certinho"]
+		Convivio.mudar(id, -5.0 if rigoroso else -2.0)
+		if not falou:
+			falou = true
+			_fala(id, Quartel.convivio.fala("excesso", id))
+
+
+func depois_da_ocorrencia(r: Dictionary) -> void:
+	if not is_instance_valid(viatura):
+		return
+	viatura.ligar_sirene(false)
+	rumo = {}
+	for m: Dictionary in Quartel.equipe:
+		Convivio.mudar(m.id, 1.0 if r.get("exito", false) else -0.5)
+	_alguem_fala.call_deferred("pos_ocorrencia")
+	_decidir.call_deferred()
+
+
+func avisar_fim() -> void:
+	if not Ocorrencias.ativa.is_empty():
+		Interface.notificar("Seu turno acabou, mas a ocorrência continua. Conta como hora extra.")
+		return
+	_alguem_fala("fim")
+	Interface.notificar("Fim do turno. Recolha ao batalhão.", "radio")
+	replanejar()
+	Quartel.atualizar_objetivo()
+
+
+# --- Minuto a minuto --------------------------------------------------------
+
+func minuto(m: int) -> void:
+	if _acelera_ate >= 0 and (m >= _acelera_ate or not _calmo() or not _embarcado()):
+		parar_de_acelerar()
+	if not is_instance_valid(viatura) or Jogo.jogador == null or Mundo.em_interior():
+		return
+	if m == Quartel.turno_atual.pausa_ate and Quartel.turno_atual.refeicoes < Quartel.batalhao.refeicoes_do_turno():
+		Interface.notificar("Passou a hora da refeição. De volta à patrulha.")
+		replanejar()
+		Quartel.atualizar_objetivo()
+	if not _calmo():
+		return
+	_andar_metas()
+	if not _embarcado():
+		return
+	if rumo.get("tipo", "") == "livre" and rumo.ate > 0 and m >= rumo.ate:
+		replanejar()
+		Quartel.atualizar_objetivo()
+	if m >= _proximo_papo:
+		_papear()
+	elif m % 2 == 0:
+		_reparar_placas()
+
+
+# --- Tecla C ----------------------------------------------------------------
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev.is_action_pressed("equipe") and Jogo.controle_livre() and not Mundo.em_interior() \
+			and Quartel.em_servico and is_instance_valid(viatura) and Quartel.turno_atual.posto != "rocam":
+		get_viewport().set_input_as_handled()
+		Quartel.fazer(menu)
+
+
+func menu() -> void:
+	var t: Dictionary = Quartel.turno_atual
+	var acoes := []
+	var opcoes := []
+	var por := func(acao: String, texto: String, dica := "") -> void:
+		acoes.append(acao)
+		opcoes.append({"texto": texto, "dica": dica})
+	var calmo := _calmo()
+	var dentro := _embarcado()
+	var dirige := dentro and colega_motorista() != ""
+	if dirige and calmo:
+		por.call("rumo", "Sugerir outro rumo")
+	if dirige and Ocorrencias.ativa.is_empty() and viatura.velocidade_kmh() > 3.0:
+		por.call("parar", "Pedir para parar aqui")
+	elif dirige and Ocorrencias.ativa.is_empty() and rumo.is_empty():
+		por.call("seguir", "Seguir viagem")
+	for m: Dictionary in Quartel.equipe:
+		var n := _corpo(m.id)
+		if n != null and Ocorrencias.ativa.is_empty() and n.global_position.distance_to(Jogo.jogador.global_position) < 7.0:
+			por.call("conversa:" + m.id, "Conversar com " + m.nome)
+	if calmo and t.refeicoes < Quartel.batalhao.refeicoes_do_turno() and t.pausa_ate <= Relogio.minutos \
+			and Relogio.minutos > t.inicio + 120:
+		por.call("refeicao", "Parar para a refeição", "No rancho do batalhão. Uma hora sem chamado.")
+	if calmo and dentro:
+		por.call("adiantar", "Adiantar o tempo", "Até tocar o rádio")
+	por.call("", "Voltar")
+	var i: int = await Interface.escolher("Equipe da " + t.viatura, "", opcoes, 0.0, true)
+	if i < 0 or not _segue():
+		return
+	match acoes[i]:
+		"rumo":
+			await _sugerir_rumo()
+		"parar":
+			rumo = {}
+			viatura.parar_ia()
+		"seguir":
+			_decidir()
+		"refeicao":
+			t.pausa_ate = Relogio.minutos + 60
+			Copom.transmitir(t.viatura, "COPOM, %s em pausa para refeição." % t.viatura)
+			replanejar()
+		"adiantar":
+			await _adiantar()
+		_:
+			if acoes[i].begins_with("conversa:"):
+				await Quartel.convivio.conversar(acoes[i].get_slice(":", 1), "viatura")
+
+
+func _segue() -> bool:
+	return Jogo.estado == Jogo.Estado.JOGANDO and Quartel.em_servico and is_instance_valid(viatura) and Jogo.jogador != null
+
+
+func _sugerir_rumo() -> void:
+	var bairros: Array = Dados.mapa().bairros.keys()
+	var opcoes := [{"texto": "Seguir o cartão de patrulha"}]
+	for b: String in bairros:
+		opcoes.append({"texto": "Rodar por " + Quartel.batalhao.nome_bairro(b)})
+	opcoes.append({"texto": "Passar na padaria"})
+	opcoes.append({"texto": "Voltar"})
+	var i: int = await Interface.escolher("Para onde?", "", opcoes, 0.0, true)
+	if i < 0 or i > bairros.size() + 1 or not _segue():
+		return
+	var id := colega_motorista()
+	if i == 0:
+		replanejar()
+	elif i <= bairros.size():
+		ir(Dados.vetor(pontos_do_bairro(bairros[i - 1], str(Relogio.minutos))[0]), "livre")
+	else:
+		ir(Dados.vetor(Dados.lugar("padaria").porta), "livre")
+	_fala(id, Quartel.convivio.fala("rumo_ruim" if Convivio.relacao(id) < -5.0 else "rumo_ok", id))
+	Quartel.atualizar_objetivo()
+
+
+# --- Adiantar trecho calmo --------------------------------------------------
+
+func _adiantar() -> void:
+	var tempos := [30, 60, 120]
+	var i: int = await Interface.escolher("Adiantar o tempo", "Para sozinho se tocar ocorrência.",
+		[{"texto": "Meia hora"}, {"texto": "Uma hora"}, {"texto": "Duas horas"}, {"texto": "Voltar"}], 0.0, true)
+	if i >= 0 and i < tempos.size() and _segue():
+		adiantar(tempos[i])
+
+
+func adiantar(minutos: int) -> void:
+	if not _calmo() or not _embarcado():
+		return
+	_acelera_ate = mini(Relogio.minutos + minutos, Quartel.turno_atual.fim)
+	Relogio.acelerador = ACELERADO
+
+
+func parar_de_acelerar() -> void:
+	if _acelera_ate < 0:
+		return
+	_acelera_ate = -1
+	Relogio.acelerador = 1.0
+
+
+func _calma_acabou() -> void:
+	parar_de_acelerar()
+
+
+# --- Salvar -----------------------------------------------------------------
+
+func exportar() -> Dictionary:
+	if not _salvo.is_empty():
+		return _salvo
+	var dentro := []
+	for id: String in corpos:
+		var n := _corpo(id)
+		if n != null and n.veiculo != null:
+			dentro.append(id)
+	return {"rumo": rumo, "dentro": dentro, "proximo_papo": _proximo_papo}
+
+
+func importar(d: Dictionary) -> void:
+	zerar()
+	_salvo = d
+
+
+## Depois de carregar: acha a viatura que o `veiculos` recriou e põe os colegas de volta.
+func recriar() -> void:
+	var d := _salvo
+	_salvo = {}
+	rumo = d.get("rumo", {})
+	_proximo_papo = d.get("proximo_papo", 0)
+	var t: Dictionary = Quartel.turno_atual
+	if not Quartel.em_servico or not t.get("saiu", false) or t.get("devolvida", true) or Jogo.jogador == null:
+		return
+	viatura = Veiculos.por_prefixo(t.viatura)
+	if viatura == null:
+		viatura = Veiculos.viatura_para_servico("moto_rocam" if t.posto == "rocam" else "viatura_duster",
+			{"dona": "quartel", "prefixo": t.viatura})
+		viatura.assentos_permitidos = [Quartel.assento_do_jogador()]
+	viatura.chegou.connect(_ao_chegar)
+	if t.posto == "rocam":
+		return
+	for m: Dictionary in Quartel.equipe:
+		var sentado: bool = d.dentro.has(m.id) or Mundo.em_interior()
+		_criar_corpo(m, sentado)
+		if not sentado and corpos.has(m.id):
+			corpos[m.id].seguir(Jogo.jogador)
+	_decidir()
+	Quartel.atualizar_objetivo()

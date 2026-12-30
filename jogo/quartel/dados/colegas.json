@@ -1,0 +1,18 @@
+{
+  "colegas": [
+    {"id": "prado", "nome": "Edson Prado", "guerra": "Prado", "grad": "Cb", "genero": "m", "idade": 41, "temperamento": "calmo", "jeito": "fala pouco e devagar, observa antes de responder", "escala": "12x36", "desloc": 0, "motorista": true},
+    {"id": "nogueira", "nome": "Célia Nogueira", "guerra": "Nogueira", "grad": "3º Sgt", "genero": "f", "idade": 44, "temperamento": "certinho", "jeito": "direta, cobra papel preenchido e viatura limpa", "escala": "12x36", "desloc": 0, "motorista": true},
+    {"id": "tavares", "nome": "Igor Tavares", "guerra": "Tavares", "grad": "Sd", "genero": "m", "idade": 27, "temperamento": "brincalhao", "jeito": "puxa assunto com tudo, ri da própria piada", "escala": "12x24", "desloc": 12, "motorista": true},
+    {"id": "kimura", "nome": "Aline Kimura", "guerra": "Kimura", "grad": "Sd", "genero": "f", "idade": 31, "temperamento": "calmo", "jeito": "precisa, guarda placa e endereço de cabeça", "escala": "12x24", "desloc": 0, "motorista": true},
+    {"id": "brandao", "nome": "Valter Brandão", "guerra": "Brandão", "grad": "Cb", "genero": "m", "idade": 48, "temperamento": "ranzinza", "jeito": "reclama de tudo, mas aparece quando precisa", "escala": "24x48", "desloc": 0, "motorista": true},
+    {"id": "luz", "nome": "Bruna Luz", "guerra": "Luz", "grad": "Sd", "genero": "f", "idade": 25, "temperamento": "nervoso", "jeito": "fala rápido, confere tudo duas vezes", "escala": "12x48", "desloc": 0, "motorista": false},
+    {"id": "aguiar", "nome": "Osmar Aguiar", "guerra": "Aguiar", "grad": "3º Sgt", "genero": "m", "idade": 47, "temperamento": "ranzinza", "jeito": "seco, conhece cada rua do distrito", "escala": "12x24", "desloc": 24, "motorista": true},
+    {"id": "mendonca", "nome": "Rafael Mendonça", "guerra": "Mendonça", "grad": "Sd", "genero": "m", "idade": 34, "temperamento": "brincalhao", "jeito": "vive com fome, conta caso comprido", "escala": "24x48", "desloc": 24, "motorista": true},
+    {"id": "seabra", "nome": "Marta Seabra", "guerra": "Seabra", "grad": "Cb", "genero": "f", "idade": 38, "temperamento": "calmo", "jeito": "boa de conversa com vítima, voz baixa", "escala": "12x36", "desloc": 12, "motorista": true},
+    {"id": "portela", "nome": "Caio Portela", "guerra": "Portela", "grad": "Sd", "genero": "m", "idade": 29, "temperamento": "nervoso", "jeito": "inquieto, bate o dedo no vidro", "escala": "12x48", "desloc": 12, "motorista": false},
+    {"id": "ferraz", "nome": "Júlio Ferraz", "guerra": "Ferraz", "grad": "3º Sgt", "genero": "m", "idade": 42, "temperamento": "certinho", "jeito": "educado, segue a norma e explica o motivo", "escala": "24x48", "desloc": 48, "motorista": true},
+    {"id": "dantas", "nome": "Renata Dantas", "guerra": "Dantas", "grad": "Cb", "genero": "f", "idade": 33, "temperamento": "brincalhao", "jeito": "irônica, torce para time pequeno", "escala": "12x48", "desloc": 24, "motorista": true}
+  ],
+  "sargento": {"nome": "Sgt Moraes"},
+  "tenente": {"nome": "Ten Castilho"}
+}
