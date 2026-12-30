@@ -144,6 +144,81 @@ func teste_casa_pelos_pontos() -> void:
 	conferir(fome > 0.0, "fome inicial válida")
 
 
+func _tecla(codigo: Key, apertou: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = codigo
+	e.keycode = codigo
+	e.pressed = apertou
+	Input.parse_input_event(e)
+
+
+func _conferir_pontos(lugar: Node, nomes: Array) -> void:
+	for nome: String in nomes:
+		var m: Node3D = lugar.marcador(nome)
+		conferir(m != null and m.get_children().any(func(f: Node) -> bool: return f.is_in_group("interativo")), "ponto ligado: " + nome)
+
+
+## Entra na academia de verdade, assina pela recepção e joga o supino com teclas reais no painel.
+func teste_academia_pelos_pontos() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	Relogio.reiniciar(10, 0)
+	Mundo.entrar_interior("academia")
+	await quadros(5)
+	_conferir_pontos(Vida.academia, ["recepcao", "supino", "esteira", "agachamento", "saco", "tatame"])
+	Interface.respostas_teste.assign([0])
+	await Vida.academia.fazer(Vida.academia.recepcao)
+	conferir(Vida.academia.pode_treinar(), "assinou na recepção")
+	var forca: float = Vida.atributo("forca")
+	Vida.academia.fazer(Vida.academia.treinar.bind("supino"))
+	await quadros(2)
+	var t := _painel_de_treino()
+	conferir(t != null, "abriu o minijogo")
+	if t == null:
+		return
+	conferir(not Jogo.controle_livre(), "jogador travado no treino")
+	while is_instance_valid(t) and not t.acabou:
+		if not t._subindo and absf(t.ponteiro - t.alvo) < t.meia_faixa * 0.5:
+			_tecla(KEY_SPACE, true)
+			await get_tree().process_frame
+			_tecla(KEY_SPACE, false)
+		await get_tree().process_frame
+	conferir(t.resultado() > 0.6, "teclas chegam ao minijogo: %.2f" % t.resultado())
+	conferir(await ate(func() -> bool: return Jogo.controle_livre(), 5.0), "destrava no fim")
+	conferir(Vida.atributo("forca") > forca + 0.3, "treino rendeu força")
+	igual(Relogio.texto_hora(), "10:25", "25 minutos de treino")
+	# Largar no meio não rende nem cobra.
+	forca = Vida.atributo("forca")
+	Vida.academia.fazer(Vida.academia.treinar.bind("esteira"))
+	await quadros(5)
+	Interface.fechar_painel()
+	conferir(await ate(func() -> bool: return Jogo.controle_livre(), 5.0), "fechar o painel destrava")
+	igual(Vida.atributo("forca"), forca, "largar não rende")
+
+
+func _painel_de_treino() -> Treino:
+	for n: Node in Interface.find_children("*", "Control", true, false):
+		if n is Treino:
+			return n
+	return null
+
+
+func teste_mercado_pelos_pontos() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	Relogio.reiniciar(10, 0)
+	Mundo.entrar_interior("mercado")
+	await quadros(5)
+	_conferir_pontos(Vida.mercado, ["prateleiras", "caixa"])
+	Pontos.respostas_teste.assign([{"banana": 2}])
+	await Vida.mercado.fazer(Vida.mercado.escolher_compras)
+	await Vida.mercado.fazer(Vida.mercado.passar_no_caixa)
+	igual(int(Vida.estoque.get("banana", 0)), 12, "bananas em casa")
+	Vida.mercado.cesta = {"carne": 1}
+	Mundo.sair_interior()
+	conferir(Vida.mercado.cesta.is_empty(), "sair sem pagar devolve a cesta")
+
+
 func teste_mercado() -> void:
 	Relogio.reiniciar(10, 0)
 	Vida.novo_jogo()
