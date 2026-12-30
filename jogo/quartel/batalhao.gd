@@ -316,8 +316,9 @@ func _texto_prelecao(t: Dictionary, area: String, bronca: String) -> String:
 	l.append("Área de hoje: %s." % nome_bairro(area))
 	var ordem := bairros_por_crime()
 	l.append("Mais ocorrência nos últimos dias: %s e %s." % [nome_bairro(ordem[0]), nome_bairro(ordem[1])])
-	for r: Dictionary in Copom.reforcos_ativos():
-		l.append("%s está com reforço de viatura." % r.nome)
+	if Copom.has_method("reforcos_ativos"):
+		for r: Dictionary in Copom.call("reforcos_ativos"):
+			l.append("%s está com reforço de viatura." % r.nome)
 	var lista := procurados()
 	if lista.is_empty():
 		l.append("Nenhum veículo novo na lista de roubo e furto.")

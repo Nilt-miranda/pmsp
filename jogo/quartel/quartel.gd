@@ -278,7 +278,7 @@ func encerrar_servico(situacao: String = "cumprido") -> void:
 		"exitos": t.exitos, "detidos": t.detidos, "abordagens": t.abordagens, "excessos": t.excessos,
 		"metas_feitas": t.metas_feitas, "metas_total": t.metas.size(), "punicoes": t.punicoes, "operacao": t.operacao,
 		"pontos": int(Carreira.pontos) - int(t.pontos_antes),
-		"equipe": equipe.map(func(m: Dictionary) -> String: return m.nome), "radio": Copom.resumo_turno()}
+		"equipe": equipe.map(func(m: Dictionary) -> String: return m.nome), "radio": Copom.call("resumo_turno") if Copom.has_method("resumo_turno") else {}}
 	em_servico = false
 	turno_atual = {}
 	equipe = []
