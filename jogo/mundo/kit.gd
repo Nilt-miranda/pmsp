@@ -30,25 +30,30 @@ func altura(peca: String) -> float:
 
 ## Coloca uma peça. `frente` é a direção para onde ela olha.
 func por(peca: String, pos: Vector3, frente: Vector3, cor := Color.WHITE, semente := -1.0, escala := Vector3.ONE) -> void:
+	por_em(peca, Transform3D(Basis(Vector3.UP, atan2(frente.x, frente.z)) * Basis.from_scale(escala), pos), cor, semente)
+
+
+func por_em(peca: String, t: Transform3D, cor := Color.WHITE, semente := -1.0) -> void:
 	if not medidas.has(peca):
 		push_error("Kit: peça inexistente: " + peca)
 		return
-	var base := Basis(Vector3.UP, atan2(frente.x, frente.z))
-	var t := Transform3D(base * Basis.from_scale(escala), pos)
+	var m: Dictionary = medidas[peca]
 	cor = cor.srgb_to_linear()
-	cor.a = semente if semente >= 0.0 else fposmod(pos.x * 0.7131 + pos.z * 0.3917, 1.0)
-	var passo: float = SETOR if medidas[peca].h > 2.6 else SETOR / 2.0
-	var meio := pos - frente * float(medidas[peca].p) * 0.5
+	cor.a = semente if semente >= 0.0 else fposmod(t.origin.x * 0.7131 + t.origin.z * 0.3917, 1.0)
+	var passo: float = SETOR if m.get("alcance", 0.0) == 0.0 else SETOR / 2.0
+	var meio := t * Vector3(0, 0, -float(m.p) * 0.5)
 	var s := Vector2i((Vector2(meio.x, meio.z) / passo).floor())
 	var chave := "%s|%d|%d" % [peca, s.x, s.y]
 	if not _lotes.has(chave):
 		_lotes[chave] = []
 	_lotes[chave].append([t, cor])
 	var setor := "%d|%d" % [floori(meio.x / SETOR), floori(meio.z / SETOR)]
-	for c: Array in medidas[peca].get("colisores", []):
+	var escala := t.basis.get_scale()
+	for c: Array in m.get("colisores", []):
 		if not _caixas.has(setor):
 			_caixas[setor] = []
-		_caixas[setor].append([Transform3D(base, t * Vector3(c[0], c[1], c[2])), Vector3(c[3], c[4], c[5]) * escala, medidas[peca].h > 2.6 and c[4] > 2.4 and c[3] > 3.0 and c[5] > 3.0])
+		_caixas[setor].append([Transform3D(t.basis.orthonormalized(), t * Vector3(c[0], c[1], c[2])), Vector3(c[3], c[4], c[5]) * escala,
+			c[4] > 2.45 and c[3] > 3.0 and c[5] > 3.0])
 
 
 func montar(raiz: Node3D, material: Material, material_folha: Material) -> void:

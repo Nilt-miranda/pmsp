@@ -3,6 +3,7 @@ extends RefCounted
 
 const Construtor := preload("res://mundo/construtor.gd")
 const Planta := preload("res://mundo/planta.gd")
+const Comunidade := preload("res://mundo/comunidade.gd")
 
 enum Piso { CIMENTO, MOSAICO, PEDRA, GRAMA, TERRA, LISO, GUIA }
 
@@ -45,6 +46,7 @@ static func montar(raiz: Node3D, mat_rua: Material, mat_piso: Material, rebaixos
 				if absf(t) < 240.0:
 					for lado: String in (["N", "S"] if eixo == 0 else ["L", "O"]):
 						fora.append({"lado": lado, "t": t, "largura": 1.4, "fundo": false})
+	_morro(raiz, corpo, mat_piso)
 	_placa(raiz, corpo, mat_piso, Rect2(-245, -245, 490, 490), fora, CALCADA.vila_aurora, [Piso.TERRA, Color("#6b6a45")], 1.0, {})
 
 
@@ -143,4 +145,38 @@ static func _placa(raiz: Node3D, corpo: StaticBody3D, mat: Material, r: Rect2, r
 	var f := CollisionShape3D.new()
 	f.shape = ConcavePolygonShape3D.new()
 	f.shape.set_faces(col.pontos)
+	corpo.add_child(f)
+
+
+## Relevo da comunidade. A grade tem corte nas beiras das vielas para o cimento sair reto.
+static func _morro(raiz: Node3D, corpo: StaticBody3D, mat: Material) -> void:
+	var cortes := PackedFloat32Array()
+	for i in 41:
+		cortes.append(128.0 + i * 2.6)
+	var m := Comunidade.LARGURA / 2.0
+	for c: float in [146.0, 180.0, 214.0]:
+		cortes.append_array([c - m, c + m])
+	cortes.sort()
+	var k := Construtor.new()
+	for i in cortes.size() - 1:
+		for j in cortes.size() - 1:
+			var a := Vector2(cortes[i], cortes[j])
+			var b := Vector2(cortes[i + 1], cortes[j + 1])
+			if b.x - a.x < 0.01 or b.y - a.y < 0.01:
+				continue
+			var p: Array[Vector3] = []
+			for v: Vector2 in [a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]:
+				p.append(Vector3(v.x, Comunidade.altura(v.x, v.y), v.y))
+			var meio := (a + b) / 2.0
+			var viela := false
+			for c: float in [146.0, 180.0, 214.0]:
+				viela = viela or absf(meio.x - c) < m or absf(meio.y - c) < m
+			k.quad(p[0], p[1], p[2], p[3], Vector3.UP, Color("#8f8a80") if viela else Color("#7a6a56"), Piso.CIMENTO if viela else Piso.TERRA)
+	var no := MeshInstance3D.new()
+	no.mesh = k.malha(mat)
+	no.name = "Morro"
+	raiz.add_child(no)
+	var f := CollisionShape3D.new()
+	f.shape = ConcavePolygonShape3D.new()
+	f.shape.set_faces(k.pontos)
 	corpo.add_child(f)

@@ -6,7 +6,8 @@ shader_type spatial;
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float noite = 0.0;
 uniform float janelas = 0.0;
-uniform vec3 cor_poste : source_color = vec3(1.0, 0.63, 0.3);
+uniform vec3 cor_sodio : source_color = vec3(1.0, 0.706, 0.369);
+uniform vec3 cor_led : source_color = vec3(0.86, 0.93, 1.0);
 varying vec3 wp;
 varying vec3 wn;
 varying flat float tipo;
@@ -30,6 +31,8 @@ float h1(vec2 v) {
 }
 
 void fragment() {
+	// LED novo no Centro, sódio nos outros bairros.
+	vec3 cor_poste = wp.x > -9.0 && wp.z < 9.0 ? cor_led : cor_sodio;
 	int k = int(tipo);
 	vec2 uv = abs(wn.y) > 0.7 ? wp.xz : (abs(wn.x) > abs(wn.z) ? wp.zy : wp.xy);
 	vec4 r1 = texture(ruido, uv / 7.0 + inst.a);

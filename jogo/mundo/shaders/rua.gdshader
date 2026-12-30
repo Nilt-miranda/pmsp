@@ -3,7 +3,8 @@ shader_type spatial;
 // Vale para a malha do mapa.json: eixos a cada 120 m, avenidas (16 m) no eixo 0, demais ruas com 10 m.
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float noite = 0.0;
-uniform vec3 cor_poste : source_color = vec3(1.0, 0.63, 0.3);
+uniform vec3 cor_sodio : source_color = vec3(1.0, 0.706, 0.369);
+uniform vec3 cor_led : source_color = vec3(0.86, 0.93, 1.0);
 varying vec3 wp;
 
 void vertex() {
@@ -33,6 +34,8 @@ vec2 pintura(float u, float s, float meia, float c, float mao) {
 }
 
 void fragment() {
+	// LED novo no Centro, sódio nos outros bairros.
+	vec3 cor_poste = wp.x > -9.0 && wp.z < 9.0 ? cor_led : cor_sodio;
 	vec2 p = wp.xz;
 	vec2 i = clamp(round(p / 120.0), -2.0, 2.0);
 	vec2 d = p - i * 120.0;
@@ -86,7 +89,7 @@ void fragment() {
 			float l = i.y == 0.0 ? abs(d.y) - 6.2 : d.y + 3.2;
 			e += exp(-(l * l + t.x * t.x) / 34.0) * step(13.0, a.x);
 		}
-		float longe = smoothstep(38.0, 62.0, distance(wp, CAMERA_POSITION_WORLD));
+		float longe = smoothstep(30.0, 50.0, distance(wp, CAMERA_POSITION_WORLD));
 		EMISSION = cor * cor_poste * e * noite * longe * 5.0;
 	}
 }

@@ -2,7 +2,8 @@ shader_type spatial;
 // Calçadas, guias e miolo dos quarteirões. UV.x = tipo de piso (ver Piso em chao.gd), COLOR = cor base.
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float noite = 0.0;
-uniform vec3 cor_poste : source_color = vec3(1.0, 0.63, 0.3);
+uniform vec3 cor_sodio : source_color = vec3(1.0, 0.706, 0.369);
+uniform vec3 cor_led : source_color = vec3(0.86, 0.93, 1.0);
 varying vec3 wp;
 varying flat float tipo;
 
@@ -18,6 +19,8 @@ float junta(float x, float passo, float meia) {
 }
 
 void fragment() {
+	// LED novo no Centro, sódio nos outros bairros.
+	vec3 cor_poste = wp.x > -9.0 && wp.z < 9.0 ? cor_led : cor_sodio;
 	vec2 p = wp.xz;
 	int k = int(tipo + 0.5);
 	vec4 r1 = texture(ruido, p / 11.0);
@@ -76,7 +79,7 @@ void fragment() {
 		vec2 t = abs(fract(p / 30.0) - 0.5) * 30.0;
 		vec2 l = mix(d + 3.2, abs(d) - 6.2, vec2(equal(i, vec2(0.0))));
 		float e = exp(-(l.x * l.x + t.y * t.y) / 34.0) * step(13.0, abs(d.y)) + exp(-(l.y * l.y + t.x * t.x) / 34.0) * step(13.0, abs(d.x));
-		float longe = smoothstep(38.0, 62.0, distance(wp, CAMERA_POSITION_WORLD));
+		float longe = smoothstep(30.0, 50.0, distance(wp, CAMERA_POSITION_WORLD));
 		EMISSION = base * cor_poste * e * noite * longe * 5.0;
 	}
 }

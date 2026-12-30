@@ -1,5 +1,5 @@
 extends RefCounted
-## Decide o que fica em cada lote. planejar() sorteia (sempre igual), montar() constrói.
+## Decide o que fica em cada lote. O sorteio é sempre igual.
 
 const Planta := preload("res://mundo/planta.gd")
 const Kit := preload("res://mundo/kit.gd")
@@ -15,6 +15,7 @@ const PERFIL := {
 	"vila_operaria": {"galpao_a": 3, "galpao_b": 3, "terrea_c": 1, "sobrado_loja_b": 2, "sobrado_b": 1}}
 
 var kit := Kit.new()
+var letreiros: Array[Dictionary] = [] ## {t: Transform3D no meio da placa, l: largura, ramo: "loja" ou "oficina"}
 var rebaixos := {} ## id do quarteirão -> rebaixos de garagem
 var _rng := RandomNumberGenerator.new()
 
@@ -100,8 +101,13 @@ func _preencher(q: Dictionary, lado: String, a: float, b: float, fixo: float, no
 		var l := kit.largura(p) * esc
 		var meio := c + l / 2.0
 		c += l
-		kit.por(p, _na_frente(meio, fixo, normal), normal, _reboco(), _rng.randf(), Vector3(esc, 1, 1))
-		if kit.medidas[p].has("garagem"):
+		var pos := _na_frente(meio, fixo, normal)
+		kit.por(p, pos, normal, _reboco(), _rng.randf(), Vector3(esc, 1, 1))
+		if kit.medidas[p].has("letreiro"):
+			var ancora: Array = kit.medidas[p].letreiro
+			var giro := Basis(Vector3.UP, atan2(normal.x, normal.z))
+			letreiros.append({"t": Transform3D(giro, pos + giro * Vector3(ancora[0] * esc, ancora[1] + 0.3, ancora[2])), "l": ancora[3], "ramo": "oficina" if p.begins_with("galpao") else "loja"})
+		if lado != "" and kit.medidas[p].has("garagem"):
 			var g: Array = kit.medidas[p].garagem
 			# +X da peça corre para a direita de quem olha da casa para a rua, virado conforme o lado.
 			var sentido := normal.z if normal.x == 0.0 else -normal.x
@@ -117,31 +123,6 @@ func _reboco() -> Color:
 	return c.lightened(_rng.randf_range(0.0, 0.15)) if _rng.randf() < 0.6 else c.darkened(_rng.randf_range(0.0, 0.12))
 
 
-func montar(raiz: Node3D, mat_kit: Material, mat_folha: Material, mat_piso: Material) -> void:
-	_morro(raiz, mat_piso)
-	kit.montar(raiz, mat_kit, mat_folha)
-
-
-func _morro(raiz: Node3D, mat: Material) -> void:
-	var k := Construtor.new()
-	var n := 44
-	var passo := 104.0 / n
-	for i in n:
-		for j in n:
-			var x := 128.0 + i * passo
-			var z := 128.0 + j * passo
-			var p: Array[Vector3] = []
-			for d: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-				p.append(Vector3(x + d.x * passo, Comunidade.altura(x + d.x * passo, z + d.y * passo), z + d.y * passo))
-			k.quad(p[0], p[1], p[2], p[3], Vector3.UP, Color("#7a6a56"), 4)
-	var m := MeshInstance3D.new()
-	m.mesh = k.malha(mat)
-	m.name = "Morro"
-	raiz.add_child(m)
-	var corpo := StaticBody3D.new()
-	corpo.name = "ColisaoMorro"
-	var f := CollisionShape3D.new()
-	f.shape = ConcavePolygonShape3D.new()
-	f.shape.set_faces(k.pontos)
-	corpo.add_child(f)
-	raiz.add_child(corpo)
+## Casas e galpões do lado de fora do anel, de frente para o distrito: são a barreira natural do mapa.
+func frente_externa(bairro: String, a: float, b: float, fixo: float, normal: Vector3) -> void:
+	_preencher({"id": "fora", "bairro": bairro}, "", a, b, fixo, normal)

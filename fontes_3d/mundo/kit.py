@@ -128,7 +128,7 @@ def sobrado_b():
 
 
 def sobrado_loja_a():
-    p = peca("sobrado_loja_a", 8, 23, letreiro=[0, 3.02, .1, 4.4])
+    p = peca("sobrado_loja_a", 8, 23, letreiro=[-1.0, 3.3, .1, 4.4])
     a = [(-3.6, 1.6, .02, 2.7), (2.4, 3.3, .05, 2.3)]
     b = [(-3.2, -1.6, 4.3, 5.6), (-.8, .8, 4.3, 5.6), (1.6, 3.2, 4.3, 5.6)]
     p.corpo(-4, 4, 0, 15, 0, 6.7, a + b, [(-2.2, -1, 1, 2.1), (1, 2.2, 4.4, 5.4)], cega=TIJOLO)
@@ -141,7 +141,7 @@ def sobrado_loja_a():
 
 
 def sobrado_loja_b():
-    p = peca("sobrado_loja_b", 10, 24, letreiro=[-2.45, 3.0, .1, 4.2])
+    p = peca("sobrado_loja_b", 10, 24, letreiro=[-3.1, 3.27, .1, 3.2])
     a = [(-4.6, -.5, .02, 2.7), (.9, 3.4, .02, 2.7), (3.85, 4.7, .05, 2.3)]
     b = [(-4.2, -2.0, 4.2, 5.5), (-1.0, 1.0, 3.6, 5.6), (2.0, 4.2, 4.2, 5.5)]
     c = [(-4.2, -2.0, 7.2, 8.5), (-1.0, 1.0, 7.2, 8.5), (2.0, 4.2, 7.2, 8.5)]
@@ -152,14 +152,14 @@ def sobrado_loja_b():
     p.caixa(-1.3, 1.3, 0, .9, 3.42, 3.56, CINZA, CONCRETO, ch=.03, sem="t"); p.portao(-1.25, 1.25, 3.56, 4.5, .87, False)
     p.marquise(-5, 5, 2.82, .9, .14)
     p.caixa(-5, 5, 0, .06, 6.4, 6.5, CINZA, CONCRETO, sem="t")
-    p.ar(-3.2, 3.55); p.ar(3.2, 6.55); p.cano(-4.85, 2.96, 9.4); p.relogio(3.62)
+    p.ar(3.2, 6.55); p.cano(-4.85, 2.96, 9.4); p.relogio(3.62)
     p.laje(-5, 5, 0, 15, 9.4, .8); p.caixa_dagua(3, 12, 9.4, .7); p.caixa_dagua(1.2, 12, 9.4, .7); p.parabolica(-3, 4, 9.4); p.col(-5, 5, 0, 15, 0, 10)
 
 
 # ------------------------------------------------------------------ prédios
 def predio(nome, L, prof, andares, semente, colunas, varanda=(), terreo="loja", friso=None, tipo_frente=PAREDE):
     pd = 3.0; base = 4.2; H = base + andares * pd
-    p = peca(nome, L, semente, **({"letreiro": [-L * .22, 3.15, .16, 4.6]} if terreo == "loja" else {}))
+    p = peca(nome, L, semente, **({"letreiro": [-L * .22, 3.4, 1.53, 4.2]} if terreo == "loja" else {}))
     m = L / 2; passo = (L - 1.0) / colunas
     jan = []
     for a in range(andares):
@@ -315,8 +315,8 @@ def barraco(nome, L, P, andares, semente, tipos, laje="espera", escada=False):
 def poste():
     p = peca("poste", .4, 51); p.em()
     p.tubo([(0, 0, -.1), (0, 0, 9.0)], 0, 8, "#9a958b", CONCRETO, True, [.17, .11])
-    p.caixa(-1.0, 1.0, -.07, .07, 8.45, 8.57, "#6d5b48", OWN, ch=.015)
-    for u in (-.9, -.35, .9): p.tubo([(u, 0, 8.57), (u, 0, 8.66), (u, 0, 8.72)], 0, 6, "#7a4632", OWN, True, [.05, .06, .03])
+    p.caixa(-.07, .07, -1.0, 1.0, 8.45, 8.57, "#6d5b48", OWN, ch=.015)
+    for u in (-.9, -.35, .9): p.tubo([(0, u, 8.57), (0, u, 8.66), (0, u, 8.72)], 0, 6, "#7a4632", OWN, True, [.05, .06, .03])
     for z in (6.7, 6.95, 7.2): p.caixa(-.2, -.1, -.04, .04, z - .04, z + .04, "#7a4632")
     p.tubo([(0, .1, 7.5), (0, 1.0, 7.95), (0, 2.3, 8.05)], .035, 6, "#8c8f90", METAL, False)
     p.caixa(-.13, .13, 2.2, 2.85, 7.98, 8.12, "#8c8f90", METAL, ch=.04); p.face([(-.1, 2.28, 7.975), (.1, 2.28, 7.975), (.1, 2.78, 7.975), (-.1, 2.78, 7.975)], BRANCO, LAMPADA, (0, 0, -1))
@@ -337,8 +337,7 @@ def fios():
     p = peca("fios", 30, 53, alcance=170); p.em()
     n = 8
     for w, z, flecha, r in ((-.9, 8.72, .55, .012), (-.35, 8.72, .55, .012), (.9, 8.72, .55, .012), (-.02, 7.2, .7, .02), (.0, 6.95, .75, .02), (.02, 6.7, .8, .02), (.06, 6.35, 1.0, .03), (-.05, 6.2, .85, .022)):
-        # O travessão corre no eixo do modelo do poste, que é perpendicular à rua ou não; aqui w é lateral ao vão.
-        p.tubo([(30 * i / n, w * .55, z - flecha * 4 * (i / n) * (1 - i / n)) for i in range(n + 1)], r, 3, "#1a1b1c", FIO, False)
+        p.tubo([(30 * i / n, w, z - flecha * 4 * (i / n) * (1 - i / n)) for i in range(n + 1)], r, 3, "#1a1b1c", FIO, False)
 
 
 def arvore(nome, semente, alt, copa, n, tronco):
@@ -414,7 +413,7 @@ def orelhao():
 def ponto_onibus():
     p = peca("ponto_onibus", 4.2, 64, alcance=140); p.em()
     for u in (-1.9, 1.9): p.caixa(u - .05, u + .05, -.55, -.45, 0, 2.5, "#3d4245", METAL, ch=.01, sem="b")
-    p.caixa(-2.1, 2.1, -.7, 1.0, 2.5, 2.62, "#4a5054", METAL, ch=.04)
+    p.caixa(-2.1, 2.1, -.7, .55, 2.5, 2.62, "#4a5054", METAL, ch=.04)
     p.face([(-1.85, -.5, .3), (1.0, -.5, .3), (1.0, -.5, 2.3), (-1.85, -.5, 2.3)], "#4a5a5e", VIDRO, (0, 1, 0), .999); p.face([(-1.85, -.51, .3), (1.0, -.51, .3), (1.0, -.51, 2.3), (-1.85, -.51, 2.3)], "#4a5a5e", VIDRO, (0, -1, 0), .999)
     p.caixa(1.05, 1.95, -.55, -.42, .4, 2.2, "#cfcabb", LETREIRO, ch=.02); p.caixa(1.13, 1.87, -.42, -.415, .5, 1.5, "#b3202a", LETREIRO, sem="t"); p.caixa(1.13, 1.87, -.42, -.415, 1.6, 2.1, "#1f4e79", LETREIRO, sem="t")
     p.caixa(-1.6, .8, -.42, -.05, .45, .5, "#8a6a48", OWN, ch=.015)

@@ -46,10 +46,10 @@ def folhagem(nome, comprida, tons, semente):
     random.seed(semente); T = 1024
     im = Image.new("RGBA", (T, T), (*tons[0], 0)); dr = ImageDraw.Draw(im)
     for camada in range(3):
-        for _ in range(210):
+        for _ in range(520):
             ang = random.random() * math.tau; raio = T * .43 * math.sqrt(random.random())
             cx, cy = T / 2 + math.cos(ang) * raio, T / 2 + math.sin(ang) * raio
-            dire = ang + random.uniform(-.9, .9); L = T * (.075 if comprida else .055) * random.uniform(.7, 1.25); W = L * (.2 if comprida else .42)
+            dire = ang + random.uniform(-.9, .9); L = T * (.075 if comprida else .034) * random.uniform(.7, 1.25); W = L * (.2 if comprida else .42)
             base = tons[min(camada, len(tons) - 1)]; k = random.uniform(.75, 1.2)
             cor = tuple(min(255, int(c * k)) for c in base) + (255,)
             pts = []
@@ -66,5 +66,82 @@ def folhagem(nome, comprida, tons, semente):
     Image.fromarray(arr.astype("uint8"), "RGBA").save(SAIDA + nome)
 
 
-folhagem("folha.png", False, [(44, 62, 26), (66, 90, 36), (92, 116, 50)], 3)
+folhagem("folha.png", False, [(46, 60, 30), (68, 86, 42), (92, 110, 56)], 3)
 print("texturas ok")
+
+# ---------------------------------------------------------------- atlas de placas (4 colunas x 16 linhas de 512 x 128)
+import json
+from PIL import ImageFont
+
+FONTE = "D:/pmsp/jogo/comum/fontes/Overpass.ttf"
+mapa = json.load(open("D:/pmsp/jogo/dados/mapa.json", encoding="utf8"))
+
+
+def fonte(tam, peso):
+    f = ImageFont.truetype(FONTE, tam)
+    f.set_variation_by_axes([peso])
+    return f
+
+
+def escrever(dr, txt, caixa, cor, peso=800, maximo=90, ancora="mm"):
+    x0, y0, x1, y1 = caixa
+    t = maximo
+    while t > 10:
+        f = fonte(t, peso); b = dr.textbbox((0, 0), txt, font=f)
+        if b[2] - b[0] <= x1 - x0 and b[3] - b[1] <= y1 - y0:
+            break
+        t -= 2
+    dr.text((x0 if ancora[0] == "l" else (x0 + x1) / 2, (y0 + y1) / 2), txt, font=f, fill=cor, anchor=ancora)
+
+
+atlas = Image.new("RGB", (2048, 2048), "#777777"); celulas = {"ruas": {}, "loja": [], "oficina": []}; k = 0
+
+
+def celula(pintar):
+    global k
+    im = Image.new("RGB", (512, 128)); pintar(ImageDraw.Draw(im))
+    atlas.paste(im, (k % 4 * 512, k // 4 * 128)); k += 1
+    return [(k - 1) % 4, (k - 1) // 4]
+
+
+def rua(nome):
+    def f(dr):
+        dr.rectangle((0, 0, 512, 128), fill="#143f7d"); dr.rounded_rectangle((7, 7, 504, 120), 8, outline="#e9ecef", width=4)
+        prefixo, resto = nome.split(" ", 1)
+        escrever(dr, {"Rua": "R.", "Avenida": "Av."}.get(prefixo, prefixo) + " " + resto, (24, 16, 488, 84), "#f3f5f7", 800, 66)
+        escrever(dr, "DISTRITO DE VILA AURORA", (24, 88, 488, 112), "#cfd8e6", 600, 22)
+    return f
+
+
+for lista in mapa["ruas"]["norte_sul"], mapa["ruas"]["leste_oeste"]:
+    for r in lista:
+        celulas["ruas"][r["nome"]] = celula(rua(r["nome"]))
+
+LOJAS = [("Farmácia Santa Rita", "remédios · perfumaria", "#f1efe8", "#b3202a"), ("Papelaria Escolar", "xerox · recarga", "#e3b23c", "#1b1e21"),
+         ("Salão da Neide", "corte · escova · unha", "#7d3a5a", "#f6e9dd"), ("Açaí do Ponto", "copo · barca · vitamina", "#43234f", "#e6d7a8"),
+         ("Casa de Carnes Boi Bom", "aceitamos cartão", "#8e1a20", "#f4efe2"), ("Ótica Visão Clara", "exame · armação", "#1f4e79", "#f1efe8"),
+         ("Pastelaria Li", "caldo de cana gelado", "#d9a92c", "#7a1712"), ("Lotérica Trevo", "contas · jogos", "#2f6b45", "#f4efe2"),
+         ("Bazar 1000 Coisas", "utilidades · brinquedos", "#c4532d", "#fbf3e0"), ("Pet Shop Amigo Fiel", "banho e tosa", "#3d7f86", "#f4efe2"),
+         ("Barbearia Navalha", "fila por ordem de chegada", "#17191b", "#d8d2c2"), ("Assistência Celular", "troca de tela na hora", "#2b2e31", "#e3b23c"),
+         ("Sapataria Dois Irmãos", "conserto · chave", "#6b4a2b", "#f1e6d0"), ("Tecidos Aurora", "por metro e no quilo", "#d3c7ac", "#5b2b26"),
+         ("Lanchonete Boa Hora", "prato feito · lanche", "#b98f2e", "#2b1a10"), ("Drogaria Popular", "entrega no bairro", "#f1efe8", "#1f6a3f"),
+         ("Lavanderia Rápida", "lava e passa", "#5b8ba6", "#ffffff"), ("Imobiliária Lar Certo", "aluga · vende", "#dcd8cc", "#7b2f1f")]
+OFICINAS = [("Auto Mecânica Zequinha", "freio · suspensão · motor", "#e3b23c", "#1b1e21"), ("Metalúrgica São Jorge", "corte · dobra · solda", "#33475a", "#e8e2d3"),
+            ("Funilaria e Pintura Souto", "orçamento sem compromisso", "#c9c5ba", "#8e1a20"), ("Depósito Irmãos Reis", "areia · bloco · cimento", "#a65a3a", "#f6ecd8"),
+            ("Auto Elétrica Faísca", "bateria · alternador", "#1b1e21", "#e3b23c"), ("Marcenaria Tamburi", "móveis sob medida", "#6d4a2c", "#f0e2c4"),
+            ("Transportes Vale Verde", "carga fracionada", "#2f5a3f", "#e8e2d3"), ("Ferro-Velho do Alemão", "compra cobre e alumínio", "#d8d2c2", "#2b2e31")]
+
+
+def loja(nome, linha, fundo, cor):
+    def f(dr):
+        dr.rectangle((0, 0, 512, 128), fill=fundo); dr.rectangle((0, 116, 512, 128), fill=cor)
+        escrever(dr, nome, (18, 8, 494, 76), cor, 850, 62); escrever(dr, linha, (18, 80, 494, 110), cor, 550, 26)
+    return f
+
+
+for ramo, lista in (("loja", LOJAS), ("oficina", OFICINAS)):
+    for n in lista:
+        celulas[ramo].append(celula(loja(*n)))
+atlas.save(SAIDA + "placas.png")
+json.dump(celulas, open("D:/pmsp/jogo/mundo/modelos/placas.json", "w", encoding="utf8"), indent=1, ensure_ascii=False)
+print("placas", k)

@@ -3,17 +3,17 @@ extends Node3D
 
 ## Hora -> [topo, horizonte, brilho do sol, nuvem, cor da luz, força da luz, energia ambiente]
 const QUADROS := [
-	[0.0, "#0a0d16", "#2a2420", "#000000", "#1b1a1c", "#8fa6d8", 0.07, 0.42],
-	[5.0, "#121a2b", "#3a3236", "#40241a", "#25222a", "#8fa6d8", 0.07, 0.45],
+	[0.0, "#0a0d16", "#2a2420", "#000000", "#1b1a1c", "#8fa6d8", 0.16, 1.0],
+	[5.0, "#121a2b", "#3a3236", "#40241a", "#25222a", "#8fa6d8", 0.16, 1.0],
 	[6.0, "#41608c", "#d79a72", "#ff8a4a", "#a98a86", "#ffb27a", 0.45, 0.7],
 	[7.2, "#5f8cbb", "#cfc6b4", "#ffd09a", "#d8cfc6", "#ffdcb4", 1.15, 0.95],
 	[10.0, "#5288c2", "#b9c9d3", "#fff0d8", "#eceeee", "#fff3e2", 1.65, 1.0],
 	[14.5, "#5288c2", "#bccad2", "#fff0d8", "#eeeeec", "#fff1dc", 1.65, 1.0],
 	[16.6, "#5a86b8", "#d2c3a6", "#ffd296", "#eedcc4", "#ffd9a0", 1.35, 0.95],
 	[17.7, "#50658f", "#e59a5c", "#ff8a3c", "#c98f74", "#ff9a55", 0.75, 0.75],
-	[18.5, "#26304e", "#9a5e4c", "#c0502a", "#5d4650", "#c98a80", 0.12, 0.5],
-	[19.4, "#0e1424", "#3b2c26", "#201008", "#221f24", "#8fa6d8", 0.07, 0.45],
-	[24.0, "#0a0d16", "#2a2420", "#000000", "#1b1a1c", "#8fa6d8", 0.07, 0.42]]
+	[18.5, "#26304e", "#9a5e4c", "#c0502a", "#5d4650", "#c98a80", 0.16, 0.85],
+	[19.4, "#0e1424", "#3b2c26", "#201008", "#221f24", "#8fa6d8", 0.16, 1.0],
+	[24.0, "#0a0d16", "#2a2420", "#000000", "#1b1a1c", "#8fa6d8", 0.16, 1.0]]
 
 var sol: DirectionalLight3D
 var ambiente: Environment
@@ -37,6 +37,7 @@ func preparar(materiais: Array[ShaderMaterial], ruido: Texture2D) -> void:
 	ambiente.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	ambiente.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	ambiente.ambient_light_sky_contribution = 0.55
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_AGX
 	ambiente.tonemap_exposure = 1.25
 	ambiente.ssao_enabled = true
@@ -62,7 +63,7 @@ func preparar(materiais: Array[ShaderMaterial], ruido: Texture2D) -> void:
 	sol.directional_shadow_split_1 = 0.25
 	sol.directional_shadow_blend_splits = false
 	sol.shadow_bias = 0.05
-	sol.shadow_normal_bias = 1.5
+	sol.shadow_normal_bias = 2.2
 	sol.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(sol)
 	atualizar()
@@ -114,6 +115,8 @@ func atualizar() -> void:
 		_ceu.set_shader_parameter(nomes[k], c[k])
 	_ceu.set_shader_parameter("noite", noite)
 	ambiente.ambient_light_energy = lerpf(QUADROS[i][7], QUADROS[i + 1][7], t)
+	var gris: float = (c[1] as Color).get_luminance()
+	ambiente.ambient_light_color = (c[1] as Color).lerp(Color(gris, gris, gris), 0.4).lightened(0.12)
 	ambiente.fog_light_color = c[1]
 	ambiente.fog_light_energy = 0.85
 	var janelas := 0.0
