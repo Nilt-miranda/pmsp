@@ -45,6 +45,7 @@ func _ready() -> void:
 	for fase in FASES:
 		if _args.get("fase", fase) == fase:
 			await _medir(fase)
+	await Audio.encerrar()
 	get_tree().quit()
 
 

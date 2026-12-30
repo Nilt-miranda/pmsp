@@ -192,6 +192,7 @@ func _ocorrencia() -> void:
 		fim["r"] = r
 	Eventos.ocorrencia_encerrada.connect(ouvir)
 	preferir(["qsl", "qap, copom", "a caminho", "conversar", "orientar", "pedir", "acalmar", "registrar", "encerrar"])
+	Copom.automatico = true
 	var oc: Dictionary = Ocorrencias.ativa if not Ocorrencias.ativa.is_empty() else Ocorrencias.criar("perturbacao")
 	if etapa("receber ocorrência", not oc.is_empty(), "Ocorrencias.criar devolve a ocorrência"):
 		var aceita := await ate(func(): return not Ocorrencias.ativa.is_empty() or not fim.is_empty(), 60.0)
@@ -202,6 +203,7 @@ func _ocorrencia() -> void:
 			etapa("concluir ocorrência", await ate(func(): return not fim.is_empty(), 240.0),
 				"'%s' termina no local só pelos menus (estado %s)" % [oc.get("tipo", "?"), oc.get("estado", "?")])
 	Eventos.ocorrencia_encerrada.disconnect(ouvir)
+	Copom.automatico = false
 	if not fim.is_empty():
 		conferir(fim.r.has("exito") and fim.r.has("nota"), "resultado da ocorrência segue o contrato: %s" % [fim.r])
 		igual(Ocorrencias.ativa, {}, "sem ocorrência ativa depois de encerrar")
@@ -216,8 +218,10 @@ func _placa() -> void:
 			break
 	if not etapa("roubados do dia", roubada != "", "existe veículo roubado no registro"):
 		return
-	preferir(["qap, copom", "qap", "qsl", "tks"])
+	# Pelo rádio de verdade: chamada e placa no alfabeto fonético, a opção 0 é sempre a certa.
+	Interface.respostas_teste = [0, 0] as Array[int]
 	var r: Dictionary = await Copom.consultar_placa(roubada)
+	Interface.respostas_teste.clear()
 	etapa("consultar placa", r.get("situacao", "") in ["roubado", "furtado"], "COPOM informa que %s é produto de crime: %s" % [roubada, r])
 	await _controle_volta("consultar placa")
 

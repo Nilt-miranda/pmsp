@@ -59,6 +59,7 @@ func _ready() -> void:
 			await _limpar(c)
 	print("RESULTADO: %d testes, %d falhas" % [total, falhas])
 	OS.remove_logger(vigia)
+	await Audio.encerrar()
 	get_tree().quit(1 if falhas > 0 or total == 0 else 0)
 
 
@@ -92,6 +93,9 @@ func _limpar(c: Node) -> void:
 	Relogio.correndo = false
 	Relogio.acelerador = 1.0
 	Interface.respostas_teste.clear()
+	Interface.responder_teste = Callable()
+	Copom.automatico = false
+	Carreira.automatico = false
 	Interface.fechar_painel()
 	Jogo.estado = Jogo.Estado.MENU
 	Jogo.jogador = null

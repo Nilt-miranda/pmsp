@@ -2,6 +2,7 @@
   python D:/pmsp/ferramentas/jogo.py importar                    reimporta assets (sozinho na fila)
   ... checar arq.gd [...]          verifica sintaxe e tipos dos scripts
   ... testar area [area...]        roda testes/teste_<area>.gd sem janela
+  ... tudo                         todos os teste_*.gd em commit, uma área por vez; mostra só as falhas
   ... foto saida.png chave=valor   captura de tela real (ver jogo/testes/foto.gd)
   ... desempenho [chave=valor]     FPS em 1920x1080 de dia e de noite, sozinho na fila (ver jogo/testes/desempenho.gd)
   ... vistoria [so=casa,centro]     fotos de cada interior e bairro, dia e noite, em capturas/vistoria
@@ -12,7 +13,7 @@
                          (com --so, jogo/testes também vai como está agora; recurso novo é importado sozinho na cópia)
   ... salvar "mensagem" caminhos   commit só dos caminhos dados (relativos a D:/pmsp)
 """
-import collections, contextlib, msvcrt, os, pathlib, re, subprocess, sys, time
+import collections, contextlib, msvcrt, os, pathlib, re, shutil, subprocess, sys, time
 
 RAIZ = pathlib.Path("D:/pmsp")
 F = pathlib.Path("D:/pmsp_ferramentas")
@@ -108,6 +109,8 @@ def projeto(nome_vaga, a):
         if not origem.is_dir():
             sys.exit(f"--so: não existe a pasta jogo/{pasta}")
         espelhar(origem, copia / "jogo" / pasta)
+    if so:
+        shutil.copy2(RAIZ / "jogo/project.godot", copia / "jogo/project.godot")
     # A importação é da cópia: a da pasta de trabalho pode ser de um modelo que ainda não está em commit.
     proj = ["--path", str(copia / "jogo")]
     recursos = "\n".join(sorted(f"{f} {f.stat().st_mtime_ns} {f.stat().st_size}" for f in (copia / "jogo").rglob("*")
@@ -142,6 +145,18 @@ def main():
         with vaga("godot1", "godot2") as v:
             proj, a = projeto(v, a)
             sys.exit(rodar([GODOT, "--headless", "--fixed-fps", "60", *proj, "res://testes/executor.tscn", "--", "--sem-menu", *a], 170, BANNER))
+    elif cmd == "tudo":
+        # Cada área tem processo e prazo próprios, e a vaga é solta entre elas para não segurar a fila dos outros.
+        areas = sorted(re.findall(r"teste_(\w+)\.gd$", subprocess.run(["git", "ls-files", "jogo/testes"], cwd=RAIZ, capture_output=True, text=True).stdout, re.M))
+        ruins = []
+        for area in areas:
+            r = subprocess.run([sys.executable, __file__, "testar", "--gravado", area], capture_output=True, text=True, encoding="utf8", errors="replace")
+            linhas = [l[:300] for l in r.stdout.splitlines() if re.match(r"FALHOU|       - |       · |RESULTADO|TEMPO|FILA", l)]
+            print(f"== {area}\n" + "\n".join(linhas or r.stdout.splitlines()[-15:]), flush=True)
+            if r.returncode:
+                ruins.append(area)
+        print("ÁREAS COM FALHA: " + (", ".join(ruins) or "nenhuma"))
+        sys.exit(bool(ruins))
     elif cmd == "foto":
         saida = str(pathlib.Path(a[0]).resolve()).replace("\\", "/")
         with vaga("godot1", "godot2") as v:
@@ -150,7 +165,7 @@ def main():
                             "6000,6000", "res://testes/foto.tscn", "--", "--sem-menu", "saida=" + saida, *a[1:]], 100, BANNER, None, 40))
     elif cmd == "desempenho":
         saida = str(RAIZ / "capturas/desempenho").replace("\\", "/")
-        with vaga("godot1") as v, vaga("godot2"), vaga("blender1"):
+        with vaga("blender1"), vaga("godot1") as v, vaga("godot2"):  # Blender primeiro: é a espera mais longa
             proj, a = projeto(v, a)
             sys.exit(rodar([GODOT, *proj, "--audio-driver", "Dummy", "--windowed", "--resolution", "1920x1080", "--position",
                             "6000,6000", "res://testes/desempenho.tscn", "--", "--sem-menu", "saida=" + saida, *a], 100, BANNER, None, 60))

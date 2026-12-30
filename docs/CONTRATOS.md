@@ -46,6 +46,8 @@ Marcador no chão, onde se fica em pé, −Z olhando para o objeto (0,5–0,9 m 
 - **Mundo, acréscimos** (28/12, `mundo`): `malha_pedestres()`, `rota_a_pe(de, para)`, `altura_piso(pos)`, `sinal(cruz, norte_sul)`, `sinal_aberto(cruz, norte_sul)`. O pátio fica em y=0 e a comunidade é um morro: ponha gente e coisas lá com `altura_piso`.
 - **Veículos** (30/12): documentação completa no topo de `jogo/veiculos/veiculos.gd`. `mandar_encostar()` passou a devolver "obedeceu", "fugiu" ou "ignorou"; assentos: motorista, passageiro (= encarregado), tras_esq (= P2), tras_dir (= P3), preso.
 - **Interface** (30/12): exemplos de uso para todos em `jogo/interface/GUIA.md`. `Interface.responder_teste` responde menus pelo texto nos testes.
+- **Rádio** (30/12, `copom`): `await Copom.despachar(oc)` e `await Copom.consultar_placa(placa)` agora são corrotinas; sem `await` o resultado não chega. Nos testes, `Interface.respostas_teste = [0, 0]` acerta as perguntas ou `Copom.automatico = true` responde tudo (volte a false no fim).
+- **Carreira** (30/12): conversas que começam sozinhas (sargento, Corregedoria, ameaça, suborno, bar) ficam desligadas em teste e foto; `Carreira.automatico = true` liga. `punir()` já tira pontos (−10/−25/−60/−120): não desconte de novo. A sanção sai em `Eventos.punicao_aplicada` {gravidade, motivo, sancao, dias, ate}. `Carreira.situacao` = "", "detido" ou "afastado"; `pode_dirigir()` trata de bebida.
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.

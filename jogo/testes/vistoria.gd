@@ -33,6 +33,7 @@ func _ready() -> void:
 		for id in INTERIORES:
 			if _quero(id):
 				await _interior(id, quando)
+	await Audio.encerrar()
 	get_tree().quit()
 
 
