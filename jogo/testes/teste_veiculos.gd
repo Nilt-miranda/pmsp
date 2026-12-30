@@ -207,7 +207,7 @@ func teste_encostar_e_fugir() -> void:
 		await quadros(1)
 		if parou[0]:
 			break
-	conferir(parou[0] and v.parado(), "encostou: sinal %s, modo '%s' em %s a %.2f m/s, i=%d fim=%d resta %.2f alvo %.2f gas %.2f freio %.2f" % [parou[0], v.ia.modo, v.global_position, v.velocidade_longa, v.ia._i, v.ia._fim_i, v.ia._comprimento_ate(v.ia._fim_i), v.ia._vel_alvo, v.gas, v.freio])
+	conferir(parou[0] and v.parado(), "encostou")
 	conferir(v.global_position.x < -5.2, "junto da guia (x=%.1f)" % v.global_position.x)
 	var npc: Node3D = v.fazer_descer()
 	conferir(npc != null and not v.tem_condutor, "condutor desceu")

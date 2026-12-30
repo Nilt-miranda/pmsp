@@ -361,7 +361,7 @@ func _perceber(delta: float) -> void:
 		if _encosta_no_fim and resta < 24.0 and _cruz_atual().is_empty():
 			_lateral_alvo = _ate_a_guia()
 		alvo = minf(alvo, sqrt(2.0 * dec * 0.7 * maxf(0.0, resta - 0.4)))
-		if resta < 1.2 and vel < 1.2:
+		if resta < 1.2 and vel < 0.35:
 			_chegar()
 			return
 	# Cruzamento.
