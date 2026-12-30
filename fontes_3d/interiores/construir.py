@@ -8,12 +8,12 @@ AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 sys.dont_write_bytecode = True
 from malha import Malha, cor
-from plantas import PLANTAS, T
-import moveis
+from plantas import PLANTAS, LUZES, T
+import moveis, pecas
 
 SAIDA = AQUI.parents[1] / "jogo/interiores/modelos"
 SAIDA.mkdir(parents=True, exist_ok=True)
-SEM_SOMBRA = {"luz", "janela", "vidro", "espelho"}
+SEM_SOMBRA = {"luz", "tela", "janela", "vidro", "espelho"}
 PASSAGEM = {"porta", "livre"}
 CORTE = 0.3  # malha das superfícies grandes, para a sombra de contato por vértice
 
@@ -27,6 +27,16 @@ class Obra:
         self.comum = Malha(1)
         self.soltos = {}
         self.colisoes = []
+        self.marcas = []  # (nome, x, y, z, giro): lugares em que o jogo escreve ou prende algo
+
+    def marca(self, nome, m, x, y, z):
+        self.marcas.append((nome, *(round(v, 4) for v in m._p((x, y, z))), m.giro))
+
+    def parede(self, sala, lado, pos, y=0.0):
+        """Contexto local encostado numa parede: x ao longo dela, +z para dentro da sala."""
+        x0, z0, x1, z1 = self.p["salas"][sala]["r"]
+        x, z, ry = {"n": (pos, z0, 0), "s": (pos, z1, 180), "o": (x0, pos, 90), "l": (x1, pos, -90)}[lado]
+        return self.salas[sala].em(x, y, z, ry=ry)
 
     def solto(self, nome, x, y, z, ry=0.0):
         m = Malha(2)
@@ -135,7 +145,7 @@ def vao(o, v):
         m.plano("parede", b, (larg / 2, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), [y0, y1], zs, lambda *_: False)
         m.plano("parede", b, (0, y1, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0), [-larg / 2, larg / 2], zs, lambda *_: False)
         m.plano("granilite", cor("#8E8B84"), (0, y0, 0), (1, 0, 0), (0, 0, 1), (0, 1, 0), [-larg / 2, larg / 2], zs, lambda *_: False)
-        moveis.esquadria(m, tipo, larg, y0, y1, z0, z1, op)
+        pecas.esquadria(m, tipo, larg, y0, y1, z0, z1, op)
 
 
 def sombra(o, raios=28, alcance=1.3):
@@ -210,6 +220,8 @@ def fazer(id):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     o = Obra(id)
     casca(o)
+    for s, modelo, x, z, c, _, _, _, giro in LUZES[id]:
+        pecas.luminaria(o.salas[s], modelo, x, o.p["altura"], z, c, giro)
     getattr(moveis, id)(o)
     sombra(o)
     tri = sum(objeto("sala_" + n, m) for n, m in o.salas.items())
@@ -223,7 +235,7 @@ def fazer(id):
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_skins=False, export_morph=False,
                               export_materials="EXPORT", export_normals=True, export_texcoords=True)
     dados = [[[round(x, 4) for x in c], [round(x, 4) for x in t], round(g, 2)] for c, t, g in o.colisoes]
-    (AQUI / "colisoes" / f"{id}.json").write_text(json.dumps(dados), "utf8")
+    (AQUI / "colisoes" / f"{id}.json").write_text(json.dumps({"colisoes": dados, "marcas": o.marcas}), "utf8")
     print(f"{id}: {tri} triângulos, {len(dados)} colisões, {time.time() - t:.1f}s")
 
 

@@ -60,6 +60,8 @@ class Malha:
 
     def _add(self, mat, c, vs, ns, uvs, fs):
         """Orienta cada face pela média das normais dos vértices e guarda já transformado."""
+        if isinstance(c, str):
+            c = cor(c)
         s = self.s.setdefault(mat, Superficie())
         b = len(s.v)
         s.v += [self._p(v) for v in vs]

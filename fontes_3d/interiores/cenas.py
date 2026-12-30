@@ -1,12 +1,25 @@
 """Gera materiais (.tres), parâmetros de importação e as cenas .tscn a partir de plantas.py e colisoes/*.json.
 uso: D:/pmsp_ferramentas/venv/Scripts/python cenas.py   (depois: jogo.py importar)"""
-import json, math, pathlib, re
+import json, math, pathlib, re, time
 from malha import cor
 from plantas import PLANTAS, LUZES, QUEDA, NOMES, T
 
 AQUI = pathlib.Path(__file__).resolve().parent
 J = AQUI.parents[1] / "jogo/interiores"
 (J / "materiais").mkdir(exist_ok=True)
+
+
+def gravar(p, texto):
+    """Só grava se mudou e insiste se outro processo estiver lendo (há Godot de outros agentes aberto)."""
+    if p.exists() and p.read_text("utf8") == texto:
+        return
+    for _ in range(40):
+        try:
+            return p.write_text(texto, "utf8", newline="\n")
+        except PermissionError:
+            time.sleep(0.25)
+    raise SystemExit(f"não consegui gravar {p}")
+
 
 # nome: (rugosidade, metálico, textura, normal, período em metros, extras)
 MATS = {
@@ -18,12 +31,15 @@ MATS = {
     "taco": (.42, 0, "taco", "taco_n", 1.0, ""), "cimento": (.7, 0, "cimento", "cimento_n", 2.4, "normal_scale = 0.5\n"),
     "borracha": (.88, 0, "borracha", "borracha_n", 1.0, ""), "vinilico": (.35, 0, "vinilico", None, 1.8, ""),
     "impresso": (.75, 0, "impresso", None, 0, ""),
+    "tela": (.4, 0, "impresso", None, 0, "shading_mode = 0\n"),
+    "bandeira_sp": (.9, 0, "/comum/institucional/bandeira_sp", None, 0, ""),
+    "logomarca": (.7, 0, "/comum/institucional/logomarca_pmesp", None, 0, "transparency = 2\nalpha_scissor_threshold = 0.5\n"),
     "vidro": (.06, .1, None, None, 1, "transparency = 1\ncull_mode = 2\n"),
 }
 for nome, (rug, met, tex, nor, per, extra) in MATS.items():
     r = []
     if tex:
-        r.append(f'[ext_resource type="Texture2D" path="res://interiores/texturas/{tex}.png" id="t"]')
+        r.append(f'[ext_resource type="Texture2D" path="res:/{tex if tex[0] == "/" else "/interiores/texturas/" + tex}.png" id="t"]')
     if nor:
         r.append(f'[ext_resource type="Texture2D" path="res://interiores/texturas/{nor}.png" id="n"]')
     t = "[gd_resource type=\"StandardMaterial3D\" format=3]\n\n" + "\n".join(r) + "\n\n[resource]\n" + extra
@@ -37,7 +53,7 @@ for nome, (rug, met, tex, nor, per, extra) in MATS.items():
     t += f"roughness = {rug}\nmetallic = {met}\n"
     if per:
         t += f"uv1_scale = Vector3({1 / per:.4f}, {1 / per:.4f}, 1)\n"
-    (J / "materiais" / f"{nome}.tres").write_text(t, "utf8", newline="\n")
+    gravar(J / "materiais" / f"{nome}.tres", t)
 for nome in ("luz", "janela"):
     s = f'[gd_resource type="ShaderMaterial" format=3]\n\n[ext_resource type="Shader" path="res://interiores/materiais/{nome}.gdshader" id="s"]\n'
     if nome == "janela":
@@ -45,8 +61,8 @@ for nome in ("luz", "janela"):
     s += '\n[resource]\nshader = ExtResource("s")\n'
     if nome == "janela":
         s += 'shader_parameter/dia = ExtResource("dia")\nshader_parameter/noite = ExtResource("noite")\nshader_parameter/claridade = 1.0\n'
-    (J / "materiais" / f"{nome}.tres").write_text(s, "utf8", newline="\n")
-(J / "materiais/luz.gdshader").write_text("""shader_type spatial;
+    gravar(J / "materiais" / f"{nome}.tres", s)
+gravar(J / "materiais/luz.gdshader", """shader_type spatial;
 render_mode unshaded;
 // Superfície acesa; `energia` é por instância para cada sala ter o próprio interruptor.
 instance uniform float energia = 1.0;
@@ -54,8 +70,8 @@ instance uniform float energia = 1.0;
 void fragment() {
 	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * mix(0.35, 1.7, energia);
 }
-""", "utf8", newline="\n")
-(J / "materiais/janela.gdshader").write_text("""shader_type spatial;
+""")
+gravar(J / "materiais/janela.gdshader", """shader_type spatial;
 render_mode unshaded;
 // Vista falsa da rua: mistura dia e noite; interior.gd ajusta `claridade` pelo Relogio.
 uniform sampler2D dia : source_color, filter_linear_mipmap, repeat_enable;
@@ -66,7 +82,7 @@ uniform vec3 tom : source_color = vec3(1.0);
 void fragment() {
 	ALBEDO = mix(texture(noite, UV).rgb * 0.8, texture(dia, UV).rgb * tom * 1.15, claridade);
 }
-""", "utf8", newline="\n")
+""")
 
 
 def importar_textura(p):
@@ -75,7 +91,7 @@ def importar_textura(p):
     antes = alvo.read_text("utf8") if alvo.exists() else ""
     if "compress/mode=2" in antes and "mipmaps/generate=true" in antes:
         return
-    alvo.write_text(f"""[remap]
+    gravar(alvo, f"""[remap]
 
 importer="texture"
 type="CompressedTexture2D"
@@ -92,7 +108,7 @@ compress/lossy_quality=0.7
 compress/normal_map={1 if n else 0}
 mipmaps/generate=true
 detect_3d/compress_to=0
-""", "utf8", newline="\n")
+""")
 
 
 for p in (J / "texturas").glob("*.png"):
@@ -106,7 +122,7 @@ SUB = "{\n\"materials\": {\n" + ",\n".join(
 def importar_modelo(id):
     alvo = J / "modelos" / f"{id}.glb.import"
     uid = re.search(r'uid="[^"]+"', alvo.read_text("utf8")) if alvo.exists() else None
-    alvo.write_text(f"""[remap]
+    gravar(alvo, f"""[remap]
 
 importer="scene"
 importer_version=1
@@ -129,7 +145,7 @@ animation/import=false
 _subresources={SUB}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
-""", "utf8", newline="\n")
+""")
 
 
 def f(x):
@@ -158,7 +174,8 @@ def cena(id):
     alt = p["altura"]
     nos.append('[node name="Modelo" parent="." instance=ExtResource("modelo")]\n')
     no("Colisao", "StaticBody3D", ".", collision_mask=0)
-    for i, (c, t, g) in enumerate(json.loads((AQUI / "colisoes" / f"{id}.json").read_text("utf8"))):
+    dados = json.loads((AQUI / "colisoes" / f"{id}.json").read_text("utf8"))
+    for i, (c, t, g) in enumerate(dados["colisoes"]):
         k = tuple(round(v, 3) for v in t)
         if k not in formas:
             formas[k] = f"f{len(formas)}"
@@ -172,13 +189,16 @@ def cena(id):
     for n, v in {**p.get("extras", {}), **p.get("usos", {})}.items():
         x, y, z, g = v if len(v) == 4 else (v[0], 0, v[1], v[2])
         no(n, "Marker3D", "Pontos", transform=trans(x, y, z, g))
+    no("Marcas", "Node3D", ".")
+    for n, x, y, z, g in dados["marcas"]:
+        no(n, "Marker3D", "Marcas", transform=trans(x, y, z, g))
     x, z = p["porta"]
     no("Porta", "Area3D", ".", transform=trans(x, 1.1, z - 0.15), script='ExtResource("interativo")', texto=f'"{NOMES[id]}"', raio="0.75")
     no("Luzes", "Node3D", ".")
     for i, (s, modelo, x, z, c, en, al, so, g) in enumerate(LUZES[id]):
         no(f"Lampada{i}", "OmniLight3D", "Luzes", transform=trans(x, alt - QUEDA[modelo] - .16, z), light_color=rgb(c), light_energy=f(en),
            light_specular="0.4", light_cull_mask=1 | 1 << (camada[s] - 1), shadow_enabled="true" if so else "false", shadow_bias="0.04",
-           shadow_blur="1.6", omni_range=f(al), omni_attenuation="0.9", light_size="0.12", **{"metadata/sala": f'"{s}"'})
+           shadow_blur="1.6", omni_range=f(al), omni_attenuation="0.9", omni_shadow_mode="0", **{"metadata/sala": f'"{s}"'})
     k = 0
     for v in p["vaos"]:
         if v[6] not in ("janela", "vitrine", "vitrine_porta"):
@@ -208,7 +228,7 @@ def cena(id):
 
 '''
     raiz = f'[node name="Interior" type="Node3D"]\nscript = ExtResource("script")\nid = "{id}"\ncamadas = ' + json.dumps(camada) + "\n"
-    (J / f"{id}.tscn").write_text(cab + "\n".join(sub) + "\n" + raiz + "\n" + "\n".join(nos), "utf8", newline="\n")
+    gravar(J / f"{id}.tscn", cab + "\n".join(sub) + "\n" + raiz + "\n" + "\n".join(nos))
     importar_modelo(id)
 
 
