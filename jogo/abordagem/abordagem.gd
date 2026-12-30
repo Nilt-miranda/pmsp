@@ -1,22 +1,122 @@
 extends Node
 ## CONTRATO do agente `abordagem`: abordar pessoas e veículos, conversa, busca, algema, decisão.
+## Regras da conversa em conversa.gd; o que aparece no mundo e na tela em sessao.gd; motivos e achados em fatos.gd.
+
+const Sessao := preload("res://abordagem/sessao.gd")
+## Reabordar a mesma pessoa antes disto, sem fato novo, conta contra.
+const LEMBRANCA_MINUTOS := 360
 
 var em_andamento := false
+## Pausas entre falas: 1 = normal, 0 = sem pausa (simulações em teste).
+var ritmo := 1.0
+
+var _atual: Sessao
+## id da pessoa ou placa -> {"minuto": int, "fatos": int}
+var _lembradas := {}
+## placa -> resultado irregular já ouvido no rádio
+var _placas := {}
+
+
+func _ready() -> void:
+	Eventos.placa_consultada.connect(_ao_consultar_placa)
+	Eventos.jogo_iniciado.connect(func(_novo: bool) -> void: _abandonar())
 
 
 ## Tecla F com alguém/veículo na mira chama isto. alvo: nó de NPC ou de veículo.
-## contexto: {"ocorrencia": oc, "motivo": String, "blitz": bool}
+## contexto: {"ocorrencia": oc, "motivo": String, "blitz": bool} e, opcionais, "fundada" (há motivo real para busca),
+##   "autor" (já apontado como autor), "infracao" ("detido"|"autuado"|""), "condutor" (NPC de um veículo já parado).
 ## Devolve {"decisao": "liberado"|"detido"|"autuado"|"fugiu"|"luta", "correto": bool, "excessos": int, "achados": []}
+##   e mais: excessos_lista [{tipo, texto, gravidade}], avaliacao "correta"|"exagerada"|"omissa", explicacao, reclamacao,
+##   tratamento 0..100, motivo, observado, provas, medidas, bairro, a_paisana, blitz, condutor, desembarcou, veiculo.
+## "cancelada": true = não houve abordagem (desistiu, só observou, chamou o 190); nesse caso nenhum sinal é emitido.
 func abordar(alvo: Node3D, contexto: Dictionary = {}) -> Dictionary:
-	var r := {"decisao": "liberado", "correto": true, "excessos": 0, "achados": []}
-	Eventos.abordagem_iniciada.emit(alvo)
-	Eventos.abordagem_encerrada.emit(alvo, r)
+	if em_andamento or not is_instance_valid(alvo) or not is_instance_valid(Jogo.jogador) or Jogo.estado != Jogo.Estado.JOGANDO:
+		return _cancelada()
+	var c := _completar(alvo, contexto)
+	var s := Sessao.new(alvo, c, self)
+	em_andamento = true
+	_atual = s
+	var r: Dictionary = await s.conduzir()
+	if s.morta:
+		return _cancelada() # outra partida começou enquanto isto esperava; não toque em mais nada
+	Jogo.destravar("abordagem")
+	_atual = null
+	em_andamento = false
+	if s.anunciada:
+		var a: Node3D = alvo if is_instance_valid(alvo) else null
+		Eventos.abordagem_encerrada.emit(a, r)
+		_encaminhar_preso(r, c)
 	return r
 
 
+## Última consulta irregular ouvida para esta placa ({} se não houve).
+func consulta_da_placa(placa: String) -> Dictionary:
+	return _placas.get(placa.to_upper(), {})
+
+
+## Já foi abordado há pouco e nada mudou desde então?
+func e_reabordagem(chave: String, fatos: int) -> bool:
+	var l: Dictionary = _lembradas.get(chave, {})
+	return not l.is_empty() and Relogio.minutos - int(l.minuto) < LEMBRANCA_MINUTOS and fatos <= int(l.fatos)
+
+
+func lembrar(chave: String, fatos: int) -> void:
+	for k in _lembradas.keys():
+		if Relogio.minutos - int(_lembradas[k].minuto) >= LEMBRANCA_MINUTOS:
+			_lembradas.erase(k)
+	_lembradas[chave] = {"minuto": Relogio.minutos, "fatos": fatos}
+
+
+func _cancelada() -> Dictionary:
+	return {"decisao": "liberado", "correto": true, "excessos": 0, "achados": [], "cancelada": true}
+
+
+func _completar(alvo: Node3D, contexto: Dictionary) -> Dictionary:
+	var c := contexto.duplicate()
+	if c.is_empty() and Ocorrencias.has_method("envolvido") and Ocorrencias.call("envolvido", alvo):
+		c = Ocorrencias.call("contexto_de", alvo).duplicate()
+	return c
+
+
+## Fora de ocorrência e de blitz ninguém está esperando o preso: Ocorrencias assume a condução.
+func _encaminhar_preso(r: Dictionary, contexto: Dictionary) -> void:
+	if r.decisao != "detido" or contexto.get("blitz", false) or not contexto.get("ocorrencia", {}).is_empty():
+		return
+	var preso: Variant = r.get("condutor")
+	if not is_instance_valid(preso) or not Ocorrencias.has_method("conduzir_ao_dp"):
+		return
+	var provas: Array = r.provas
+	var objetos: Array = r.achados.filter(func(a: Dictionary) -> bool: return a.ilicito).map(func(a: Dictionary) -> String: return a.nome)
+	Ocorrencias.call_deferred("conduzir_ao_dp", preso, str(provas[0]).capitalize() if not provas.is_empty() else "Averiguação",
+		r.explicacao, {"objetos": objetos})
+
+
+func _ao_consultar_placa(placa: String, resultado: Dictionary) -> void:
+	var p := str(resultado.get("placa", placa)).to_upper()
+	if str(resultado.get("situacao", "regular")) == "regular":
+		_placas.erase(p)
+	else:
+		_placas[p] = resultado.duplicate()
+
+
+func _abandonar() -> void:
+	if _atual:
+		_atual.morta = true
+	_atual = null
+	em_andamento = false
+
+
+func novo_jogo() -> void:
+	_abandonar()
+	_lembradas.clear()
+	_placas.clear()
+
+
 func exportar() -> Dictionary:
-	return {}
+	return {"lembradas": _lembradas.duplicate(true), "placas": _placas.duplicate(true)}
 
 
-func importar(_d: Dictionary) -> void:
-	pass
+func importar(d: Dictionary) -> void:
+	_abandonar()
+	_lembradas = d.get("lembradas", {}).duplicate(true)
+	_placas = d.get("placas", {}).duplicate(true)

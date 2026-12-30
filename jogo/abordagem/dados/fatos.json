@@ -1,0 +1,40 @@
+{
+  "fatos": {
+    "denuncia": {"texto": "Denúncia no 190", "fala": "recebemos uma denúncia com a descrição de alguém aqui", "peso": 3},
+    "apertou_passo": {"texto": "Apertou o passo quando a viatura apareceu", "fala": "{sr} apertou o passo quando a gente apareceu", "peso": 1},
+    "mudou_calcada": {"texto": "Trocou de calçada ao ver a polícia", "fala": "{sr} trocou de calçada na hora em que viu a gente", "peso": 1},
+    "fugiu_viatura": {"texto": "Correu ao ver a viatura", "fala": "{sr} saiu correndo quando viu a viatura", "peso": 2},
+    "mao_cintura": {"texto": "Levou a mão à cintura várias vezes", "fala": "{sr} ficou levando a mão na cintura", "peso": 2},
+    "volume_cintura": {"texto": "Volume na cintura, por baixo da camisa", "fala": "tem um volume aí na sua cintura", "peso": 2},
+    "rondando_veiculos": {"texto": "Olhava dentro dos carros parados", "fala": "{sr} estava olhando carro por carro aqui na rua", "peso": 2},
+    "escondeu_objeto": {"texto": "Escondeu alguma coisa ao ver a viatura", "fala": "{sr} escondeu alguma coisa quando viu a gente", "peso": 2},
+    "cambaleando": {"texto": "Anda cambaleando perto da rua", "fala": "{sr} está sem equilíbrio perto dos carros", "peso": 1},
+    "discutindo": {"texto": "Discutia aos gritos na rua", "fala": "a discussão estava alta e chamou atenção", "peso": 1},
+    "placa_irregular": {"texto": "Placa consta como roubada ou furtada", "fala": "a placa deste veículo consta como produto de crime", "peso": 3},
+    "licenciamento": {"texto": "Licenciamento vencido na consulta", "fala": "o licenciamento deste veículo consta vencido", "peso": 1},
+    "farol_apagado": {"texto": "Rodava com o farol apagado", "fala": "{sr} vinha com o farol apagado", "peso": 1},
+    "ziguezague": {"texto": "Vinha em zigue-zague na faixa", "fala": "{sr} vinha em zigue-zague", "peso": 2},
+    "sem_cinto": {"texto": "Condutor sem cinto", "fala": "{sr} estava sem o cinto", "peso": 1},
+    "celular_ao_volante": {"texto": "Condutor com o celular na mão", "fala": "{sr} estava com o celular na mão, dirigindo", "peso": 1},
+    "placa_dobrada": {"texto": "Placa dobrada, difícil de ler", "fala": "a placa está dobrada e não dá para ler", "peso": 2},
+    "vidro_quebrado": {"texto": "Vidro quebrado e fiação à mostra", "fala": "o vidro está quebrado e tem fio à mostra", "peso": 2},
+    "resposta_nao_bate": {"texto": "As respostas não batem", "fala": "o que {sr} contou não bate", "peso": 1},
+    "admitiu": {"texto": "Disse que está com algo irregular", "fala": "{sr} mesmo disse que tem algo irregular aí", "peso": 3},
+    "tentou_fugir": {"texto": "Correu durante a abordagem", "fala": "{sr} correu da abordagem", "peso": 3},
+    "recusou_ordem": {"texto": "Recusou a mesma ordem várias vezes", "fala": "{sr} recusou a ordem mais de uma vez", "peso": 1},
+    "adulteracao": {"texto": "Sinal de adulteração na placa ou no chassi", "fala": "a identificação deste veículo foi mexida", "peso": 3}
+  },
+  "ilicitos": {
+    "porcao_consumo": {"nome": "pequena porção de droga", "gravidade": "infracao"},
+    "porcoes_venda": {"nome": "porções de droga embaladas para venda", "gravidade": "crime"},
+    "celular_roubado": {"nome": "celular com queixa de roubo", "gravidade": "crime"},
+    "objeto_furtado": {"nome": "objeto furtado", "gravidade": "crime"},
+    "chave_micha": {"nome": "chave micha", "gravidade": "infracao"},
+    "documento_falso": {"nome": "documento falso", "gravidade": "crime"}
+  },
+  "armas": {"faca": "faca", "revolver": "revólver", "pistola": "pistola"},
+  "termos_crime": ["da vítima", "furtad", "roubad", "revólver", "pistola", "simulacro", "munição", "arma de fogo", "papelote", "pinos de"],
+  "termos_infracao": ["droga", "maconha", "porção", "micha"],
+  "licitos": ["carteira", "celular", "chaves de casa", "bilhete único", "fone de ouvido", "guarda-chuva", "marmita", "remédio com receita", "carregador", "boleto dobrado", "bala de hortelã", "caneta", "óculos de grau", "crachá do trabalho", "garrafa de água"],
+  "volume_inocente": ["celular grande no elástico da calça", "trena de pedreiro", "molho de chaves pesado", "pochete por baixo da camisa", "aparelho de medir glicose"]
+}

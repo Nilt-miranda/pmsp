@@ -1,0 +1,286 @@
+{
+  "pm": {
+    "verbalizar": {
+      "calmo": ["{saudacao}, {voc}. Polícia Militar, soldado {guerra}. Dá uma paradinha, por favor.", "{saudacao}, tudo bem? Polícia Militar. Vou precisar de um minuto seu.", "Oi, {saudacao_min}. Polícia Militar. Fica tranquil{o}, é uma abordagem."],
+      "firme": ["Polícia Militar. Para aí, por favor, e deixa as mãos onde eu possa ver.", "Polícia. Parad{o} aí, mãos à vista.", "{voc_mai}, é a polícia. Para e olha para mim."],
+      "duro": ["Polícia! Para! Mão para cima, agora!", "Parou, parou! Mão na cabeça!", "É a polícia, encosta! Não vou falar de novo!"]
+    },
+    "tom": {
+      "calmo": ["Vamos com calma. Ninguém está aqui para complicar sua vida.", "Respira, {voc}. A gente resolve conversando.", "Eu entendo. Me ajuda que eu te ajudo."],
+      "firme": ["Vou falar uma vez, com clareza: preciso da sua atenção.", "Eu estou sendo educado. Espero o mesmo.", "Presta atenção em mim, por favor. Isso é sério."],
+      "duro": ["Chega de conversa! Faz o que eu mandei!", "Abaixa esse tom comigo!", "Tá achando que eu tô brincando?"]
+    },
+    "posicionar": {
+      "calmo": ["Por segurança, vira de costas e coloca as mãos na cabeça, por favor.", "Vou pedir para {sr} ficar de frente para a parede um instante.", "Mãos na cabeça, dedos cruzados. É só procedimento."],
+      "firme": ["De costas. Mãos na cabeça, dedos entrelaçados.", "Vira para a parede e afasta os pés.", "Mãos na cabeça. Devagar."],
+      "duro": ["Mão na cabeça! Vira! Agora!", "De costas, anda! Afasta o pé!", "Não mexe! Mão na cabeça!"]
+    },
+    "documento": {
+      "calmo": ["{sr_mai} está com um documento aí, por favor?", "Me empresta seu RG ou a CNH? Já devolvo.", "Qual é o seu nome completo? Tem documento?"],
+      "firme": ["Documento, por favor.", "Preciso ver sua identificação.", "Documento com foto. Pega devagar."],
+      "duro": ["Documento! Rápido!", "Cadê o documento? Não enrola.", "Passa o RG. Agora."]
+    },
+    "doc_carro": {
+      "calmo": ["O documento do carro, por favor. Pode ser no celular.", "Me mostra o licenciamento? Pode ser digital."],
+      "firme": ["Documento do veículo, por favor.", "Licenciamento do carro."],
+      "duro": ["Documento do carro! Vamos!", "O carro é de quem? Documento, já!"]
+    },
+    "destino": {
+      "calmo": ["De onde {sr} está vindo?", "Está indo para onde a essa hora?", "Mora por aqui?"],
+      "firme": ["Vem de onde e vai para onde?", "O que faz por aqui agora?"],
+      "duro": ["Tá fazendo o que aqui? Fala!", "Vai para onde? Responde direito!"]
+    },
+    "ilicito": {
+      "calmo": ["Tem alguma coisa aí que eu precise saber? Melhor me dizer agora.", "Antes de mais nada: tem algo aí que possa complicar?"],
+      "firme": ["Tem arma, droga ou coisa de outra pessoa aí?", "Alguma coisa ilegal aí? Me fala agora."],
+      "duro": ["O que tem aí? Fala logo!", "Se eu achar alguma coisa vai ser pior. O que é que tem aí?"]
+    },
+    "passagem": {
+      "calmo": ["Já teve algum problema com a Justiça? Só para eu saber com quem estou falando.", "Alguma pendência em seu nome?"],
+      "firme": ["Tem passagem?", "Deve alguma coisa para a Justiça?"],
+      "duro": ["Tem passagem, né? Fala a verdade!", "Já foi preso? Responde!"]
+    },
+    "fato": {
+      "calmo": ["Vou ser direto: {fato}. Me explica o que houve?", "Olha, {fato}. Pode ter explicação. Qual é?"],
+      "firme": ["É o seguinte: {fato}. Por quê?", "Me explica uma coisa: {fato}."],
+      "duro": ["Eu vi! {fato_mai}! Vai dizer que não?", "Não se faz de desentendid{o}: {fato}! Explica!"]
+    },
+    "justificar": {
+      "calmo": ["O motivo da abordagem é este: {fato}. É seu direito saber.", "Vou explicar por que eu parei: {fato}. Só por isso."],
+      "firme": ["Motivo da abordagem: {fato}.", "A abordagem é porque {fato}."],
+      "duro": ["Quer saber por quê? Porque {fato}! Satisfeit{o}?", "Porque {fato}. E chega de pergunta."]
+    },
+    "rotina": {
+      "calmo": ["É só rotina, {voc}. Nada em especial.", "Procedimento de rotina, fica tranquil{o}."],
+      "firme": ["Abordagem de rotina.", "Rotina. Já vai acabar."],
+      "duro": ["Não tenho que explicar nada.", "Porque eu quis. Fica quiet{o} aí."]
+    },
+    "fiscalizacao": {
+      "calmo": ["É uma operação de trânsito, {voc}. Todo mundo que passa pode ser parado.", "Fiscalização de trânsito. É rapidinho."],
+      "firme": ["Fiscalização de trânsito.", "Operação da PM. A parada é por amostragem."],
+      "duro": ["É blitz, não tá vendo o cone?", "Blitz. Sem conversa."]
+    },
+    "busca": {
+      "calmo": ["Vou fazer uma busca pessoal. Vou avisando onde toco, tudo bem?", "Preciso revistar {sr}. É rápido. Tem algo cortante no bolso?"],
+      "firme": ["Vou revistar {sr}. Não se mexe.", "Busca pessoal. Mãos paradas."],
+      "duro": ["Fica quiet{o} que eu vou revistar!", "Abre o braço! Não mexe!"]
+    },
+    "busca_feminina": {
+      "calmo": ["A revista vai ser feita por uma policial feminina. Vamos aguardar ela chegar."],
+      "firme": ["Uma policial feminina faz a revista. Aguarda aqui."],
+      "duro": ["Fica aí parada até a policial chegar."]
+    },
+    "busca_carro": {
+      "calmo": ["Vou olhar dentro do carro. Acompanha comigo, por favor.", "Vou precisar abrir o porta-malas. Pode acompanhar."],
+      "firme": ["Vou fazer busca no veículo. Acompanha daí.", "Abre o porta-malas, por favor."],
+      "duro": ["Abre tudo aí! Porta-malas também!", "Sai de perto que eu vou olhar o carro inteiro."]
+    },
+    "descer": {
+      "calmo": ["Pode desligar o carro e descer, por favor? Com calma.", "Vou pedir para {sr} desembarcar um minuto."],
+      "firme": ["Desliga o motor e desce, por favor.", "Desembarca com as mãos à vista."],
+      "duro": ["Desce! Desce do carro!", "Desliga isso e desce! Agora!"]
+    },
+    "encostar": ["Encosta à direita e desliga o motor!", "Motorista, encosta o veículo!", "Polícia Militar. Encosta à direita."],
+    "identificar_paisana": ["Eu sou policial militar. Aqui está a minha funcional.", "Polícia Militar. Estou à paisana, olha a identificação."],
+    "sem_identificar": ["Ei, você! Para aí!", "Para aí, quero falar com você!"],
+    "perseguir": ["Para! Polícia!", "Não corre! Para aí!", "Vai para onde? Para!"],
+    "largar_arma": ["Larga a arma! Larga!", "Polícia! Solta isso no chão! Agora!", "Não faz isso! Larga a arma!"],
+    "liberar": {
+      "calmo": ["Está tudo certo, {voc}. Obrigado pela colaboração e desculpa o transtorno.", "Pronto, está liberad{o}. Vai com cuidado.", "Tudo em ordem. Qualquer coisa, liga 190. {saudacao}."],
+      "firme": ["Liberad{o}. Obrigado pela atenção.", "Tudo certo. Pode seguir."],
+      "duro": ["Pode ir. E abre o olho.", "Vai, circula."]
+    },
+    "mandar_embora": ["Pode ir, vai.", "Circulando.", "Acabou. Vai embora."],
+    "autuar": {
+      "calmo": ["Vou ter que registrar a autuação. Explico cada passo, tá?", "Isso é infração e eu preciso registrar. Dá para recorrer depois."],
+      "firme": ["{sr_mai} vai ser autuad{o}. Aguarda o registro.", "Vou lavrar a autuação."],
+      "duro": ["Vai levar autuação, sim. Reclama depois.", "Tá autuad{o}. Assina aqui."]
+    },
+    "deter": {
+      "calmo": ["{sr_mai} está detid{o} e vai para o distrito comigo. Pode ficar em silêncio e pode avisar a família.", "Vou precisar algemar {sr}. Vai ser sem machucar. Vira, por favor."],
+      "firme": ["{sr_mai} está detid{o}. Tem direito de ficar em silêncio. Mãos para trás.", "Mãos para trás. {sr_mai} vai comigo para o DP."],
+      "duro": ["Tá pres{o}! Mão para trás!", "Acabou! Vira que você vai para o DP!"]
+    },
+    "ligar_190": ["190? Tem uma situação aqui na {rua}. Sou policial, estou de folga."]
+  },
+  "npc": {
+    "parou": {
+      "calmo": ["Opa, {saudacao_min}. Aconteceu alguma coisa?", "Pois não, policial.", "Claro. O que foi?"],
+      "nervoso": ["Eu? Eu... tá, tá bom.", "O que foi? Eu não fiz nada, não.", "Calma, calma. Tô parad{o}."],
+      "folgado": ["Ih, começou.", "É comigo mesmo? Tem certeza?", "Que foi agora, chefe?"],
+      "agressivo": ["Que é? Vai encrencar comigo?", "Tô com pressa. Fala logo.", "Tanta coisa para fazer e vem em mim?"],
+      "assustado": ["Ai, meu Deus. Pois não?", "Desculpa, eu fiz alguma coisa?", "Não atira, por favor. Tô parad{o}."]
+    },
+    "ignorou": {
+      "todos": ["Tô atrasad{o}!", "Hein? Agora não dá.", "Não é comigo, não."],
+      "folgado": ["Fala com a minha mão.", "Depois a gente conversa, chefe."],
+      "agressivo": ["Me deixa em paz!", "Não paro coisa nenhuma."]
+    },
+    "reage_calmo": {
+      "calmo": ["Assim fica fácil conversar.", "Tranquilo. Pode falar."],
+      "nervoso": ["Tá. Tá bom. Desculpa, é que eu fico nervos{o}.", "Certo. Obrigad{o} por falar assim."],
+      "folgado": ["Olha só, que educação. Tem café também?", "Beleza, beleza. Sem pressa, né?", "Pode falar, tô com a tarde livre."],
+      "agressivo": ["Tá. Falando direito eu escuto.", "Hum. Fala, então."],
+      "assustado": ["Tá bom. Obrigad{o}, viu?", "Ufa. Achei que fosse coisa pior."]
+    },
+    "reage_firme": {
+      "calmo": ["Certo, entendi.", "Tudo bem. Sem problema."],
+      "nervoso": ["Tô ouvindo, tô ouvindo.", "Sim, senhor. Já entendi."],
+      "folgado": ["Tá bom, tá bom. Não precisa ficar sério.", "Já entendi, chefe."],
+      "agressivo": ["Não precisa falar assim, não.", "Eu ouvi. Não sou surd{o}."],
+      "assustado": ["Sim, senhor. Desculpa.", "Tá, eu faço, eu faço."]
+    },
+    "reage_duro": {
+      "calmo": ["Precisa gritar? Eu tô colaborando.", "Eu tô te respeitando. Me respeita também."],
+      "nervoso": ["Para de gritar, eu não consigo pensar!", "Eu tô fazendo! Eu tô fazendo!"],
+      "folgado": ["Opa. Tá, parei. Desculpa.", "Calma, chefe, já entendi. Perdeu a graça."],
+      "agressivo": ["Grita comigo de novo para você ver!", "Tá pensando que é quem?"],
+      "assustado": ["Por favor, não me machuca.", "Eu faço, eu faço! Só não grita."]
+    },
+    "posiciona_ok": {
+      "todos": ["Assim tá bom?", "Pronto.", "Tá. Mãos aqui."],
+      "folgado": ["Quer que eu dance também?", "Pronto, chefe. Bonito assim?"],
+      "agressivo": ["Isso é palhaçada. Pronto.", "Anda logo com isso."],
+      "assustado": ["Assim? Tô fazendo certo?", "Tá. Só não me machuca."]
+    },
+    "enrola": {
+      "todos": ["Mas por quê?", "Espera um pouco, deixa eu entender.", "Precisa disso mesmo?"],
+      "calmo": ["Posso saber o motivo primeiro?", "Queria entender antes, se não for problema."],
+      "nervoso": ["Peraí, peraí. Eu tô confus{o}.", "Minha mão não para de tremer, espera."],
+      "folgado": ["Hoje não, chefe. Volta amanhã.", "Calma, para que essa pressa?", "Você tem mandado? Vi isso num filme.", "Deixa eu terminar o áudio aqui primeiro."],
+      "agressivo": ["Não vou, não.", "Vai atrás de bandido!", "Não encosta em mim."],
+      "assustado": ["Eu tenho que fazer isso? Tá todo mundo olhando.", "Posso ligar para a minha irmã antes?"]
+    },
+    "doc_entrega": {
+      "todos": ["Tá aqui.", "Aqui, ó. {nome}.", "Tá na carteira. Vou pegar, tá?"],
+      "folgado": ["Toma. A foto tá feia, já aviso.", "Aí, ó. Decora meu nome."],
+      "agressivo": ["Toma. Satisfeito?", "Tá aqui a droga do documento."],
+      "assustado": ["Aqui. Tá meio amassado, desculpa."]
+    },
+    "doc_sem": {
+      "todos": ["Não tô com ele, não. Meu nome é {nome}.", "Deixei em casa. É {nome}, pode conferir."],
+      "folgado": ["Saí só para comprar pão, chefe. {nome}, muito prazer."],
+      "assustado": ["Esqueci em casa. Dá problema? Eu me chamo {nome}."]
+    },
+    "cnh_nao_tem": {"todos": ["Então... habilitação eu não tenho.", "Tô tirando a carta ainda. Era só até ali.", "Venceu faz tempo e eu não renovei."]},
+    "crlv_ok": {"todos": ["Tá no aplicativo, ó.", "Tá aqui no porta-luvas, em dia.", "Licenciado. Paguei mês passado."]},
+    "crlv_vencido": {"todos": ["Tá atrasado. Este mês apertou.", "Eu ia pagar na sexta, juro.", "Venceu, né? Eu sei."]},
+    "crlv_nao_e_meu": {"todos": ["O carro é de um colega. Ele me emprestou.", "O documento ficou com o dono.", "Comprei faz pouco. Não passei para o meu nome ainda."]},
+    "destino": {
+      "todos": ["Saí do serviço e tô indo para casa.", "Vou na casa da minha mãe, ali para baixo.", "Vim comprar uma coisa e já tô voltando.", "Vou encontrar um pessoal aqui perto, só isso."],
+      "folgado": ["Do trabalho para casa, de casa para o trabalho. Emocionante, né?", "Tô passeando. Pode?"],
+      "agressivo": ["Vou para casa. Se você deixar.", "Não é da sua conta, mas vou trabalhar."],
+      "assustado": ["Só vim na farmácia, policial. Já tô indo embora."]
+    },
+    "evasiva": {
+      "todos": ["Tava... ali. Na casa de um amigo.", "Vim ver um negócio. Nada, não.", "Não lembro direito o nome da rua.", "Tô só passando. Já falei."],
+      "folgado": ["Por aí. O mundo é grande.", "Ah, chefe, essa eu passo."],
+      "agressivo": ["Já respondi. Quer ouvir de novo?"]
+    },
+    "ilicito_nega": {
+      "todos": ["Não, nada. Pode ver.", "Tenho nada, não. Só minhas coisas.", "Só celular e chave."],
+      "folgado": ["Só esse corpinho cansado.", "Um boleto vencido. Conta?"],
+      "agressivo": ["Tá me chamando de bandido?", "Não tenho nada. Quer que eu repita?"],
+      "assustado": ["Não, senhor, nunca. Por Deus."]
+    },
+    "confessa": {"todos": ["Tá. Eu vou falar. Tem um negócio aqui comigo.", "Olha... no bolso tem uma coisa que não é para ter.", "Vou falar a verdade, policial. Eu tô com uma coisa errada aqui."]},
+    "passagem_nao": {"todos": ["Nunca. Pode puxar.", "Não devo nada para ninguém.", "Nem multa eu tenho."]},
+    "passagem_sim": {"todos": ["Tenho uma, antiga. Já paguei o que devia.", "Tive, faz tempo. Hoje eu trabalho.", "Já tive problema, sim. Isso acabou."]},
+    "explica": {
+      "todos": ["Tava com pressa, só isso. Nem reparei em vocês.", "É costume meu, policial. Não é nada, não.", "Era outra coisa, não tem relação com vocês."],
+      "nervoso": ["Quando vejo polícia eu fico assim. Sempre fui.", "Eu travo, policial. Não é culpa, é nervoso."],
+      "folgado": ["Ué, agora não pode?", "Me distraí com o seu giroflex."],
+      "agressivo": ["E daí? É crime?"],
+      "assustado": ["Eu fiquei com medo, foi só isso.", "Já fui assaltad{o} nesta rua. Eu ando assim mesmo."]
+    },
+    "motivo_aceita": {
+      "todos": ["Ah, entendi. Tá certo, então.", "Podia ter dito antes. Tudo bem.", "Faz sentido. Pode seguir."],
+      "folgado": ["Tá, essa eu dou para você."],
+      "agressivo": ["Hum. Tá. Mas anda logo."],
+      "assustado": ["Ah, bom. Achei que eu tinha feito algo."]
+    },
+    "motivo_protesta": {
+      "todos": ["Rotina? Por que logo eu?", "Isso não é motivo.", "Tem cem pessoas na rua e você me para por nada?"],
+      "folgado": ["Rotina é a minha, de ser parad{o}."],
+      "agressivo": ["Então é porque você quis. Entendi."],
+      "assustado": ["Mas eu fiz alguma coisa?"]
+    },
+    "sem_motivo": {"todos": ["Até agora não me disse por que me parou.", "Qual foi o motivo mesmo?", "Eu tenho direito de saber por quê."]},
+    "busca_ok": {
+      "todos": ["Pode ver. Bolso direito é o celular.", "Tá. Tem uma chave aí, cuidado."],
+      "folgado": ["Devagar, que eu tenho cócegas."],
+      "agressivo": ["Anda logo. Tá todo mundo olhando."],
+      "assustado": ["Tá, tá. Eu não vou me mexer."]
+    },
+    "busca_limpa": {
+      "todos": ["Viu? Falei que não tinha nada.", "Pronto? Posso guardar minhas coisas?"],
+      "folgado": ["Achou a minha paciência aí? Tô procurando também."],
+      "agressivo": ["Contente? Perdeu seu tempo e o meu."],
+      "assustado": ["Já acabou? Posso abaixar a mão?"]
+    },
+    "achado_crime": {"todos": ["Isso não é meu.", "Eu posso explicar.", "Pediram para eu guardar.", "Já era. Tá, é meu."]},
+    "achado_infracao": {"todos": ["É pouquinha coisa, policial.", "É só para mim, não vendo nada.", "Achei no chão, juro."]},
+    "espera_radio": {
+      "todos": ["Vai demorar muito?", "Eu espero.", "E aí? Deu o quê?"],
+      "nervoso": ["Por que tá demorando? Tem alguma coisa?"],
+      "folgado": ["Manda um abraço para o pessoal do rádio."],
+      "agressivo": ["Vou perder o dia aqui?"]
+    },
+    "procurado": {"todos": ["Isso já foi resolvido. Tem engano aí.", "Mandado? De quê?", "Não. Não, não, não.", "Eu ia me apresentar na segunda."]},
+    "nome_falso": {"todos": ["Deve estar errado aí no sistema.", "Falei certo, sim. Procura de novo.", "É que eu uso o nome do meio."]},
+    "descer_ok": {
+      "todos": ["Tá, tô descendo.", "Pronto. Posso deixar a chave aí?"],
+      "folgado": ["Logo agora que o banco esquentou? Tá, tá."],
+      "agressivo": ["Que saco. Pronto, desci."],
+      "assustado": ["Tô descendo devagar, tá?"]
+    },
+    "janela": {
+      "todos": ["{saudacao}. Algum problema?", "Pois não, policial.", "Eu tava na velocidade, não tava?"],
+      "nervoso": ["Eu fiz alguma coisa errada?"],
+      "folgado": ["Boa escolha, chefe. O carro é bonito mesmo."],
+      "agressivo": ["Que foi? Não passei em sinal nenhum."]
+    },
+    "busca_carro": {"todos": ["Pode olhar. Só não repara na bagunça.", "O porta-malas emperra, puxa com força.", "Aí só tem tralha minha."]},
+    "demora": {
+      "todos": ["Já faz um tempo que eu tô aqui.", "Ainda falta muito?", "Tenho gente me esperando."],
+      "folgado": ["Vou pedir uma pizza, quer?"],
+      "agressivo": ["Isso já virou perseguição."]
+    },
+    "embriagado": {"todos": ["Tô ótim{o}, policial. Só tomei uma.", "Quem tá rodando é a rua.", "Eu te conheço, sabia? Não, não conheço.", "Foi só a saideira. A última. Quase."]},
+    "liberado_bem": {
+      "todos": ["Obrigad{o}. Bom serviço para vocês.", "Tudo bem, entendo. Até mais.", "Valeu. Vai com Deus."],
+      "folgado": ["Foi um prazer, chefe.", "Falou. Até a próxima."],
+      "agressivo": ["Tá. Falou.", "Pelo menos falou direito."],
+      "assustado": ["Ufa. Obrigad{o}, viu? Fica com Deus."]
+    },
+    "liberado_mal": {
+      "todos": ["Bom trabalho aí. Perdi meu tempo.", "É assim que quer respeito?", "Tá. Vou embora."],
+      "folgado": ["Cinco estrelas. Recomendo."],
+      "agressivo": ["Isso não vai ficar assim."],
+      "assustado": ["Posso ir mesmo? Tá. Tá bom."]
+    },
+    "reclama": {"todos": ["Qual é o seu nome? Vou na Corregedoria.", "Tem câmera naquela loja. Vou na ouvidoria.", "Vou guardar bem o seu rosto. A gente se vê na Corregedoria.", "Amanhã cedo eu vou registrar isso."]},
+    "autuado_aceita": {"todos": ["Tá certo. Errei.", "Fazer o quê. Onde eu assino?", "Tá. E agora, o que eu faço com isso?"]},
+    "autuado_injusto": {"todos": ["Autuad{o} por quê? Eu não fiz nada!", "Você tá inventando isso.", "Vou recorrer. Isso não existe."]},
+    "detido_culpado": {"todos": ["Tá. Perdi.", "Avisa a minha mãe, por favor.", "Não aperta muito, faz favor.", "Quero falar com um advogado."]},
+    "detido_inocente": {"todos": ["Pres{o}? Eu? Pelo amor de Deus!", "Eu tenho que trabalhar amanhã! O que eu fiz?", "Isso é um erro. Alguém filma isso!", "Eu fiquei aqui, parad{o}, e você me prende?"]},
+    "fuga": {"todos": ["Não vai dar, não!", "Não vou voltar para lá!", "Sai, sai!"]},
+    "luta": {"todos": ["Me solta!", "Sai de cima!", "Vem, então!"]},
+    "saque": {"todos": ["Não chega perto!", "Para trás! Para trás!", "Eu não vou preso!"]},
+    "larga": {"todos": ["Tá! Larguei! Larguei!", "Não atira! Tá no chão!", "Calma! Pronto, soltei!"]},
+    "pego": {"todos": ["Tá, tá, parei. Não aguento mais.", "Chega. Pegou.", "Meu joelho... tá bom, parei."]},
+    "paisana": {"todos": ["Polícia? Sem farda? Mostra isso direito.", "E como eu sei que essa carteira é verdadeira?", "Tá de folga e quer me abordar?"]},
+    "assalto": {"todos": ["É assalto? Leva o celular, leva!", "Quem é você? Socorro!", "Sai fora! Eu não tenho dinheiro!"]}
+  },
+  "postura": {
+    "contido": ["Não resiste mais. Respira fundo, olhando para o chão."],
+    "pronto_para_correr": ["Olha para os dois lados da rua, com o peso na ponta dos pés.", "Dá meio passo para trás sempre que você se mexe.", "Procura uma saída com os olhos. A respiração está curta."],
+    "tenso": ["Aperta uma mão na outra e engole em seco.", "As mãos tremem um pouco.", "Suor na testa. Responde rápido demais."],
+    "irritado": ["Fala alto, com o dedo apontado. Gente parou para olhar.", "Fecha a mão e abre. O queixo está travado.", "Encurtou a distância. Está no limite."],
+    "folgado": ["Braços cruzados, meio sorriso, sem pressa nenhuma.", "Mexe no celular enquanto você fala.", "Suspira alto e olha para o outro lado."],
+    "fechado": ["Responde o mínimo e evita olhar para você.", "Braços cruzados, corpo de lado."],
+    "colaborando": ["Olha nos seus olhos e espera a próxima pergunta.", "Ombros soltos, mãos à vista.", "Acena com a cabeça enquanto você fala."],
+    "neutro": ["Espera o que vem.", "Olha para você e para a rua."],
+    "embriagado": ["Hálito forte. Troca o apoio das pernas para não cair.", "A fala enrola e os olhos demoram a focar."]
+  }
+}
