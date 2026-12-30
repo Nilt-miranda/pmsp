@@ -77,3 +77,14 @@ func teste_ambiente() -> void:
 	Mundo.entrar_interior("bar")
 	await get_tree().create_timer(0.7).timeout
 	conferir(Audio.tocando("ambiente_bar"), "bar")
+
+
+## Último de propósito: depois dele o jogo fecha, e não pode sobrar aviso de recurso em uso.
+func teste_encerrar() -> void:
+	await iniciar_partida()
+	Audio.tocar("comer")
+	Audio.tocar("chuveiro", Vector3.ZERO)
+	Audio.anexar("motor_carro", Jogo.jogador)
+	await get_tree().create_timer(0.8).timeout
+	await Audio.encerrar()
+	conferir(not Audio.tocando("chuveiro") and not Audio.tocando("ambiente_interno"), "silêncio")

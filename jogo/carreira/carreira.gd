@@ -375,6 +375,8 @@ func _ao_encerrar_abordagem(_alvo: Node3D, r: Dictionary) -> void:
 	var pior := ""
 	var motivo := ""
 	for e: Dictionary in lista:
+		if e.get("ja_punido", false): # o `combate` já cobrou
+			continue
 		if pior == "" or disciplina.PESO[e.gravidade] > disciplina.PESO[pior]:
 			pior = e.gravidade
 			motivo = e.texto
@@ -382,6 +384,8 @@ func _ao_encerrar_abordagem(_alvo: Node3D, r: Dictionary) -> void:
 		punir(pior, motivo)
 	elif pior == "leve":
 		pontuar(-3 * lista.size(), motivo)
+	elif not lista.is_empty():
+		registrar("disciplina", lista[0].texto)
 	elif r.get("avaliacao", "") == "omissa":
 		pontuar(-4, "Abordagem com omissão")
 	elif r.get("correto", false) and Quartel.em_servico and _abordagens_turno < 4:

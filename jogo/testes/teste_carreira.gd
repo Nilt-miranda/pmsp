@@ -169,6 +169,23 @@ func teste_punir_e_defesa() -> void:
 	conferir(not Carreira.pode_trabalhar(), "não trabalha")
 
 
+func teste_abordagem_na_ficha() -> void:
+	await _partida()
+	var r := {"decisao": "liberado", "correto": false, "excessos": 1, "bairro": "centro", "tratamento": 20, "avaliacao": "exagerada", "reclamacao": false,
+		"excessos_lista": [{"tipo": "forca_demais", "texto": "Força demais", "gravidade": "grave", "ja_punido": true}]}
+	Eventos.abordagem_encerrada.emit(null, r)
+	igual(Carreira.disciplina.processos.size(), 0, "o que o combate puniu não conta de novo")
+	igual(Carreira.pontos, 100, "nem tira ponto")
+	conferir(Carreira.reputacao.centro < 0.0, "bairro sente o tratamento")
+	r.excessos_lista[0].ja_punido = false
+	r.blitz = true
+	Eventos.abordagem_encerrada.emit(null, r)
+	igual(Carreira.disciplina.processos.size(), 0, "blitz é da operação")
+	r.blitz = false
+	Eventos.abordagem_encerrada.emit(null, r)
+	igual(Carreira.disciplina.processos.size(), 1, "excesso grave vira comunicação")
+
+
 func teste_testemunho_pela_relacao() -> void:
 	await _partida()
 	var soma := {-60.0: 0.0, 0.0: 0.0, 70.0: 0.0}

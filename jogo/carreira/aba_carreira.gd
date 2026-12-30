@@ -43,7 +43,7 @@ func _cursos(d: Dictionary) -> void:
 		var estado := "concluído"
 		if not Carreira.cursos[id]:
 			var falta: String = Carreira.falta_curso(id)
-			estado = "inscrição no comando do batalhão" if falta == "" else falta
+			estado = "inscrição no comando do batalhão" if falta == "" else falta.left(1).to_lower() + falta.substr(1).trim_suffix(".")
 		add_child(Estilo.texto("%s: %s" % [d.cursos[id].nome, estado], "", true))
 
 

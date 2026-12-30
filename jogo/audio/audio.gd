@@ -44,9 +44,17 @@ func _ready() -> void:
 		_vozes_2d.append(v)
 
 
-## Solta os sons antes de fechar, para o motor de áudio não reclamar de recurso em uso.
 func _exit_tree() -> void:
 	silenciar()
+
+
+## Antes de fechar o jogo: `await Audio.encerrar()`. O motor de áudio só solta os recursos alguns quadros depois de parar.
+func encerrar() -> void:
+	set_process(false)
+	silenciar()
+	for i in 4:
+		await get_tree().process_frame
+		OS.delay_msec(30)
 
 
 func _garantir_barramento(nome: String, destino: String) -> void:
@@ -184,10 +192,12 @@ func exportar() -> Dictionary:
 
 func importar(_d: Dictionary) -> void:
 	silenciar()
+	set_process(true)
 
 
 func novo_jogo() -> void:
 	silenciar()
+	set_process(true)
 
 
 # ---------- miolo ----------
