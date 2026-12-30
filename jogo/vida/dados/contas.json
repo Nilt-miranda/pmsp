@@ -1,0 +1,8 @@
+{
+  "observacao": "Valores fictícios e aproximados, só para o equilíbrio do jogo.",
+  "salario": {"dia_util": 5, "bruto": 4900, "descontos": [["Previdência", 515], ["Assistência médica", 98], ["Consignado", 1037]]},
+  "feriados": ["01-01", "25-01", "21-04", "01-05", "09-07", "07-09", "12-10", "02-11", "15-11", "20-11", "25-12"],
+  "aluguel": {"nome": "Aluguel", "valor": 1350, "emite": 5, "vence": 10, "multa": 0.1, "cobranca_dias": 3, "estresse_cobranca": 5},
+  "luz": {"nome": "Conta de luz", "base": 92, "banho": 2.4, "tv_hora": 0.8, "fogao": 0.5, "emite": 10, "vence": 20, "multa": 0.02, "corte_dias": 10, "religacao": 45},
+  "extrato_max": 30
+}

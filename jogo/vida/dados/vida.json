@@ -1,0 +1,32 @@
+{
+  "inicio": {"energia": 85, "fome": 70, "estresse": 15, "saude": 100, "dinheiro": 350,
+    "atributos": {"comunicacao": 30, "controle_emocional": 35, "forca": 30, "resistencia": 35, "defesa_pessoal": 20, "disciplina": 50, "percepcao": 30}},
+  "nomes_atributos": {"comunicacao": "Comunicação", "controle_emocional": "Controle emocional", "forca": "Força", "resistencia": "Resistência", "defesa_pessoal": "Defesa pessoal", "disciplina": "Disciplina", "percepcao": "Percepção"},
+  "por_hora": {
+    "energia_acordado": -4.0, "energia_servico": -0.8, "energia_sono": 11.5,
+    "fome_acordado": -5.6, "fome_sono": -2.0,
+    "estresse_servico": 0.9, "estresse_folga": -0.6, "estresse_sono": -1.6, "estresse_com_fome": 0.7, "estresse_exausto": 0.7,
+    "saude_acordado": 0.8, "saude_sono": 2.5, "saude_faminto": -1.5,
+    "fadiga_acordado": -2.5, "fadiga_sono": -5.0
+  },
+  "limites": {
+    "cansado": 40, "exausto": 12, "fome": 30, "faminto": 8, "estresse_alto": 60,
+    "estresse_repouso": 8, "saude_minima_fome": 25, "sono_ruim_fome": 20, "sono_ruim_estresse": 70, "banho_vencido_horas": 30
+  },
+  "sono": {"antecedencia_turno_min": 90, "hora_folga": 8, "soneca_min": 10, "sonecas_max": 3, "energia_soneca": 45,
+    "margem_atraso_min": 45, "estresse_perdeu_hora": 12, "disciplina_perdeu_hora": -0.8, "disciplina_soneca": -0.3,
+    "maximo_horas": 11, "apagao_horas": 4, "apagao_estresse": 10, "apagao_saude": -5},
+  "banho": {"minutos": 15, "estresse": -7, "energia": 3, "intervalo_horas": 6},
+  "tv": {"estresse_por_hora": -9, "piso": 10},
+  "corrida": {"segundos_pratica": 60, "energia": -2, "qualidade": 0.25},
+  "servico": {"pontual_disciplina": 0.4, "falta_estresse": 10, "falta_disciplina": -2},
+  "pratica": {"base": 0.8, "erro": 0.3, "limite_dia": 2.5, "minimo": 0.15},
+  "abandono": {
+    "forca": {"carencia": 4, "queda": 0.8, "piso": 15},
+    "resistencia": {"carencia": 3, "queda": 0.9, "piso": 15},
+    "defesa_pessoal": {"carencia": 10, "queda": 0.4, "piso": 10},
+    "comunicacao": {"carencia": 14, "queda": 0.2, "piso": 20},
+    "controle_emocional": {"carencia": 14, "queda": 0.2, "piso": 20},
+    "percepcao": {"carencia": 14, "queda": 0.2, "piso": 20}
+  }
+}

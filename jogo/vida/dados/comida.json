@@ -1,0 +1,37 @@
+{
+  "inicio": {"pao": 3, "ovo": 4, "leite": 2, "cafe": 8, "arroz": 2, "feijao": 2, "marmita": 1},
+  "itens": {
+    "pao": {"nome": "Pão francês", "venda": "saco com 6", "preco": 6.5, "porcoes": 6, "fome": 10, "minutos": 5},
+    "leite": {"nome": "Leite", "venda": "caixa de 1 L", "preco": 5.9, "porcoes": 4, "fome": 8, "minutos": 2},
+    "cafe": {"nome": "Café em pó", "venda": "pacote de 500 g", "preco": 21.9, "porcoes": 15},
+    "ovo": {"nome": "Ovos", "venda": "dúzia", "preco": 12.9, "porcoes": 12},
+    "arroz": {"nome": "Arroz", "venda": "pacote de 1 kg", "preco": 7.5, "porcoes": 8},
+    "feijao": {"nome": "Feijão carioca", "venda": "pacote de 1 kg", "preco": 8.9, "porcoes": 8},
+    "carne": {"nome": "Carne moída", "venda": "bandeja de 500 g", "preco": 24.9, "porcoes": 4},
+    "frango": {"nome": "Peito de frango", "venda": "bandeja de 1 kg", "preco": 21.9, "porcoes": 6},
+    "macarrao": {"nome": "Macarrão", "venda": "pacote de 500 g", "preco": 5.2, "porcoes": 4},
+    "molho": {"nome": "Molho de tomate", "venda": "sachê", "preco": 3.6, "porcoes": 2},
+    "legumes": {"nome": "Legumes", "venda": "sacola da semana", "preco": 14.9, "porcoes": 6},
+    "banana": {"nome": "Banana", "venda": "cacho com 6", "preco": 6.9, "porcoes": 6, "fome": 12, "energia": 2, "minutos": 2},
+    "iogurte": {"nome": "Iogurte", "venda": "garrafa pequena", "preco": 4.9, "porcoes": 1, "fome": 14, "minutos": 3},
+    "chocolate": {"nome": "Chocolate", "venda": "barra", "preco": 8.9, "porcoes": 3, "fome": 7, "estresse": -4, "minutos": 2},
+    "lasanha": {"nome": "Lasanha congelada", "venda": "caixa", "preco": 19.9, "porcoes": 1, "fome": 45, "energia": -2, "minutos": 20, "usa_luz": true},
+    "marmita": {"nome": "Marmita", "fome": 48, "estresse": -1, "minutos": 15}
+  },
+  "receitas": {
+    "cafe_da_manha": {"nome": "Café com leite e pão", "usa": {"cafe": 1, "leite": 1, "pao": 1}, "rende": 1, "fome": 28, "energia": 7, "estresse": -2, "minutos": 12},
+    "ovos": {"nome": "Ovos mexidos com pão", "usa": {"ovo": 2, "pao": 1}, "rende": 1, "fome": 34, "energia": 2, "minutos": 12},
+    "arroz_feijao_ovo": {"nome": "Arroz, feijão e ovo frito", "usa": {"arroz": 2, "feijao": 2, "ovo": 2}, "rende": 2, "fome": 46, "minutos": 35},
+    "arroz_feijao_carne": {"nome": "Arroz, feijão e carne moída", "usa": {"arroz": 3, "feijao": 3, "carne": 3}, "rende": 3, "fome": 56, "estresse": -2, "minutos": 45},
+    "frango_legumes": {"nome": "Frango com legumes e arroz", "usa": {"frango": 3, "legumes": 3, "arroz": 3}, "rende": 3, "fome": 54, "saude": 3, "estresse": -2, "minutos": 45},
+    "macarronada": {"nome": "Macarronada", "usa": {"macarrao": 2, "molho": 1, "carne": 1}, "rende": 2, "fome": 52, "estresse": -4, "minutos": 30}
+  },
+  "pratos": {
+    "rancho": {"nome": "Rancho do batalhão", "fome": 50, "estresse": -2, "minutos": 30},
+    "lanche_rua": {"nome": "Lanche de rua", "fome": 38, "estresse": -2, "minutos": 15},
+    "pao_na_chapa": {"nome": "Pão na chapa", "fome": 22, "estresse": -3, "minutos": 10},
+    "misto": {"nome": "Misto quente", "fome": 30, "estresse": -3, "minutos": 12},
+    "cafe": {"nome": "Café coado", "fome": 3, "energia": 6, "estresse": -2, "minutos": 5}
+  },
+  "mercado": {"abre": 7, "fecha": 22, "ordem": ["pao", "leite", "cafe", "banana", "iogurte", "ovo", "arroz", "feijao", "macarrao", "molho", "carne", "frango", "legumes", "lasanha", "chocolate"]}
+}
