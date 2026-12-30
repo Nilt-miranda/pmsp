@@ -9,7 +9,7 @@ var _respostas := {} ## título (ou começo) -> texto da opção
 
 
 func _init() -> void:
-	limite_segundos = 150.0
+	limite_segundos = 280.0
 
 
 func _enter_tree() -> void:
@@ -97,7 +97,10 @@ func _sessenta_dias(tipo: String, ciclo_h: int) -> void:
 
 func _ate_minuto(m: int) -> void:
 	if m > Relogio.minutos:
+		# Salto de dias sem dormir: com o controle preso o jogador não apaga de cansaço no caminho.
+		Jogo.travar("teste_quartel")
 		Relogio.avancar(m - Relogio.minutos)
+		Jogo.destravar("teste_quartel")
 
 
 func teste_virada_de_mes_e_troca() -> void:
@@ -276,9 +279,11 @@ func teste_turno_completo() -> void:
 	# Fim do turno.
 	Relogio.correndo = false
 	_ate_minuto(Quartel.turno_atual.fim)
+	await quadros(3)
+	igual(Quartel.patrulha.rumo.get("tipo"), "patio", "o colega recolhe no fim do turno")
+	conferir(await ate(func(): return Quartel.patrulha.viatura_no_patio() and Quartel.viatura.parado(), 300.0),
+		"a viatura volta ao pátio dirigida pelo colega: parou em %s" % Quartel.viatura.global_position)
 	Quartel.viatura.sair(Jogo.jogador)
-	Quartel.viatura.parar_ia()
-	Quartel.viatura.teleportar(Transform3D(Basis.IDENTITY, Vector3(92, 0.1, -16)))
 	_menu({"Armaria": "Devolver"})
 	Mundo.entrar_interior("batalhao")
 	await quadros(5)
