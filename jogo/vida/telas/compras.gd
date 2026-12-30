@@ -31,7 +31,7 @@ func _linha(id: String, item: Dictionary) -> Control:
 	var nome := Estilo.coluna(0)
 	nome.add_child(Estilo.texto(item.nome, "Forte"))
 	var em_casa := int(Vida.estoque.get(id, 0))
-	nome.add_child(Estilo.texto(item.venda + (". Em casa: %d %s" % [em_casa, "porção" if em_casa == 1 else "porções"] if em_casa > 0 else ""), "Nota"))
+	nome.add_child(Estilo.texto(item.venda + (". Em casa: %d" % em_casa if em_casa > 0 else ""), "Nota"))
 	h.add_child(nome)
 	var preco := Estilo.texto(Vida.reais(item.preco), "Mono")
 	preco.size_flags_vertical = Control.SIZE_SHRINK_CENTER

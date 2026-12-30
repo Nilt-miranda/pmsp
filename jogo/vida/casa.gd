@@ -45,10 +45,12 @@ func deitar() -> void:
 	var turno := "Sem turno marcado."
 	if s.inicio >= 0:
 		turno = "Próximo turno: %s, %s." % [Vida.academia.texto_dia_relativo(s.inicio), hora_de(s.inicio)]
+	# Estimativa: arredonda para a meia hora mais próxima.
+	var acorda := int(roundf((Relogio.minutos + descanso) / 30.0)) * 30
 	var perde: bool = s.inicio >= 0 and Relogio.minutos + descanso > int(s.inicio)
 	var r := await Interface.escolher("Cama", "São %s. %s" % [Relogio.texto_hora(), turno], [
 		{"texto": "Dormir até %s" % hora_de(alvo), "dica": "Despertador ligado, %s de sono." % Vida.texto_duracao(alvo - Relogio.minutos)},
-		{"texto": "Dormir sem despertador", "dica": "Acorda descansado, lá pelas %s.%s" % [hora_de(Relogio.minutos + descanso), " Vai perder a hora." if perde else ""]},
+		{"texto": "Dormir sem despertador", "dica": "Acorda descansado, lá pelas %s.%s" % [hora_de(acorda), " Vai perder a hora." if perde else ""]},
 		{"texto": "Cochilar uma hora"},
 		{"texto": "Acertar o despertador"}], 0.0, true)
 	if r < 0 or r > 3 or Jogo.estado != Jogo.Estado.JOGANDO:

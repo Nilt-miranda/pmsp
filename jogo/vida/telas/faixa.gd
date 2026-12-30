@@ -28,7 +28,7 @@ func _draw() -> void:
 		var ponta := PackedVector2Array([m + Vector2(lado * a * 0.05, 0), m + Vector2(lado * a * 0.32, -a * 0.05),
 			m + Vector2(lado * a * 0.75, a * 0.5), m + Vector2(lado * a * 0.48, a * 0.58)])
 		draw_colored_polygon(ponta, cor)
-		if cor.get_luminance() < 0.02:
+		if cor.get_luminance() < 0.15:
 			draw_colored_polygon(PackedVector2Array([ponta[1].lerp(ponta[2], 0.6), ponta[2], ponta[3], ponta[0].lerp(ponta[3], 0.6)]), Color("#B3202A"))
 		ponta.append(ponta[0])
 		draw_polyline(ponta, tinta, 1.5, true)
