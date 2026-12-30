@@ -43,7 +43,7 @@ void fragment() {
 		if (abs(wn.y) < 0.5) {
 			// Escorrido vertical e barrado de sujeira junto ao chão.
 			float esc = texture(ruido, vec2(uv.x / 2.3 + inst.a, uv.y / 26.0)).r;
-			cor *= 1.0 - 0.34 * smoothstep(0.5, 0.85, esc);
+			cor *= 1.0 - 0.2 * smoothstep(0.5, 0.9, esc);
 			float pe = smoothstep(1.3, 0.0, wp.y - 0.15 + (r1.r - 0.5) * 1.2);
 			cor = mix(cor, cor * vec3(0.55, 0.5, 0.44), pe * 0.55);
 		}

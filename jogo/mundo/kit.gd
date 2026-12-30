@@ -11,13 +11,13 @@ var _caixas := {} ## "sx|sz" -> Array de [Transform3D, Vector3 tamanho, bool ocl
 
 
 func _init() -> void:
-	medidas = Dados.ler("res://mundo/modelos/kit.json")
+	medidas = (Dados.ler("res://mundo/modelos/kit.json") as Dictionary).duplicate()
+	medidas.merge(Dados.ler("res://mundo/modelos/lugares.json"))
 	for arq: String in ["res://mundo/modelos/kit.glb", "res://mundo/modelos/lugares.glb"]:
-		if ResourceLoader.exists(arq):
-			var cena: Node = load(arq).instantiate()
-			for n in cena.find_children("*", "MeshInstance3D", true, false):
-				_malhas[String(n.name)] = n.mesh
-			cena.free()
+		var cena: Node = load(arq).instantiate()
+		for n in cena.find_children("*", "MeshInstance3D", true, false):
+			_malhas[String(n.name)] = n.mesh
+		cena.free()
 
 
 func largura(peca: String) -> float:
@@ -51,42 +51,12 @@ func por(peca: String, pos: Vector3, frente: Vector3, cor := Color.WHITE, sement
 		_caixas[setor].append([Transform3D(base, t * Vector3(c[0], c[1], c[2])), Vector3(c[3], c[4], c[5]) * escala, medidas[peca].h > 2.6 and c[4] > 2.4 and c[3] > 3.0 and c[5] > 3.0])
 
 
-func montar(raiz: Node3D, material: Material) -> void:
+func montar(raiz: Node3D, material: Material, material_folha: Material) -> void:
 	for chave: String in _lotes:
 		var peca := chave.get_slice("|", 0)
-		var lista: Array = _lotes[chave]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = _malhas.get(peca, null)
-		if mm.mesh == null:
-			var m: Dictionary = medidas[peca]
-			var b := BoxMesh.new()
-			b.size = Vector3(m.l, m.h, m.p)
-			var am := ArrayMesh.new()
-			var a := b.get_mesh_arrays()
-			var uv := PackedVector2Array()
-			for i in a[Mesh.ARRAY_VERTEX].size():
-				a[Mesh.ARRAY_VERTEX][i] += Vector3(0, m.h / 2.0, -m.p / 2.0)
-				uv.append(Vector2(1, 0))
-			a[Mesh.ARRAY_TEX_UV] = uv
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-			mm.mesh = am
-		mm.instance_count = lista.size()
-		for i in lista.size():
-			mm.set_instance_transform(i, lista[i][0])
-			mm.set_instance_custom_data(i, lista[i][1])
-		var no := MultiMeshInstance3D.new()
-		no.name = chave.replace("|", "_")
-		no.multimesh = mm
-		no.material_override = material
-		var alcance: float = medidas[peca].get("alcance", 0.0)
-		if alcance > 0.0:
-			no.visibility_range_end = alcance + 42.0
-			no.visibility_range_end_margin = 10.0
-			if alcance < 70.0:
-				no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		raiz.add_child(no)
+		_repetir(raiz, chave, _malhas[peca], material)
+		if _malhas.has(peca + "_folhas"):
+			_repetir(raiz, chave + "_folhas", _malhas[peca + "_folhas"], material_folha)
 	for setor: String in _caixas:
 		var corpo := StaticBody3D.new()
 		corpo.name = "Colisao" + setor.replace("|", "_")
@@ -114,3 +84,27 @@ func montar(raiz: Node3D, material: Material) -> void:
 			oc.occluder = forma
 			oc.name = "Oclusor" + setor.replace("|", "_")
 			raiz.add_child(oc)
+
+
+func _repetir(raiz: Node3D, chave: String, malha: Mesh, material: Material) -> void:
+	var lista: Array = _lotes[chave.trim_suffix("_folhas")]
+	var peca := chave.get_slice("|", 0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = malha
+	mm.instance_count = lista.size()
+	for i in lista.size():
+		mm.set_instance_transform(i, lista[i][0])
+		mm.set_instance_custom_data(i, lista[i][1])
+	var no := MultiMeshInstance3D.new()
+	no.name = chave.replace("|", "_")
+	no.multimesh = mm
+	no.material_override = material
+	var alcance: float = medidas[peca].get("alcance", 0.0)
+	if alcance > 0.0:
+		no.visibility_range_end = alcance + 42.0
+		no.visibility_range_end_margin = 10.0
+	if alcance > 0.0 and alcance < 80.0 or peca in ["fios", "horizonte", "trilho"]:
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(no)

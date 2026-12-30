@@ -44,7 +44,7 @@ func preparar(materiais: Array[ShaderMaterial], ruido: Texture2D) -> void:
 	ambiente.ssao_intensity = 1.6
 	ambiente.adjustment_enabled = true
 	ambiente.adjustment_contrast = 1.06
-	ambiente.adjustment_saturation = 1.12
+	ambiente.adjustment_saturation = 1.0
 	ambiente.fog_enabled = true
 	ambiente.fog_mode = Environment.FOG_MODE_DEPTH
 	ambiente.fog_depth_begin = 40.0

@@ -38,7 +38,8 @@ func planejar() -> void:
 			var porta := Dados.vetor(l.porta)
 			var t := Planta.terreno(id)
 			var frente := Dados.vetor(l.frente)
-			kit.por("lugar_" + id, Vector3(t.get_center().x, Planta.ALTURA, porta.z), frente, Color("#D8D2C2"), 0.3)
+			kit.por("lugar_" + id, Vector3(t.get_center().x, Planta.ALTURA, porta.z), frente, Color(String(kit.medidas["lugar_" + id].cor)), 0.3)
+	kit.por("lugar_patio", Vector3(92, 0, -11), Vector3.BACK, Color(String(kit.medidas["lugar_patio"].cor)), 0.3)
 
 
 ## Preenche uma frente de rua entre a e b (coordenada ao longo), pulando os terrenos dos lugares.
@@ -116,9 +117,9 @@ func _reboco() -> Color:
 	return c.lightened(_rng.randf_range(0.0, 0.15)) if _rng.randf() < 0.6 else c.darkened(_rng.randf_range(0.0, 0.12))
 
 
-func montar(raiz: Node3D, mat_kit: Material, mat_piso: Material) -> void:
+func montar(raiz: Node3D, mat_kit: Material, mat_folha: Material, mat_piso: Material) -> void:
 	_morro(raiz, mat_piso)
-	kit.montar(raiz, mat_kit)
+	kit.montar(raiz, mat_kit, mat_folha)
 
 
 func _morro(raiz: Node3D, mat: Material) -> void:

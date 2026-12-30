@@ -16,10 +16,12 @@ func _ready() -> void:
 	var mat_rua := _material("res://mundo/shaders/rua.gdshader", ruido)
 	var mat_piso := _material("res://mundo/shaders/piso.gdshader", ruido)
 	var mat_kit := _material("res://mundo/shaders/kit.gdshader", ruido)
+	var mat_folha := _material("res://mundo/shaders/folha.gdshader", ruido)
+	mat_folha.set_shader_parameter("folha", load("res://mundo/texturas/folha.png"))
 	var quadras := Quadras.new()
 	quadras.planejar()
 	Chao.montar(self, mat_rua, mat_piso, quadras.rebaixos)
-	quadras.montar(self, mat_kit, mat_piso)
+	quadras.montar(self, mat_kit, mat_folha, mat_piso)
 	ceu = Ceu.new()
 	ceu.name = "Ceu"
 	add_child(ceu)
