@@ -5,7 +5,7 @@ extends "res://testes/caso.gd"
 ## Etapa em EXIGIDAS reprova o teste quando falha. As outras só imprimem PENDENTE e seguem por um atalho,
 ## porque o sistema ainda não chegou. Conforme cada dono entrega, a etapa entra na lista.
 
-const EXIGIDAS := ["acordar", "sair de casa", "entrar no batalhão", "voltar para casa", "salvar e carregar"]
+const EXIGIDAS := ["acordar", "comer", "dormir", "sair de casa", "entrar no batalhão", "voltar para casa", "salvar e carregar"]
 ## Palavras que encerram um menu; evitadas na escolha normal, usadas quando o menu se repete demais.
 const SAIDAS := ["cancelar", "voltar", "sair", "fechar", "nada", "agora não", "deixar"]
 const VAGA := 91
@@ -289,12 +289,7 @@ func preferir(palavras: Array) -> void:
 
 
 func _ligar_respostas() -> void:
-	if "responder_teste" in Interface:
-		Interface.set("responder_teste", _responder)
-	else:
-		_pendentes.append("Interface.responder_teste ainda não existe: todo menu recebe a primeira opção")
-		for i in 200:
-			Interface.respostas_teste.append(0)
+	Interface.responder_teste = _responder
 
 
 ## Escolhe pela palavra preferida da etapa, na ordem da lista; sem ela, a primeira opção que não feche o menu.

@@ -44,6 +44,8 @@ Marcador no chão, onde se fica em pé, −Z olhando para o objeto (0,5–0,9 m 
 - **Não derrubar os outros** (28/12): o seu `.gd` principal é carregado por todo mundo. Grave primeiro os arquivos que ele usa e só depois o que faz `preload`; faça commit da versão que carrega assim que ela existir. Para testar sem depender do que os outros estão gravando: `jogo.py testar <area> --so=<sua_pasta>` (commit + suas pastas) ou `--gravado` (só commit). Vale também para `foto` e `desempenho`.
 - **Ambiente e camadas visuais** (28/12, `interiores`): o interior troca o Environment do World3D ao entrar e devolve o da rua ao sair; `mundo` não o reatribui enquanto `Mundo.em_interior()`. Camadas visuais 11 a 19 são só dos interiores; a câmera do jogador enxerga as 20.
 - **Mundo, acréscimos** (28/12, `mundo`): `malha_pedestres()`, `rota_a_pe(de, para)`, `altura_piso(pos)`, `sinal(cruz, norte_sul)`, `sinal_aberto(cruz, norte_sul)`. O pátio fica em y=0 e a comunidade é um morro: ponha gente e coisas lá com `altura_piso`.
+- **Veículos** (30/12): documentação completa no topo de `jogo/veiculos/veiculos.gd`. `mandar_encostar()` passou a devolver "obedeceu", "fugiu" ou "ignorou"; assentos: motorista, passageiro (= encarregado), tras_esq (= P2), tras_dir (= P3), preso.
+- **Interface** (30/12): exemplos de uso para todos em `jogo/interface/GUIA.md`. `Interface.responder_teste` responde menus pelo texto nos testes.
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.

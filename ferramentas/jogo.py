@@ -4,11 +4,12 @@
   ... testar area [area...]        roda testes/teste_<area>.gd sem janela
   ... foto saida.png chave=valor   captura de tela real (ver jogo/testes/foto.gd)
   ... desempenho [chave=valor]     FPS em 1920x1080 de dia e de noite, sozinho na fila (ver jogo/testes/desempenho.gd)
+  ... vistoria [so=casa,centro]     fotos de cada interior e bairro, dia e noite, em capturas/vistoria
   ... blender script.py [args]     Blender sem janela
-  testar, foto e desempenho aceitam, para não tropeçar em arquivo que outro agente ainda está gravando:
+  testar, foto, desempenho e vistoria aceitam, para não tropeçar em arquivo que outro agente ainda está gravando:
       --gravado          usa só o que já está em commit
       --so=pasta[,...]   o que está em commit + as SUAS pastas de jogo/ como estão agora (ex.: --so=vida)
-      (jogo/testes vai sempre como está agora; recurso novo precisa de `importar` antes)
+      (jogo/testes vai sempre como está agora; recurso novo é importado sozinho na cópia)
   ... salvar "mensagem" caminhos   commit só dos caminhos dados (relativos a D:/pmsp)
 """
 import collections, contextlib, msvcrt, os, pathlib, re, subprocess, sys, time
@@ -100,12 +101,23 @@ def projeto(nome_vaga, a):
     amb = dict(os.environ, GIT_DIR=str(RAIZ / ".git"), GIT_WORK_TREE=str(copia), GIT_INDEX_FILE=str(F / "isolado" / (nome_vaga + ".indice")))
     for g in (["read-tree", "--reset", "-u", "HEAD"], ["clean", "-fdxq", "-e", ".godot"]):
         subprocess.run(["git", *g], cwd=copia, env=amb, check=True)
-    for pasta in [".godot", "testes", *so]:
+    if not (copia / "jogo/.godot").exists():
+        espelhar(RAIZ / "jogo/.godot", copia / "jogo/.godot")
+    for pasta in ["testes", *so]:
         origem = RAIZ / "jogo" / pasta
         if not origem.is_dir():
             sys.exit(f"--so: não existe a pasta jogo/{pasta}")
         espelhar(origem, copia / "jogo" / pasta)
-    return ["--path", str(copia / "jogo")], resto
+    # A importação é da cópia: a da pasta de trabalho pode ser de um modelo que ainda não está em commit.
+    proj = ["--path", str(copia / "jogo")]
+    recursos = "\n".join(sorted(f"{f} {f.stat().st_mtime_ns} {f.stat().st_size}" for f in (copia / "jogo").rglob("*")
+                                if f.suffix in (".glb", ".png", ".jpg", ".svg", ".wav", ".ogg", ".ttf") and ".godot" not in f.parts))
+    marca = F / "isolado" / (nome_vaga + ".recursos")
+    if not marca.exists() or marca.read_text(encoding="utf8") != recursos:
+        print("importando recursos na cópia isolada...")
+        if rodar([GODOT, "--headless", *proj, "--import"], 240, BANNER, r"error|falh", 15) == 0:
+            marca.write_text(recursos, encoding="utf8")
+    return proj, resto
 
 
 def main():
@@ -142,6 +154,17 @@ def main():
             proj, a = projeto(v, a)
             sys.exit(rodar([GODOT, *proj, "--audio-driver", "Dummy", "--windowed", "--resolution", "1920x1080", "--position",
                             "6000,6000", "res://testes/desempenho.tscn", "--", "--sem-menu", "saida=" + saida, *a], 100, BANNER, None, 60))
+    elif cmd == "vistoria":
+        pasta = RAIZ / "capturas/vistoria"
+        pasta.mkdir(parents=True, exist_ok=True)
+        for velha in pasta.glob("*.png"):
+            velha.unlink()
+        with vaga("godot1", "godot2") as v:
+            proj, a = projeto(v, a)
+            cod = rodar([GODOT, *proj, "--audio-driver", "Dummy", "--windowed", "--resolution", "1280x720", "--position", "6000,6000",
+                         "res://testes/vistoria.tscn", "--", "--sem-menu", "saida=" + pasta.as_posix(), *a], 240, BANNER, None, 40)
+        subprocess.run([str(F / "venv/Scripts/python.exe"), str(RAIZ / "ferramentas/montar_vistoria.py"), str(pasta)])
+        sys.exit(cod)
     elif cmd == "blender":
         with vaga("blender1"):
             sys.exit(rodar([BLENDER, "-b", "--factory-startup", "-P", str(pathlib.Path(a[0]).resolve()), "--", *a[1:]], 280,
@@ -149,7 +172,8 @@ def main():
     elif cmd == "salvar":
         with vaga("git"):
             subprocess.run(["git", "add", "-A", "--", *a[1:]], cwd=RAIZ, check=True)
-            subprocess.run(["git", "commit", "-q", "-m", a[0], "--", *a[1:]], cwd=RAIZ)
+            if subprocess.run(["git", "commit", "-q", "-m", a[0], "--", *a[1:]], cwd=RAIZ).returncode:
+                sys.exit("NÃO GRAVOU: nenhum commit foi feito (sem mudança nesses caminhos ou erro acima).")
             subprocess.run(["git", "log", "--oneline", "-1"], cwd=RAIZ)
     else:
         sys.exit(__doc__)
