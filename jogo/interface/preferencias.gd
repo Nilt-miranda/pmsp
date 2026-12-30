@@ -1,7 +1,6 @@
 extends RefCounted
-## Opções do jogador: guarda em user://opcoes.cfg e aplica de verdade no motor.
+## Opções do jogador: guarda em Salvamento.pasta() e aplica de verdade no motor.
 
-const ARQUIVO := "user://opcoes.cfg"
 const RESOLUCOES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 const TEXTOS := [1.0, 1.15, 1.3]
 const TEMPOS := [15.0, 30.0, 45.0]
@@ -12,12 +11,15 @@ const PADRAO := {
 	"sensibilidade": 1.0, "inverter_y": false, "texto": 0, "tempo": 1}
 
 var valores: Dictionary = PADRAO.duplicate()
-var arquivo := ARQUIVO
+
+
+func arquivo() -> String:
+	return Salvamento.pasta() + "opcoes.cfg"
 
 
 func ler() -> void:
 	var c := ConfigFile.new()
-	if c.load(arquivo) != OK:
+	if c.load(arquivo()) != OK:
 		return
 	for k in PADRAO:
 		var v: Variant = c.get_value("opcoes", k, PADRAO[k])
@@ -33,7 +35,7 @@ func gravar() -> void:
 	var c := ConfigFile.new()
 	for k in valores:
 		c.set_value("opcoes", k, valores[k])
-	c.save(arquivo)
+	c.save(arquivo())
 
 
 func criar_buses() -> void:

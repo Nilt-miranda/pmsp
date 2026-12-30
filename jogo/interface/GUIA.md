@@ -23,7 +23,7 @@ var i := await Interface.escolher("Dona Neide", "“Ele quebrou tudo e saiu.”"
 
 ## Folha pronta para painel
 ```gdscript
-var f := Interface.folha("Cautela de armamento", "57º BPM/M · Reserva de armas") # largura, altura opcionais
+var f := Interface.folha("Cautela de armamento", "57º BPM/M, Reserva de armas") # largura, altura opcionais
 var linha := Estilo.fileira(24)
 linha.add_child(Estilo.campo("Nome de guerra", "Sd Souza"))
 linha.add_child(Estilo.campo("Turno", "07:00 às 19:00", true)) # true = Overpass Mono (hora, placa)

@@ -61,7 +61,7 @@ static func botao(t: String, acao: Callable, variacao: String = "") -> Button:
 	var b := Button.new()
 	b.text = t
 	b.theme_type_variation = variacao
-	if variacao == "BotaoLinha":
+	if variacao in ["BotaoLinha", "BotaoCelular"]:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.pressed.connect(acao)
@@ -108,10 +108,11 @@ static func carimbo(t: String, cor: Color = VERMELHO) -> Control:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Dentro de um Control solto porque contêiner zera a rotação.
 	var base := Control.new()
-	base.custom_minimum_size = fonte(700).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, T_TEXTO) + Vector2(34, 30)
+	var larg := fonte(700).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, T_TEXTO).x + 34.0
+	base.custom_minimum_size = Vector2(larg, 52.0 + larg * 0.07)
 	base.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.position = Vector2(2, 14)
+	p.position = Vector2(2, 6.0 + larg * 0.07)
 	base.add_child(p)
 	return base
 
@@ -292,9 +293,16 @@ static func _montar() -> Theme:
 	lin_foco.sublinhado = 1.5
 	lin_foco.cor_borda = TINTA
 	_botao_tipo(t, "BotaoLinha", lin, lin_foco, lin, TINTA, TINTA, Color(TINTA, 0.45))
-	# Aba de pasta: a escolhida fica desligada e tem a cor da folha.
-	_botao_tipo(t, "Aba", _contorno(MANILA, Color.TRANSPARENT, 0.0, 22, 10, 7.0), _contorno(AMARELO, Color.TRANSPARENT, 0.0, 22, 10, 7.0),
-		_contorno(PAPEL, Color.TRANSPARENT, 0.0, 22, 10, 7.0), TINTA, TINTA, TINTA)
+	_botao_tipo(t, "BotaoValor", _caixa(Color.TRANSPARENT, 10, 5), _caixa(AMARELO, 10, 5), _caixa(Color.TRANSPARENT, 10, 5),
+		TINTA, TINTA, Color(TINTA, 0.45))
+	# Orelha de pasta: a escolhida tem a cor da folha.
+	for n in ["Aba", "AbaAtual"]:
+		var orelha := _contorno(MANILA if n == "Aba" else PAPEL, Color.TRANSPARENT, 0.0, 22, 12, 8.0)
+		_botao_tipo(t, n, orelha, _contorno(AMARELO, Color.TRANSPARENT, 0.0, 22, 12, 8.0), orelha, TINTA, TINTA, TINTA)
+	var cel := _caixa(Color.TRANSPARENT, 12, 11)
+	cel.sublinhado = 1.5
+	cel.cor_borda = Color(PAPEL, 0.25)
+	_botao_tipo(t, "BotaoCelular", cel, _caixa(AMARELO, 12, 11), cel, PAPEL, TINTA, Color(PAPEL, 0.4))
 	_botao_tipo(t, "OptionButton", _contorno(Color.TRANSPARENT, TINTA, 2.0, 16, 8, 5.0), _contorno(AMARELO, TINTA, 2.0, 16, 8, 5.0),
 		_contorno(Color.TRANSPARENT, LINHA, 1.5, 16, 8, 5.0), TINTA, TINTA, Color(TINTA, 0.45))
 

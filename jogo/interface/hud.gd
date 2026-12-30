@@ -8,6 +8,7 @@ var _hora: Label
 var _data: Label
 var _objetivo: PanelContainer
 var _objetivo_texto: Label
+var _objetivo_atual := ""
 var _distancia: Label
 var _seta: Control
 var _angulo := 0.0
@@ -199,6 +200,11 @@ func mostrar_dica(texto: String, tecla: String) -> void:
 
 func objetivo(texto: String, para: Variant) -> void:
 	destino = para
+	_objetivo_atual = texto
+	_escrever_objetivo(texto)
+
+
+func _escrever_objetivo(texto: String) -> void:
 	var novo := texto != "" and texto != _objetivo_texto.text
 	_objetivo_texto.text = texto
 	_objetivo.visible = texto != ""
@@ -210,7 +216,7 @@ func objetivo(texto: String, para: Variant) -> void:
 
 
 func texto_objetivo() -> String:
-	return _objetivo_texto.text
+	return _objetivo_atual
 
 
 func bairro(nome: String) -> void:
@@ -357,6 +363,12 @@ func ponto_destino() -> Variant:
 
 func _atualizar_seta() -> void:
 	var p: Variant = ponto_destino()
+	# Sem objetivo, vale a marca que o jogador fez no mapa.
+	if _objetivo_atual == "":
+		var m: Dictionary = Interface.marca
+		if _objetivo_texto.text != m.get("nome", ""):
+			_escrever_objetivo(m.get("nome", ""))
+		p = m.get("pos")
 	var cam := get_viewport().get_camera_3d()
 	var tem: bool = p != null and is_instance_valid(Jogo.jogador) and cam != null and Mundo.interior_atual == ""
 	_seta.visible = tem
@@ -368,8 +380,10 @@ func _atualizar_seta() -> void:
 	var frente := -cam.global_basis.z
 	_angulo = Vector2(d.x, d.z).angle() - Vector2(frente.x, frente.z).angle()
 	_seta.queue_redraw()
-	var m := d.length()
-	_distancia.text = "No local" if m < 8.0 else "%d m" % (int(m / 5.0) * 5)
+	var metros := d.length()
+	_distancia.text = "No local" if metros < 8.0 else "%d m" % (int(metros / 5.0) * 5)
+	if _objetivo_atual == "" and metros < 6.0:
+		Interface.marcar("", null)
 
 
 func _desenhar_seta() -> void:

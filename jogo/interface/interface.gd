@@ -11,6 +11,7 @@ const Folha := preload("res://interface/folha.gd")
 const Escolha := preload("res://interface/escolha.gd")
 const Hud := preload("res://interface/hud.gd")
 const Preferencias := preload("res://interface/preferencias.gd")
+const VAGAS := [1, 2, 3]
 
 ## Em testes, respostas automáticas para escolher(): lista de índices consumida em ordem.
 var respostas_teste: Array[int] = []
@@ -26,6 +27,11 @@ var _hud: Hud
 var _camada_painel: Control
 var _escolha: Escolha
 var _painel: Control
+var _camada_tela: Control
+## Menu, pausa ou fim de jogo (cobre tudo o mais).
+var _tela: Control
+var _cobrindo: Control
+var _estado_antes := -1
 var _cortina: ColorRect
 var _cortina_texto: Label
 var _transicoes := 0
@@ -36,8 +42,7 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	em_teste = OS.get_cmdline_user_args().has("--sem-menu")
-	if not em_teste:
-		prefs.ler()
+	prefs.ler()
 	prefs.criar_buses()
 	prefs.aplicar_som()
 	if not em_teste:
@@ -50,6 +55,7 @@ func _ready() -> void:
 	_camada_painel = _camada(_raiz)
 	_escolha = Escolha.new()
 	_camada(_raiz).add_child(_escolha)
+	_camada_tela = _camada(_raiz)
 	_cortina = ColorRect.new()
 	_cortina.color = Estilo.ASFALTO
 	_cortina.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -60,6 +66,8 @@ func _ready() -> void:
 	_cortina_texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cortina_texto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_cortina.add_child(_cortina_texto)
+	get_viewport().gui_focus_changed.connect(_ao_focar)
+	Eventos.fim_de_jogo.connect(_ao_terminar)
 	Eventos.radio_transmitido.connect(_ao_radio)
 	Eventos.bairro_mudou.connect(func(id: String):
 		var b: Dictionary = Dados.mapa().bairros.get(id, {})
@@ -75,8 +83,264 @@ func _camada(pai: Node) -> Control:
 	return c
 
 
+# ---------- Entrada, mouse e foco ----------
+
+func _process(_delta: float) -> void:
+	if Jogo.estado != _estado_antes:
+		if Jogo.estado == Jogo.Estado.MENU:
+			_zerar()
+		_estado_antes = Jogo.estado
+	_hud.visible = _tela == null and Jogo.estado != Jogo.Estado.MENU and Jogo.estado != Jogo.Estado.FIM
+	_hud.mostrar_partes(not is_instance_valid(_painel))
+	var solto := painel_aberto() or Jogo.estado != Jogo.Estado.JOGANDO
+	if not em_teste:
+		var modo := Input.MOUSE_MODE_VISIBLE if solto else Input.MOUSE_MODE_CAPTURED
+		if Input.mouse_mode != modo:
+			Input.mouse_mode = modo
+	# Passar o mouse leva o foco junto: só existe um item aceso por vez.
+	if solto:
+		var h := get_viewport().gui_get_hovered_control()
+		if h != _cobrindo:
+			_cobrindo = h
+			if (h is BaseButton and not h.disabled or h is Slider) and h.focus_mode == Control.FOCUS_ALL:
+				h.grab_focus()
+
+
+func _notification(o_que: int) -> void:
+	if o_que == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not em_teste:
+		pausar()
+
+
+func _input(evento: InputEvent) -> void:
+	var tecla := evento as InputEventKey
+	if tecla == null or not tecla.pressed:
+		return
+	if _cortina.visible and _transicoes > 0:
+		get_viewport().set_input_as_handled()
+		return
+	var foco := get_viewport().gui_get_focus_owner()
+	var escrevendo: bool = foco is LineEdit and foco.is_editing() or foco is TextEdit
+	if tecla.is_action("pausar"):
+		if not tecla.echo:
+			voltar()
+		get_viewport().set_input_as_handled()
+		return
+	if escrevendo:
+		return
+	if (_tela or _escolha.ativa or is_instance_valid(_painel)) and _navegar(tecla):
+		get_viewport().set_input_as_handled()
+		return
+	if tecla.echo or _tela:
+		return
+	if _escolha.ativa:
+		var n := _numero(tecla)
+		if n >= 0:
+			_escolha.responder(n)
+			get_viewport().set_input_as_handled()
+		elif _atalho(tecla) != "":
+			get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(_painel) and _painel_id == "":
+		return
+	var id := _atalho(tecla)
+	if id != "" and (Jogo.controle_livre() or _painel_id != ""):
+		get_viewport().set_input_as_handled()
+		if _painel_id == id:
+			fechar_painel()
+		else:
+			abrir_proprio(id)
+
+
+func _atalho(tecla: InputEventKey) -> String:
+	for id in ["mapa", "celular", "ficha"]:
+		if tecla.is_action(id):
+			return id
+	return ""
+
+
+func _numero(tecla: InputEventKey) -> int:
+	var c := tecla.physical_keycode if tecla.physical_keycode != 0 else tecla.keycode
+	if c >= KEY_0 and c <= KEY_9:
+		return posmod(c - KEY_1, 10)
+	if c >= KEY_KP_0 and c <= KEY_KP_9:
+		return posmod(c - KEY_KP_1, 10)
+	return -1
+
+
+## W/S/A/D valem como setas e E como Enter, para quem está com a mão no teclado de andar.
+func _navegar(tecla: InputEventKey) -> bool:
+	var mapa := {"mover_frente": "ui_up", "mover_tras": "ui_down", "mover_esquerda": "ui_left", "mover_direita": "ui_right", "interagir": "ui_accept"}
+	for de in mapa:
+		if tecla.is_action(de) and not (tecla.echo and de == "interagir"):
+			for solta in [true, false]:
+				var a := InputEventAction.new()
+				a.action = mapa[de]
+				a.pressed = solta
+				Input.parse_input_event(a)
+			return true
+	return false
+
+
+## Esc: fecha a coisa de cima; sem nada aberto, pausa.
+func voltar() -> void:
+	if _tela:
+		if not _tela.voltar() and Jogo.estado == Jogo.Estado.PAUSADO:
+			despausar()
+	elif _escolha.ativa and _escolha.cancelavel:
+		_escolha.responder(-1)
+	elif _escolha.ativa:
+		pausar()
+	elif is_instance_valid(_painel):
+		if not _painel.has_method("pode_fechar") or _painel.pode_fechar():
+			fechar_painel()
+	else:
+		pausar()
+
+
+var _foco_atual: Control
+
+
+func _ao_focar(c: Control) -> void:
+	if c == _foco_atual or not painel_aberto():
+		return
+	if is_instance_valid(_foco_atual):
+		som("ui_foco")
+	_foco_atual = c
+	if c is BaseButton and not c.pressed.is_connected(_ao_apertar):
+		c.pressed.connect(_ao_apertar)
+
+
+func _ao_apertar() -> void:
+	som("ui_ok")
+
+
+func som(id: String) -> void:
+	var audio := sistema("Audio")
+	if audio and not em_teste:
+		audio.tocar(id)
+
+
+# ---------- Menu, pausa e fim de jogo ----------
+
 func abrir_menu_principal() -> void:
-	Jogo.novo_jogo()
+	_zerar()
+	var fundo: Node3D = load("res://interface/telas/fundo_menu.gd").new()
+	Jogo.principal.add_child(fundo)
+	var menu: Control = load("res://interface/telas/menu_principal.gd").new()
+	menu.ao_digitar = fundo.definir_nome
+	_mostrar_tela(menu)
+
+
+## Escreve o nome na tarja do colete de um policial.glb solto (menu e foto da ficha).
+func por_tarja(modelo: Node3D, nome: String) -> void:
+	if ResourceLoader.exists("res://jogador/tarja.gd"):
+		load("res://jogador/tarja.gd").aplicar(modelo, nome)
+
+
+func _mostrar_tela(t: Control) -> void:
+	_fechar_tela()
+	_tela = t
+	_camada_tela.add_child(t)
+
+
+func _fechar_tela() -> void:
+	if is_instance_valid(_tela):
+		_tela.queue_free()
+		_camada_tela.remove_child(_tela)
+	_tela = null
+
+
+func pausar() -> void:
+	if Jogo.estado != Jogo.Estado.JOGANDO or _transicoes > 0:
+		return
+	Jogo.pausar(true)
+	_mostrar_tela(load("res://interface/telas/pausa.gd").new())
+
+
+func despausar() -> void:
+	_fechar_tela()
+	Jogo.pausar(false)
+	if _escolha.ativa:
+		_escolha.focar()
+
+
+## Tira da tela tudo o que é da partida anterior.
+func _zerar() -> void:
+	cancelar_escolha()
+	fechar_painel()
+	marca = {}
+	_hud.limpar()
+
+
+func comecar_jogo(nome: String) -> void:
+	await transicao(func() -> void:
+		_fechar_tela()
+		_zerar()
+		await Jogo.novo_jogo(nome), "Rádio-relógio, 05:30")
+
+
+func carregar_vaga(vaga: int) -> void:
+	if Salvamento.resumo(vaga).is_empty():
+		som("ui_erro")
+		return
+	await transicao(func() -> void:
+		var tela := _tela
+		_zerar()
+		if await Jogo.carregar_jogo(vaga):
+			if _tela == tela:
+				_fechar_tela()
+		else:
+			som("ui_erro")
+			tela.conferir_antes("Não deu para abrir", "O arquivo da vaga %d está danificado ou é de outra versão." % vaga, "Entendi", tela.voltar), "")
+	prefs.aplicar_jogo(get_window())
+
+
+func voltar_ao_dia() -> void:
+	await transicao(func() -> void:
+		_fechar_tela()
+		_zerar()
+		await sistema("Combate").voltar_ao_inicio_do_dia(), "De volta ao começo do dia")
+
+
+func sair_para_menu() -> void:
+	await transicao(func() -> void:
+		_fechar_tela()
+		_zerar()
+		await Jogo.voltar_ao_menu()
+		abrir_menu_principal())
+
+
+## Fecha o programa.
+func encerrar() -> void:
+	var audio := sistema("Audio")
+	if audio and audio.has_method("encerrar"):
+		await audio.encerrar()
+	get_tree().quit()
+
+
+## Vaga salva por último (0 = nenhuma).
+func vaga_mais_nova() -> int:
+	var melhor := 0
+	var quando := -1
+	for v in VAGAS:
+		if Salvamento.existe(v):
+			var t := FileAccess.get_modified_time(Salvamento.caminho(v))
+			if t > quando:
+				quando = t
+				melhor = v
+	return melhor
+
+
+func _ao_terminar(motivo: String) -> void:
+	cancelar_escolha()
+	fechar_painel()
+	if not em_teste:
+		await get_tree().create_timer(1.6).timeout
+	if Jogo.estado != Jogo.Estado.FIM:
+		return
+	var t: Control = load("res://interface/telas/fim.gd").new()
+	t.motivo = motivo
+	_mostrar_tela(t)
 
 
 # ---------- Avisos e falas ----------
@@ -119,6 +383,31 @@ func definir_objetivo(texto: String, destino: Variant = null) -> void:
 	_hud.objetivo(texto, destino)
 
 
+func texto_objetivo() -> String:
+	return _hud.texto_objetivo()
+
+
+## Onde fica o objetivo atual (Vector3) ou null.
+func ponto_objetivo() -> Variant:
+	return _hud.ponto_destino()
+
+
+## Marca feita pelo jogador no mapa: {"nome", "pos"} ou {}. Aparece no HUD quando não há objetivo.
+var marca := {}
+
+
+func marcar(nome: String, pos: Variant) -> void:
+	marca = {} if nome == "" else {"nome": nome, "pos": pos}
+
+
+func apps() -> Dictionary:
+	return _apps
+
+
+func abas_ficha() -> Dictionary:
+	return _abas
+
+
 # ---------- Perguntas ----------
 
 ## Pergunta com opções; pausa o controle do jogador e devolve o índice escolhido (-1 = cancelou/tempo esgotado/partida acabou).
@@ -148,6 +437,11 @@ func escolher(titulo: String, texto: String, opcoes: Array, segundos: float = 0.
 	return r
 
 
+## Há uma pergunta na tela agora.
+func escolhendo() -> bool:
+	return _escolha.ativa
+
+
 ## Fecha a pergunta aberta (e as que esperam na fila); todas devolvem -1.
 func cancelar_escolha() -> void:
 	_geracao += 1
@@ -163,7 +457,18 @@ func abrir_painel(painel: Control) -> void:
 	_painel = painel
 	Jogo.travar("painel")
 	_camada_painel.add_child(painel)
+	som("ui_papel")
 	focar_primeiro(painel)
+
+
+## Telas da própria Interface que ocupam o lugar do painel.
+var _painel_id := ""
+
+
+## id: "mapa", "celular" ou "ficha".
+func abrir_proprio(id: String) -> void:
+	abrir_painel(load("res://interface/telas/%s.gd" % id).new())
+	_painel_id = id
 
 
 func fechar_painel() -> void:
@@ -171,6 +476,7 @@ func fechar_painel() -> void:
 	if havia:
 		_painel.queue_free()
 	_painel = null
+	_painel_id = ""
 	Jogo.destravar("painel")
 	if havia:
 		painel_fechado.emit()
@@ -178,7 +484,7 @@ func fechar_painel() -> void:
 
 ## Verdadeiro com qualquer tela aberta: painel, mapa, celular, ficha, pergunta ou pausa.
 func painel_aberto() -> bool:
-	return is_instance_valid(_painel) or _escolha.ativa
+	return is_instance_valid(_painel) or _escolha.ativa or _tela != null
 
 
 ## Folha de papel pronta para abrir_painel(): conteúdo em .corpo, botões em .rodape.
@@ -271,8 +577,7 @@ func definir_opcao(nome: String, valor: Variant) -> void:
 		prefs.aplicar_jogo(get_window())
 	elif nome in ["qualidade", "resolucao", "tela_cheia", "vsync"]:
 		prefs.aplicar_video(get_window(), not em_teste)
-	if not em_teste or prefs.arquivo != Preferencias.ARQUIVO:
-		prefs.gravar()
+	prefs.gravar()
 	opcoes_mudaram.emit()
 
 

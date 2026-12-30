@@ -42,9 +42,14 @@ func _init(texto_titulo: String, nota: String = "", largura: float = 900.0, altu
 	m.add_child(corpo)
 	rodape = Estilo.fileira(14)
 	v.add_child(rodape)
+	folha.minimum_size_changed.connect(_acomodar, CONNECT_DEFERRED)
 
 
 func _notification(o_que: int) -> void:
 	if o_que == NOTIFICATION_RESIZED and folha:
-		folha.size = Vector2(minf(_tamanho.x, size.x - 48.0), minf(_tamanho.y, size.y - 48.0))
-		folha.position = ((size - folha.size) / 2.0).round()
+		_acomodar()
+
+
+func _acomodar() -> void:
+	folha.size = Vector2(minf(_tamanho.x, size.x - 48.0), minf(_tamanho.y, size.y - 48.0))
+	folha.position = ((size - folha.size) / 2.0).round()

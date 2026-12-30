@@ -1,5 +1,13 @@
-extends Node
-## Monta cada tela para foto: tela=escolha|hud|folha|... l=1280 a=720
+extends Node3D
+## Várias telas numa rodada só: telas=escolha,hud,folha pasta=D:/pmsp/capturas/interface/ l=1280 a=720 [texto=0..2]
+
+
+var _fundo: Node3D
+
+
+func _v(s: String) -> Vector3:
+	var p := s.split_floats(",")
+	return Vector3(p[0], p[1], p[2])
 
 
 func preparar(_raiz: Node) -> void:
@@ -17,6 +25,7 @@ func preparar(_raiz: Node) -> void:
 		add_child(boneco)
 		boneco.position = Vector3(20, 0, 100)
 		Jogo.jogador = boneco
+	if not a.has("partida") and not a.telas.contains("menu") and not a.telas.contains("novo"):
 		var amb := WorldEnvironment.new()
 		amb.environment = Environment.new()
 		amb.environment.background_mode = Environment.BG_COLOR
@@ -31,7 +40,21 @@ func preparar(_raiz: Node) -> void:
 		chao.mesh.size = Vector2(300, 300)
 		add_child(chao)
 	await get_tree().process_frame
-	await call("_" + a.tela)
+	if a.has("texto"):
+		get_window().content_scale_factor = Interface.Preferencias.TEXTOS[int(a.texto)]
+	for t: String in a.telas.split(","):
+		Interface._fechar_tela()
+		Interface._zerar()
+		get_tree().paused = false
+		Jogo.estado = Jogo.Estado.JOGANDO
+		await call("_" + t)
+		if a.has("de") and _fundo:
+			_fundo._policial.position = _v(a.policial)
+			_fundo.enquadrar(_v(a.de), _v(a.para))
+		for i in (90 if t in ["menu", "novo"] else 25):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(a.pasta + t + a.get("sufixo", "") + ".png")
 
 
 func _escolha() -> void:
@@ -42,6 +65,79 @@ func _escolha() -> void:
 		{"texto": "Mandar virar de costas para a busca pessoal, com as mãos na cabeça e os dedos entrelaçados"},
 		{"texto": "Consultar o nome no COPOM", "bloqueada": "Precisa do documento primeiro."},
 		{"texto": "Liberar"}], 20.0)
+
+
+func _menu() -> void:
+	Jogo.estado = Jogo.Estado.MENU
+	Jogo.principal = self
+	Interface.abrir_menu_principal()
+	_fundo = get_child(-1)
+	await get_tree().process_frame
+
+
+func _novo() -> void:
+	await _menu()
+	Interface._tela._novo()
+	await get_tree().process_frame
+	Interface._tela._nome.text = "CARVALHO"
+	Interface._tela._digitou("CARVALHO")
+
+
+func _pausa() -> void:
+	Interface.pausar()
+
+
+func _bloqueada() -> void:
+	Ocorrencias.ativa = {"id": 1}
+	Interface.pausar()
+	Ocorrencias.ativa = {}
+
+
+func _opcoes() -> void:
+	Interface.pausar()
+	Interface._tela._opcoes()
+
+
+func _teclas() -> void:
+	Interface.pausar()
+	Interface._tela._teclas()
+
+
+func _vagas() -> void:
+	Salvamento.salvar(1)
+	Relogio.avancar(3000)
+	Salvamento.salvar(3)
+	Interface.pausar()
+	Interface._tela._salvar()
+
+
+func _salvo() -> void:
+	Interface.pausar()
+	Interface._tela._gravar(1)
+
+
+func _fim() -> void:
+	Jogo.terminar("Você atirou em uma pessoa que não oferecia risco a ninguém. Foi preso em flagrante e entregue ao Presídio Militar Romão Gomes.")
+
+
+func _mapa() -> void:
+	_objetivo()
+	Interface.marcar("Bar do Tonhão", Vector3(60, 0, 128))
+	Interface.abrir_proprio("mapa")
+
+
+func _celular() -> void:
+	Interface.registrar_app("teste", "Banco", func() -> Control: return Interface.Estilo.texto("Conteúdo do aplicativo registrado por outro sistema, com quebra de linha.", "", true))
+	Interface.abrir_proprio("celular")
+
+
+func _app() -> void:
+	_celular()
+	Interface._painel._abrir("teste")
+
+
+func _ficha() -> void:
+	Interface.abrir_proprio("ficha")
 
 
 func _objetivo() -> void:
@@ -63,7 +159,7 @@ func _hud() -> void:
 
 func _folha() -> void:
 	const E := preload("res://interface/estilo.gd")
-	var f: Control = Interface.folha("Cautela de armamento", "57º BPM/M · Reserva de armas")
+	var f: Control = Interface.folha("Cautela de armamento", "57º BPM/M, Reserva de armas")
 	var fr := E.fileira(24)
 	fr.add_child(E.campo("Nome de guerra", "Sd Souza"))
 	fr.add_child(E.campo("Turno", "07:00 às 19:00", true))
