@@ -1,0 +1,71 @@
+extends Node3D
+## Fotos da área: jogo.py foto saida.png codigo=res://testes/foto_npcs.gd modo=grupo|rostos|roupas|poses pos=... olhar=...
+
+
+func preparar(raiz: Node) -> void:
+	var a := {}
+	for s in OS.get_cmdline_user_args():
+		if s.contains("="):
+			a[s.get_slice("=", 0)] = s.substr(s.find("=") + 1)
+	seed(int(a.get("semente", "7")))
+	_estudio()
+	Jogo.principal = self
+	var modo: String = a.get("modo", "grupo")
+	var i := 0
+	var lista := []
+	if modo == "roupas":
+		for r in ["camiseta_calca", "camiseta_bermuda", "social", "uniforme", "avental", "jaleco"]:
+			for g in ["m", "f"]:
+				lista.append({"genero": g, "idade": 30, "id": i * 7 + 1, "aparencia": {"roupa": r, "mochila": false, "bone": false}})
+				i += 1
+		lista.append({"genero": "f", "idade": 30, "id": 5, "aparencia": {"roupa": "vestido"}})
+		lista.append({"genero": "m", "idade": 70, "id": 6, "aparencia": {"roupa": "social"}})
+	elif modo == "rostos":
+		for g in ["m", "f"]:
+			for r in 4:
+				lista.append({"genero": g, "idade": 30 if r < 3 else 70, "id": i * 13 + 2, "aparencia": {"rosto": r, "cor_pele": (i * 3) % 7, "bone": false, "mochila": false}})
+				i += 1
+	else:
+		for k in int(a.get("quantos", "14")):
+			lista.append({"id": int(a.get("semente", "7")) * 100 + k})
+	i = 0
+	for f in lista:
+		var n := Populacao.criar(f, Vector3((i % 7 - 3) * (0.42 if modo == "rostos" else 0.95), 0, -(i / 7) * 1.3 + (i % 2) * (0.0 if modo == "rostos" else 0.25)), "foto")
+		n.rotation.y = PI + (float(a.get("giro", "0.3")) if a.get("giro", "") != "" else randf_range(-0.5, 0.5))
+		if a.has("anim"):
+			n.animar(a.anim)
+		i += 1
+
+
+var pessoas: Node3D:
+	get: return self
+
+
+func _estudio() -> void:
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-42, 28, 0)
+	sol.light_energy = 0.95
+	sol.shadow_enabled = true
+	add_child(sol)
+	var amb := WorldEnvironment.new()
+	amb.environment = Environment.new()
+	amb.environment.background_mode = Environment.BG_COLOR
+	amb.environment.background_color = Color("9aa7b0")
+	amb.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	amb.environment.ambient_light_color = Color("aeb9c4")
+	amb.environment.ambient_light_energy = 0.55
+	amb.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	add_child(amb)
+	var chao := StaticBody3D.new()
+	var f := CollisionShape3D.new()
+	f.shape = BoxShape3D.new()
+	f.shape.size = Vector3(60, 1, 60)
+	f.position.y = -0.5
+	chao.add_child(f)
+	var m := MeshInstance3D.new()
+	m.mesh = PlaneMesh.new()
+	m.mesh.size = Vector2(60, 60)
+	m.material_override = StandardMaterial3D.new()
+	m.material_override.albedo_color = Color("8e8a82")
+	chao.add_child(m)
+	add_child(chao)

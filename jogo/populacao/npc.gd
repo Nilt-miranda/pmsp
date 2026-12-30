@@ -9,6 +9,7 @@ signal caiu()
 signal rendeu()
 signal estado_mudou(novo: String)
 signal escapou() ## fugiu para longe de quem perseguia
+signal assustou(origem: Vector3) ## ouviu tiro (só avisa quem tem dono; o resto reage sozinho)
 
 const Corpo := preload("res://populacao/corpo.gd")
 const PASSO := 1.35
@@ -43,6 +44,22 @@ var _t_acuado := 0.0
 var _t_preso := 0.0
 var _pos_preso := Vector3.ZERO
 var _lutando := false
+var _destino := Vector3.INF
+# Passeio pelas calçadas
+var _passeio := false
+var _no := -1
+var _no_antes := -1
+var _faixa_lado := randf_range(0.2, 0.55) ## cada um anda a uma distância do meio da calçada, sempre à direita
+var _pausa := 0.0 ## segundos parado por vontade própria
+var _t_pressa := 0.0
+var _t_reparo := 0.0
+var _t_ocioso := 0.0
+var _desvio := 0.0
+var _freio := 1.0
+var _no_celular := randf() < 0.14
+var _viu_policia := false
+var _distancia := 0.0 ## até o jogador; define o cuidado com a física
+var _som_passo := 0.0
 
 
 func preparar(f: Dictionary) -> void:
@@ -68,6 +85,8 @@ func preparar(f: Dictionary) -> void:
 func ir_para(pos: Vector3, correndo := false) -> void:
 	if estado in FORA_DE_ACAO or veiculo:
 		return
+	_passeio = false
+	_destino = Vector3.INF
 	if estado in ["parado", "andando", "seguindo", "abordado", "rendido"]:
 		_mudar("algemado" if algemado else "andando")
 	alvo = null if estado != "agredindo" else alvo
@@ -80,11 +99,15 @@ func seguir(quem: Node3D) -> void:
 		return
 	alvo = quem
 	_pose = ""
+	_passeio = false
+	_destino = Vector3.INF
 	_mudar("seguindo")
 
 
 func parar() -> void:
 	_rota.clear()
+	_passeio = false
+	_t_ocioso = 4.0
 	if estado in FORA_DE_ACAO or estado == "agredindo":
 		return # em luta, para no lugar sem desistir; quem encerra é render/soltar/fugir_de
 	alvo = null
@@ -107,6 +130,8 @@ func mandar_parar(autor: Node3D) -> String:
 	match r:
 		"obedeceu":
 			_rota.clear()
+			_passeio = false
+			_t_ocioso = 25.0
 			alvo = null
 			_olhar = autor.global_position
 			_mudar("abordado")
@@ -169,6 +194,7 @@ func render() -> void:
 	if estado in FORA_DE_ACAO or algemado or estado == "rendido":
 		return
 	_rota.clear()
+	_passeio = false
 	alvo = null
 	_pose = "rendido"
 	_mudar("rendido")
@@ -180,6 +206,7 @@ func fugir_de(de: Variant) -> void:
 	if estado in FORA_DE_ACAO or algemado or veiculo:
 		return
 	_ameaca = de
+	_passeio = false
 	alvo = null
 	_pose = ""
 	_t_acuado = 0.0
@@ -193,6 +220,8 @@ func agredir(quem: Node3D) -> void:
 	if estado in FORA_DE_ACAO or algemado or veiculo or quem == null:
 		return
 	alvo = quem
+	_passeio = false
+	_destino = Vector3.INF
 	_rota.clear()
 	_pose = ""
 	_mudar("agredindo")
@@ -204,6 +233,7 @@ func algemar() -> void:
 	if estado == "morto" or algemado:
 		return
 	algemado = true
+	_passeio = false
 	alvo = null
 	_rota.clear()
 	_pose = "algemado"
@@ -220,6 +250,7 @@ func soltar() -> void:
 		return
 	alvo = null
 	_rota.clear()
+	_t_ocioso = 1.5
 	_mudar("parado")
 
 
@@ -262,6 +293,8 @@ func levar_dano(qtd: float, tipo: String, autor: Node, parte := "tronco") -> voi
 
 func _cair(novo: String) -> void:
 	_rota.clear()
+	_passeio = false
+	_t_ocioso = 25.0
 	alvo = null
 	_pose = "caido"
 	velocity = Vector3.ZERO
@@ -288,6 +321,8 @@ func _parar_de_falar() -> void:
 ## Pose ou gesto enquanto estiver parado. "parado" ou "" desfaz.
 func animar(nome: String) -> void:
 	_pose = "" if nome == "parado" else nome
+	if _pose != "" and corpo.atual == _pose:
+		corpo.repetir(_pose)
 
 
 func ponto_mao() -> Node3D:
@@ -302,10 +337,13 @@ func _physics_process(delta: float) -> void:
 	_t_pensar -= delta
 	_t_golpe -= delta
 	if _t_pensar <= 0.0:
-		_pensar(0.2 - _t_pensar)
-		_t_pensar = 0.2
+		var ritmo := 0.2 if _distancia < 30.0 or not _passeio else 0.5
+		_pensar(ritmo - _t_pensar)
+		_t_pensar = ritmo
 	var v := _direcao_rota() * _velocidade()
-	if v.length_squared() < 0.01 and velocity.length_squared() < 0.01 and is_on_floor():
+	if _passeio:
+		_passo_de_passeio(delta, v)
+	elif v.length_squared() < 0.01 and velocity.length_squared() < 0.01 and is_on_floor():
 		_virar(delta, Vector3.ZERO)
 	else:
 		var h := Vector3(velocity.x, 0, velocity.z).lerp(v, minf(1.0, delta * 9.0))
@@ -313,6 +351,31 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		_virar(delta, v)
 	_animar_corpo()
+
+
+## Na calçada conhecida não é preciso colisão: anda sobre a linha, desviando de lado. Custa quase nada.
+func _passo_de_passeio(delta: float, v: Vector3) -> void:
+	v *= _freio
+	velocity = velocity.lerp(v, minf(1.0, delta * 6.0))
+	if velocity.length_squared() < 0.0004:
+		_virar(delta, Vector3.ZERO)
+		return
+	var p := global_position + velocity * delta
+	if v != Vector3.ZERO:
+		p += v.cross(Vector3.UP).normalized() * _desvio * delta
+		if _passo_rota < _rota.size():
+			p.y = move_toward(p.y, _altura_na_rota(p), delta * 1.6)
+	global_position = p
+	_virar(delta, v)
+
+
+func _altura_na_rota(p: Vector3) -> float:
+	if _no_antes < 0 or _rota.size() != 1:
+		return _rota[_passo_rota].y
+	var pts: PackedVector3Array = Populacao.calcadas().pontos
+	var a := pts[_no_antes]
+	var total := Vector2(a.x, a.z).distance_to(Vector2(_rota[0].x, _rota[0].z))
+	return lerpf(_rota[0].y, a.y, clampf(Vector2(p.x, p.z).distance_to(Vector2(_rota[0].x, _rota[0].z)) / maxf(total, 0.1), 0.0, 1.0))
 
 
 func _direcao_rota() -> Vector3:
@@ -339,6 +402,8 @@ func _velocidade() -> float:
 		v = CORRIDA if _folego > 0.0 else 2.1
 	elif _correndo:
 		v = CORRIDA * 0.85
+	elif _t_pressa > 0.0:
+		v = PASSO * 1.5
 	return v * (1.0 - ficha.embriaguez * 0.35) * (0.8 if ficha.idade > 62 else 1.0)
 
 
@@ -356,18 +421,36 @@ func _virar(delta: float, v: Vector3) -> void:
 
 func _animar_corpo() -> void:
 	if estado in FORA_DE_ACAO:
-		corpo.tocar("caido")
+		corpo.tocar("caido" if _pose == "" else _pose)
 		return
 	var v := Vector2(velocity.x, velocity.z).length()
-	if v > 2.4:
-		corpo.tocar("correr", v)
-	elif v > 0.15:
-		corpo.tocar("andar_algemado" if algemado else "andar", v)
+	if v > 0.15:
+		if v > 3.0:
+			corpo.tocar("correr", v)
+		elif algemado:
+			corpo.tocar("andar_algemado", v)
+		elif v > 2.0:
+			corpo.tocar("trotar", v)
+		else:
+			corpo.tocar("andar_celular" if _passeio and _no_celular and _t_reparo <= 0.0 else "andar", v)
+		# Bêbado balança; o corpo pende sem mudar a rota.
+		corpo.rotation.z = sin(Time.get_ticks_msec() * 0.0021 + _teimosia * 9.0) * ficha.embriaguez * 0.16
+		if _distancia < 14.0:
+			_som_passo += v * get_physics_process_delta_time()
+			if _som_passo > 0.71:
+				_som_passo = 0.0
+				Audio.tocar("passo_asfalto" if global_position.y > -250.0 else "passo_piso", global_position, -14.0)
 	else:
 		corpo.tocar(_pose if _pose != "" else ("algemado" if algemado else "parado"))
 
 
 func _pensar(passou: float) -> void:
+	var j := Jogo.jogador
+	_distancia = global_position.distance_to(j.global_position) if j else 0.0
+	_t_reparo -= passou
+	_t_pressa -= passou
+	if _t_reparo <= 0.0 and estado != "abordado":
+		corpo.olhar = null
 	if alvo != null and not is_instance_valid(alvo):
 		alvo = null
 		if estado in ["seguindo", "agredindo"]:
@@ -376,16 +459,191 @@ func _pensar(passou: float) -> void:
 	match estado:
 		"seguindo":
 			var d := global_position.distance_to(alvo.global_position)
-			if d > 2.2:
+			if d > 2.4:
 				_tracar(alvo.global_position, d > 5.0)
-			elif d < 1.7:
+			elif d < 1.9:
 				_rota.clear()
 		"fugindo":
 			_pensar_fuga(passou)
 		"agredindo":
 			_pensar_agressao()
-	_destravar(passou)
+		"abordado":
+			if j:
+				corpo.olhar = j.global_position
+			# Pedestre esquecido no meio da abordagem vai embora sozinho.
+			if dono == "" and _distancia > 25.0:
+				_t_ocioso -= passou
+				if _t_ocioso <= 0.0:
+					soltar()
+		"caido":
+			if dono == "" and saude <= 0.0 and not algemado:
+				_t_ocioso -= passou
+				if _t_ocioso <= 0.0:
+					levantar()
+		"parado", "andando":
+			if _passeio:
+				_pensar_passeio(passou, j)
+			elif dono == "" and estado == "parado" and not algemado:
+				_t_ocioso -= passou
+				if _t_ocioso <= 0.0 and global_position.y > -250.0:
+					passear()
+	if not _passeio:
+		_destravar(passou)
 
+
+# --- Passeio --------------------------------------------------------------
+
+func passeando() -> bool:
+	return _passeio
+
+
+## Anda sem rumo pelas calçadas. Sem argumentos, começa pelo ponto mais próximo.
+func passear(de := -1, para := -1) -> void:
+	var c: RefCounted = Populacao.calcadas()
+	if c.pontos.is_empty():
+		_t_ocioso = 10.0
+		return
+	if de < 0:
+		para = c.mais_perto(global_position)
+		de = -1
+	_no_antes = de
+	_no = para
+	_pose = ""
+	_olhar = null
+	if de < 0 and global_position.distance_to(c.pontos[para]) > 2.5:
+		_tracar(c.pontos[para], false) # longe da calçada: chega andando com colisão
+		_mudar("andando")
+		return
+	_passeio = true
+	_rota_do_trecho()
+	_mudar("andando")
+
+
+func _rota_do_trecho() -> void:
+	var pts: PackedVector3Array = Populacao.calcadas().pontos
+	var alvo_ := pts[_no]
+	if _no_antes >= 0:
+		var d := (alvo_ - pts[_no_antes]).slide(Vector3.UP).normalized()
+		alvo_ += d.cross(Vector3.UP) * _faixa_lado
+	_rota = PackedVector3Array([alvo_])
+	_passo_rota = 0
+
+
+func _fim_do_trecho() -> void:
+	var c: RefCounted = Populacao.calcadas()
+	var novo: int = c.proximo(_no, _no_antes)
+	_no_antes = _no
+	_no = novo
+	_rota_do_trecho()
+	if randf() < 0.05 and not c.e_travessia(_no_antes, _no):
+		_pausar(randf_range(4.0, 14.0), ["celular", "olhar_em_volta", "telefone", ""].pick_random())
+	elif randf() < 0.1:
+		_no_celular = not _no_celular
+
+
+func _pausar(segundos: float, pose: String) -> void:
+	_pausa = segundos
+	_pose = pose
+
+
+func _pensar_passeio(passou: float, j: Node3D) -> void:
+	_freio = 1.0
+	_desvio = move_toward(_desvio, 0.0, 0.3)
+	if _pausa > 0.0:
+		_pausa -= passou
+		_freio = 0.0
+		if _pausa <= 0.0:
+			_pose = ""
+			_olhar = null
+		return
+	if _distancia > 45.0:
+		return
+	var frente := -global_basis.z
+	# Desvia de gente à frente; o jogador conta.
+	for n in Populacao.perto(global_position, 2.2) + ([j] if j and _distancia < 2.2 else []):
+		if n == self:
+			continue
+		var d: Vector3 = n.global_position - global_position
+		d.y = 0.0
+		var adiante := d.dot(frente)
+		if adiante <= 0.0:
+			continue
+		var lateral := d.dot(frente.cross(Vector3.UP))
+		if absf(lateral) < 0.65:
+			_desvio = (-1.0 if lateral >= 0.0 else 1.0) * 0.8
+			if adiante < 0.75:
+				_freio = 0.0
+	# Antes de pôr o pé na rua, espera o carro passar.
+	if _no_antes >= 0 and Populacao.calcadas().e_travessia(_no_antes, _no):
+		var ini: Vector3 = Populacao.calcadas().pontos[_no_antes]
+		if ini.distance_to(global_position) < 1.6:
+			for v in Veiculos.perto(global_position, 16.0):
+				if v.velocidade_kmh() > 6.0:
+					_freio = 0.0
+					corpo.olhar = v.global_position
+					_t_reparo = 1.0
+	if _t_reparo <= 0.0 and j and _distancia < 5.0 and randf() < 0.12:
+		reparar(j.global_position, 1.8)
+
+
+## Vira o rosto para algo por alguns segundos, sem parar de andar.
+func reparar(pos: Vector3, segundos: float) -> void:
+	corpo.olhar = pos
+	_t_reparo = segundos
+
+
+func apressar(segundos: float) -> void:
+	_t_pressa = segundos
+
+
+## Agacha protegendo a cabeça até passar o susto.
+func encolher(segundos: float) -> void:
+	if _passeio:
+		_pausar(segundos, "medo")
+	elif estado == "parado":
+		_pose = "medo"
+		_t_ocioso = segundos
+
+
+## Para e fica olhando a confusão de longe; às vezes filma.
+func assistir(pos: Vector3, segundos: float) -> void:
+	if _pausa > 0.0:
+		return
+	_pausar(segundos, "filmar" if randf() < 0.3 else "")
+	_olhar = pos
+
+
+## Primeira vez que nota a polícia. Quem deve costuma se mexer, mas inocente nervoso também:
+## o que fica em ficha.sinais é só o que a pessoa de fato fez.
+func ver_policia(pos: Vector3) -> void:
+	if _viu_policia:
+		return
+	_viu_policia = true
+	reparar(pos, 2.0)
+	var deve: bool = ficha.procurado or ficha.itens.any(func(i): return i in Populacao.Fichas.ILICITOS)
+	var chance := 0.55 if deve else (0.12 if ficha.temperamento in ["nervoso", "assustado"] else 0.02)
+	if ficha.embriaguez > 0.5:
+		_sinal("cambaleando")
+	if randf() > chance:
+		return
+	if randf() < 0.6 or _no_antes < 0:
+		_sinal("apertou_passo")
+		apressar(14.0)
+	else:
+		# Dá meia-volta.
+		_sinal("mudou_calcada")
+		var volta := _no
+		_no = _no_antes
+		_no_antes = volta
+		_rota_do_trecho()
+
+
+func _sinal(nome: String) -> void:
+	if not ficha.sinais.has(nome):
+		ficha.sinais.append(nome)
+
+
+# --- Fuga e briga ---------------------------------------------------------
 
 func _pos_ameaca() -> Vector3:
 	return _ameaca if _ameaca is Vector3 else (_ameaca.global_position if is_instance_valid(_ameaca) else global_position + Vector3(0, 0, 1))
@@ -398,6 +656,7 @@ func _pensar_fuga(passou: float) -> void:
 		_rota.clear()
 		_ameaca = null
 		_folego = maxf(_folego, 8.0)
+		_t_ocioso = randf_range(1.0, 4.0)
 		_mudar("parado")
 		escapou.emit()
 		return
@@ -430,7 +689,8 @@ func _pensar_agressao() -> void:
 			_lutar_com_jogador()
 	elif _t_golpe <= 0.0:
 		_t_golpe = randf_range(0.9, 1.5)
-		corpo.tocar("soco")
+		animar("soco")
+		Audio.tocar("soco", global_position)
 		if alvo.has_method("levar_dano") and randf() < 0.65:
 			alvo.levar_dano(randf_range(5, 11), "soco", self)
 
@@ -471,11 +731,20 @@ func _destravar(passou: float) -> void:
 
 func _tracar(pos: Vector3, correndo: bool) -> void:
 	_correndo = correndo
+	if not _rota.is_empty() and _destino.distance_to(pos) < 0.8:
+		return
+	_destino = pos
 	_rota = Populacao.caminho(global_position, pos)
 	_passo_rota = 0
 
 
 func _ao_chegar() -> void:
+	_destino = Vector3.INF
+	if _passeio:
+		_fim_do_trecho()
+		return
+	if dono == "" and estado == "andando" and _no >= 0:
+		_t_ocioso = 0.0 # voltou à calçada
 	if estado == "andando":
 		_mudar("parado")
 	if estado != "fugindo" and estado != "seguindo" and estado != "agredindo":
@@ -496,3 +765,4 @@ func _definir_veiculo(v: Node3D) -> void:
 	# A origem no banco é o quadril; em pé, é o chão.
 	if corpo:
 		corpo.position.y = -0.95 * corpo.scale.y if v else 0.0
+		corpo.rotation.z = 0.0

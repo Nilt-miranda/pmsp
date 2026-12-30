@@ -6,7 +6,9 @@ func _rua() -> void:
 	Mundo.sair_interior()
 	var chao := StaticBody3D.new() # o teste de gente não depende da rua estar pronta
 	var f := CollisionShape3D.new()
-	f.shape = WorldBoundaryShape3D.new()
+	f.shape = BoxShape3D.new()
+	f.shape.size = Vector3(500, 2, 500)
+	f.position.y = -1.0
 	chao.add_child(f)
 	add_child(chao)
 	Jogo.jogador.teleportar(Transform3D(Basis(), Vector3(-60, 0.2, 9.5)))
@@ -128,3 +130,50 @@ func teste_interior_e_mesma_cara() -> void:
 	conferir(not is_instance_valid(balconista), "quem ficou no interior some")
 	conferir(is_instance_valid(colega) and colega.global_position.y > -10.0, "colega saiu junto")
 	igual(_pessoa({"papel": "policial", "id": 77, "genero": "f", "idade": 31}).ficha.aparencia, rosto, "mesmo id, mesmo rosto")
+
+
+func teste_pedestres_andam_e_reagem() -> void:
+	await iniciar_partida()
+	Relogio.reiniciar(10, 0)
+	Mundo.sair_interior()
+	Jogo.jogador.teleportar(Transform3D(Basis(), Vector3(-60, 0.2, 9.5)))
+	Populacao._encher = true
+	await quadros(30)
+	var gente := Populacao.perto(Jogo.jogador.global_position, 100.0)
+	conferir(gente.size() >= 14, "rua povoada: %d de %d" % [gente.size(), Populacao.lotacao()])
+	var antes := {}
+	for n in gente:
+		antes[n] = n.global_position
+	await quadros(240)
+	var andaram := 0
+	for n in gente:
+		if is_instance_valid(n) and n.global_position.distance_to(antes[n]) > 2.0:
+			andaram += 1
+			conferir(n.global_position.y > -0.3 and n.global_position.y < 12.0, "altura no piso: %.2f" % n.global_position.y)
+	conferir(andaram > gente.size() * 0.6, "a maioria andou: %d de %d" % [andaram, gente.size()])
+	Eventos.tiro_disparado.emit(Jogo.jogador, Jogo.jogador.global_position)
+	await quadros(5)
+	var assustados := Populacao.perto(Jogo.jogador.global_position, 60.0).filter(func(n): return n.estado == "fugindo" or n._pose == "medo")
+	conferir(assustados.size() > 4, "tiro assusta: %d" % assustados.size())
+	Relogio.reiniciar(3, 0)
+	conferir(Populacao.lotacao() < 8, "madrugada vazia")
+
+
+func teste_pedestre_abordado_volta_a_andar() -> void:
+	await iniciar_partida()
+	Relogio.reiniciar(10, 0)
+	Populacao.maximo = 0
+	Mundo.sair_interior()
+	await quadros(3)
+	var c: RefCounted = Populacao.calcadas()
+	var a: int = c.mais_perto(Jogo.jogador.global_position)
+	var n: Node3D = Populacao.criar({"reacao_forcada": "obedeceu"}, c.pontos[a])
+	n.passear(a, c.proximo(a, -1))
+	await quadros(30)
+	conferir(n.passeando(), "passeia")
+	n.mandar_parar(Jogo.jogador)
+	await quadros(60)
+	igual(n.estado, "abordado", "fica quieto")
+	n.soltar()
+	conferir(await ate(func(): return n.passeando(), 12.0), "volta a passear")
+	Populacao.maximo = 24

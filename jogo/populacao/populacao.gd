@@ -13,17 +13,203 @@ extends Node
 
 const Fichas := preload("res://populacao/fichas.gd")
 const Npc := preload("res://populacao/npc.gd")
+const Calcadas := preload("res://populacao/calcadas.gd")
+const LONGE := 95.0 ## passou disso, o pedestre é recolhido
+const NASCE_MIN := 28.0
+const NASCE_MAX := 80.0
+
+## Desligue para montar uma cena sem ninguém em volta (testes, operações).
+var pedestres_ligados := true
+## Limite de pedestres na rua; as opções gráficas podem baixar.
+var maximo := 24
+
+var _calcadas: Calcadas
+var _t_gerar := 0.0
+var _t_ronda := 0.0
+var _encher := true ## chegada à rua: povoa de uma vez
 
 
 func _ready() -> void:
 	Eventos.interior_entrou.connect(_ao_trocar_ambiente.unbind(1))
 	Eventos.interior_saiu.connect(_ao_trocar_ambiente.unbind(1))
+	Eventos.jogo_iniciado.connect(func(_novo: bool) -> void: _encher = true)
+	Eventos.tiro_disparado.connect(_ao_ouvir_tiro)
+	Eventos.arma_sacada.connect(_ao_ver_arma)
+	Eventos.npc_ferido.connect(func(n: Node3D, _a: Node, _c: Dictionary) -> void: _ao_ver_briga(n))
+	Eventos.abordagem_encerrada.connect(_ao_fim_da_abordagem)
+
+
+func _process(delta: float) -> void:
+	if Jogo.estado != Jogo.Estado.JOGANDO or Jogo.jogador == null or Mundo.em_interior():
+		return
+	_t_gerar -= delta
+	if _t_gerar <= 0.0:
+		_t_gerar = 0.25
+		_cuidar_dos_pedestres()
+	_t_ronda -= delta
+	if _t_ronda <= 0.0:
+		_t_ronda = 0.5
+		_ronda()
+
+
+# --- Pedestres ------------------------------------------------------------
+
+## Quanta gente deve estar na rua agora em volta do jogador.
+func lotacao() -> int:
+	if not pedestres_ligados:
+		return 0
+	var h := Relogio.hora_decimal()
+	var parte := 1.0
+	if h < 5.0:
+		parte = 0.2
+	elif h < 7.0:
+		parte = 0.55
+	elif h >= 23.0:
+		parte = 0.3
+	elif h >= 20.0:
+		parte = 0.6
+	match Mundo.bairro_em(Jogo.jogador.global_position):
+		"centro":
+			parte *= 1.0 if h > 7.0 and h < 20.0 else 0.8
+		"jardim_palmeiras":
+			parte *= 0.75
+	return int(maximo * parte)
+
+
+func calcadas() -> Calcadas:
+	if _calcadas == null:
+		_calcadas = Calcadas.new()
+	return _calcadas
+
+
+func _cuidar_dos_pedestres() -> void:
+	var j: Vector3 = Jogo.jogador.global_position
+	var soltos := 0
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n.dono != "" or n.is_queued_for_deletion() or not n.can_process():
+			continue
+		var d: float = n.global_position.distance_to(j)
+		var parado_para_sempre: bool = n.estado in ["caido", "morto", "algemado", "rendido"]
+		if d > LONGE or ((parado_para_sempre or n.ficha.papel == "policial") and d > 35.0 and not n.corpo.na_tela()):
+			n.queue_free()
+		else:
+			soltos += 1
+	var falta := lotacao() - soltos
+	if _encher and falta > 0:
+		for i in falta:
+			_nascer(true)
+	elif falta > 0:
+		_nascer(false)
+	elif falta < -2:
+		_recolher_um(j)
+	_encher = false
+
+
+func _recolher_um(j: Vector3) -> void:
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n.dono == "" and n.passeando() and n.global_position.distance_to(j) > 30.0 and not n.corpo.na_tela():
+			n.queue_free()
+			return
+
+
+func _nascer(chegando: bool) -> void:
+	var c := calcadas()
+	if c.pontos.is_empty():
+		return
+	var j: Vector3 = Jogo.jogador.global_position
+	var cam := get_viewport().get_camera_3d()
+	for tentativa in 40:
+		var a := randi() % c.pontos.size()
+		var d := c.pontos[a].distance_to(j)
+		if d > NASCE_MAX or d < (8.0 if chegando else NASCE_MIN):
+			continue
+		var b := c.proximo(a, -1)
+		if b == a or c.e_travessia(a, b):
+			continue
+		var pos := c.pontos[a].lerp(c.pontos[b], randf())
+		if not chegando and d < 65.0 and cam and cam.is_position_in_frustum(pos + Vector3.UP):
+			continue
+		if not perto(pos, 2.5).is_empty():
+			continue
+		var n: Node3D = criar(nova_ficha("civil").merged({"bairro": Mundo.bairro_em(pos)}, true), pos)
+		if n:
+			n.passear(a, b)
+		return
+
+
+## A cada meio segundo: quem está vendo viatura com sirene, briga ou polícia chegando.
+func _ronda() -> void:
+	var j := Jogo.jogador
+	var policia: Array[Vector3] = []
+	if j.fardado and j.veiculo == null:
+		policia.append(j.global_position)
+	var sirenes: Array[Vector3] = []
+	for v in Veiculos.perto(j.global_position, 70.0):
+		if v.has_method("eh_viatura") and v.eh_viatura():
+			policia.append(v.global_position)
+			if v.get("sirene"):
+				sirenes.append(v.global_position)
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n.estado == "agredindo" and n.alvo != j:
+			_ao_ver_briga(n)
+		elif n.dono == "" and n.passeando():
+			for s in sirenes:
+				if n.global_position.distance_to(s) < 32.0:
+					n.reparar(s, 1.5)
+			for p in policia:
+				if n.global_position.distance_to(p) < 20.0:
+					n.ver_policia(p)
+
+
+# --- Sustos ---------------------------------------------------------------
+
+func _ao_ouvir_tiro(_autor: Node, origem: Vector3) -> void:
+	for n in perto(origem, 60.0):
+		if n.dono != "":
+			n.assustou.emit(origem)
+		elif n.ficha.papel != "policial" and n.estado in ["parado", "andando"]:
+			if randf() < (0.35 if n.ficha.temperamento in ["assustado", "nervoso"] or n.ficha.idade > 60 else 0.12):
+				n.encolher(randf_range(6.0, 11.0))
+			else:
+				n.fugir_de(origem)
+
+
+func _ao_ver_arma(arma: String) -> void:
+	var j := Jogo.jogador
+	if arma == "" or j == null:
+		return
+	for n in perto(j.global_position, 12.0):
+		if n.dono == "" and n.passeando():
+			if j.fardado and n.ficha.temperamento != "assustado":
+				n.apressar(8.0)
+				n.reparar(j.global_position, 3.0)
+			else:
+				n.fugir_de(j.global_position)
+
+
+func _ao_ver_briga(quem: Node3D) -> void:
+	for n in perto(quem.global_position, 15.0):
+		if n == quem or n.dono != "" or not n.passeando():
+			continue
+		if n.ficha.temperamento in ["assustado", "nervoso"] or n.global_position.distance_to(quem.global_position) < 3.0:
+			n.fugir_de(quem.global_position)
+		else:
+			n.assistir(quem.global_position, randf_range(5.0, 11.0))
+
+
+func _ao_fim_da_abordagem(alvo: Node3D, resultado: Dictionary) -> void:
+	if is_instance_valid(alvo) and alvo.is_in_group("npc") and resultado.get("decisao", "") == "liberado" and alvo.estado in ["abordado", "rendido"]:
+		alvo.soltar()
+
+
+# --- Contrato -------------------------------------------------------------
 
 
 ## Quem está seguindo o jogador atravessa a porta com ele; quem ficou num interior abandonado some.
 func _ao_trocar_ambiente() -> void:
 	var j := Jogo.jogador
 	var dentro := Mundo.em_interior()
+	_encher = not dentro
 	var lado := 0
 	for n in get_tree().get_nodes_in_group("npc"):
 		var vem: bool = n.estado == "seguindo" and n.alvo == j
@@ -94,17 +280,44 @@ func perto(pos: Vector3, raio: float, papel: String = "") -> Array:
 		return n.global_position.distance_to(pos) <= raio and (papel == "" or n.ficha.papel == papel))
 
 
-## Pontos do trajeto a pé (sem o ponto de partida).
-func caminho(_de: Vector3, para: Vector3) -> PackedVector3Array:
-	return PackedVector3Array([para])
+## Pontos do trajeto a pé (sem o ponto de partida). Curto e livre vai direto; longo vai pelas calçadas.
+func caminho(de: Vector3, para: Vector3) -> PackedVector3Array:
+	if de.y < -250.0:
+		return PackedVector3Array([para])
+	var d := de.distance_to(para)
+	if d < 45.0 and _livre(de, para):
+		return PackedVector3Array([para])
+	var r := Mundo.rota_a_pe(de, para)
+	# Corta o começo quando o segundo ponto já está mais à mão que o primeiro.
+	while r.size() > 2 and de.distance_to(r[1]) < r[0].distance_to(r[1]):
+		r.remove_at(0)
+	return r
+
+
+func _livre(de: Vector3, para: Vector3) -> bool:
+	var espaco := get_viewport().find_world_3d().direct_space_state
+	var alto := Vector3.UP * 0.7
+	return espaco.intersect_ray(PhysicsRayQueryParameters3D.create(de + alto, para + alto, 1)).is_empty()
 
 
 ## Trajeto para longe da ameaça.
 func rota_fuga(de: Vector3, ameaca: Vector3) -> PackedVector3Array:
+	if de.y > -250.0 and not calcadas().pontos.is_empty():
+		var r := calcadas().fuga(de, ameaca)
+		# Primeiro o instinto: correr para o lado oposto, se houver espaço; depois, a calçada.
+		var oposto := de + (de - ameaca).slide(Vector3.UP).normalized() * 7.0
+		if (r[0] - de).normalized().dot((de - ameaca).normalized()) < 0.5 and _livre(de, oposto):
+			r.insert(0, oposto)
+		return r
 	var d := (de - ameaca).slide(Vector3.UP).normalized()
-	return PackedVector3Array([de + (d if d != Vector3.ZERO else Vector3.FORWARD) * 25.0])
+	return PackedVector3Array([de + (d if d != Vector3.ZERO else Vector3.FORWARD) * 6.0])
 
 
+func novo_jogo() -> void:
+	_encher = true
+
+
+## Pessoas não vão para o save: pedestres renascem e quem tem dono é recriado pelo dono.
 func exportar() -> Dictionary:
 	return {}
 

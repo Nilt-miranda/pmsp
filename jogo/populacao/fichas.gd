@@ -139,7 +139,8 @@ static func aparencia(genero: String, idade: int, id: Variant) -> Dictionary:
 		"bone": false, "barba": genero == "m" and s.randf() < 0.4, "largura": s.randf_range(0.95, 1.09)}
 	for parte in PALETA:
 		a["cor_" + parte] = s.randi() % PALETA[parte]
-	a.cor_cabelo = s.randi() % 6
+	a.cor_cabelo = s.randi() % 3 if a.cor_pele >= 4 else mini(s.randi() % 6, s.randi() % 6)
+	a.rosto = s.randi() % 12
 	if genero == "f":
 		a.altura = s.randf_range(0.9, 0.98)
 		a.roupa = um.call(["camiseta_calca", "camiseta_calca", "social", "vestido", "camiseta_bermuda", "uniforme"])
