@@ -1,0 +1,74 @@
+{
+  "sancoes": {
+    "arquivado": "Orientação verbal", "advertencia": "Advertência", "repreensao": "Repreensão",
+    "detencao": "Detenção", "afastamento": "Afastamento", "expulsao": "Expulsão"
+  },
+  "ouvida": {
+    "quem": "Sgt Moraes",
+    "abertura": [
+      "“Fecha a porta. Chegou papel com o seu nome: {motivo}. Quero ouvir de você antes de assinar.”",
+      "“Senta. {motivo}. Está escrito aqui, e não fui eu que escrevi. Como foi?”",
+      "“Antes de você ir embora: {motivo}. O tenente quer uma linha minha ainda hoje.”"
+    ],
+    "reincidente": "“De novo você nesta cadeira.”",
+    "opcoes": {
+      "verdade": "Contar como foi, sem enfeitar",
+      "testemunha": "Pedir que ouçam {nome}",
+      "contestar": "Dizer que não foi bem assim",
+      "calar": "Não dizer nada"
+    },
+    "dica_verdade": "Assumir costuma pesar a favor.",
+    "dica_contestar": "Só cola se você souber falar.",
+    "relacao": [[-20, "Vocês não se bicam. Pode piorar."], [15, "Vai dizer o que viu, e só."], [40, "Vocês se dão bem."], [101, "Põe a mão no fogo por você."]],
+    "verdade": ["“Pelo menos não me fez perder tempo.”", "“Isso eu respeito. Não apaga, mas conta.”"],
+    "testemunha_boa": ["{nome}: “Eu estava do lado. A situação apertou e {guerra} segurou o que deu.”", "{nome}: “Sargento, escreve aí que eu confirmo. Foi mais difícil do que está no papel.”"],
+    "testemunha_neutra": ["{nome}: “Vi o que está escrito. Não tenho nada a acrescentar.”", "{nome}: “Eu estava no rádio. Peguei só o final.”"],
+    "testemunha_ruim": ["{nome}: “Já que perguntou: foi pior do que está aí.”", "{nome}: “Não me põe nisso. Eu avisei na hora.”"],
+    "contestar_boa": ["“Certo. O horário não bate e falta testemunha. Vou considerar.”"],
+    "contestar_ruim": ["“Você está me chamando de bobo? Tem câmera naquela esquina.”"],
+    "calar": ["“Silêncio também é resposta.”"]
+  },
+  "decisao": {
+    "arquivado": "“Fica entre nós. Na próxima vai para o papel.”",
+    "advertencia": "“Advertência. Assina embaixo e não me volta aqui.”",
+    "repreensao": "“Repreensão, lida na frente da tropa amanhã cedo.”",
+    "detencao": "“Detenção, {dias}. Deixa a arma com o armeiro e liga para casa.”",
+    "afastamento": "“Isso passou da minha mesa. A Corregedoria assume, e você fica fora da rua até terminar.”"
+  },
+  "revelia": "Você não apareceu para se explicar. Decidiram sem você: {sancao}.",
+  "detencao": {
+    "chegada": "Uma cama de ferro, uma janela alta, um banheiro limpo. A porta fecha sem força. A arma ficou com o armeiro.",
+    "titulo": "Detenção no batalhão",
+    "atividades": [
+      {"id": "ler", "texto": "Ler o regulamento que deixaram na cama", "horas": 3, "atributo": "disciplina", "ganho": 0.8, "estresse": 1, "falas": ["O artigo que te pôs aqui tem três linhas. Você lê umas dez vezes.", "Alguém sublinhou metade do livro antes de você.", "Página 40. O sono briga com o parágrafo."]},
+      {"id": "exercicio", "texto": "Fazer flexão e abdominal", "horas": 1, "atributo": "forca", "ganho": 0.4, "energia": -8, "estresse": -4, "falas": ["O chão é frio. Na quarta série você para de pensar.", "A sentinela conta junto, do lado de fora."]},
+      {"id": "conversar", "texto": "Conversar com a sentinela", "horas": 1, "atributo": "comunicacao", "ganho": 0.4, "estresse": -5, "falas": ["“Já fiquei aí. Saí e fiz vinte anos de rua depois.”", "“Quer café? É do rancho, já aviso.”", "“Minha filha passou no vestibular. Queria contar para alguém.”"]},
+      {"id": "escrever", "texto": "Escrever o que aconteceu", "horas": 2, "atributo": "controle_emocional", "ganho": 0.6, "estresse": -6, "falas": ["Na primeira versão a culpa é dos outros. Na terceira, nem tanto.", "Duas folhas. Você rasga uma e guarda a outra."]},
+      {"id": "faxina", "texto": "Ajudar na faxina do rancho", "horas": 2, "atributo": "disciplina", "ganho": 0.5, "energia": -5, "estresse": -2, "falas": ["O cabo da cozinha separa um prato mais cheio para você.", "Panela de cinquenta litros. Seu braço aprende uma coisa nova."]},
+      {"id": "dormir", "texto": "Dormir", "horas": 7, "energia": 65, "estresse": -4, "falas": ["O portão do pátio range a noite inteira. Uma hora você apaga.", "Você sonha com sirene e acorda com a de verdade."]}
+    ],
+    "resto": "Deixar o tempo passar até sair",
+    "refeicao": "Chega a bandeja do rancho.",
+    "saida": "Assinou, pegou o cinto e as chaves. Lá fora está igual."
+  },
+  "corregedoria": {
+    "quem": "Cap Valverde, Corregedoria",
+    "aviso": "A Corregedoria abriu apuração: {motivo}.",
+    "chamada": "“Sou da Corregedoria. Isto está sendo gravado. O assunto é: {motivo}. Pode começar por onde quiser.”",
+    "opcoes": [
+      {"id": "verdade", "texto": "Contar tudo na ordem em que aconteceu", "dica": "Eles já sabem uma parte."},
+      {"id": "advogado", "texto": "Pedir o advogado da associação", "dica": "R$ 400 de custas."},
+      {"id": "negar", "texto": "Negar", "dica": "Se houver prova, fica pior."}
+    ],
+    "custas": 400,
+    "resposta": {
+      "verdade": "“Está bem. Vou conferir cada linha.”",
+      "advogado": "O advogado pede cópia de tudo e responde por você. A conversa dura dez minutos.",
+      "negar_boa": "“Vamos ver se os papéis concordam com isso.”",
+      "negar_ruim": "O capitão vira uma foto na sua direção e não diz nada."
+    },
+    "arquivada": "Apuração arquivada: {motivo}. Não acharam o que sustentasse.",
+    "punida": "Apuração encerrada: {motivo}. Provado. Detenção, {dias}.",
+    "expulso": "Expulsão da corporação. A Corregedoria deu como provado: {motivo}."
+  }
+}

@@ -462,6 +462,21 @@ def _(s):
     return x
 
 
+@som("apito", pico=0.6)
+def _(s):
+    d = .62
+    t = s.t(d)
+    trino = np.sin(2 * np.pi * 34 * t)  # a bolinha girando dentro do apito
+    x = np.sin(2 * np.pi * np.cumsum(2850 + 130 * trino) / s.sr) * (.75 + .25 * trino) + .3 * np.sin(2 * np.pi * np.cumsum(3420 + 150 * trino) / s.sr)
+    return s.sala((x + s.faixa(d, 2000, 8000, 2) * .12) * rampa(t, d, .025, .05), .35, .2)
+
+
+@som("etilometro", pico=0.35)
+def _(s):
+    x = s.faixa(2.0, 500, 4500, 1) * (1 + .15 * s.ruido(2.0, banda(2, 12, 1))) * rampa(s.t(2.0), 1.5, .12, .2) * .12
+    return por(por(x, _bip(s, 1900, .12), 1.62, s.sr, .4), _bip(s, 1900, .12), 1.80, s.sr, .4)
+
+
 # ---------- Corpo ----------
 som("bloqueio", 2, pico=0.6)(lambda s: s.pancada(.22, 230 * s.r.uniform(.9, 1.1), 105, .022) + s.faixa(.22, 500, 3000, 2) * np.exp(-s.t(.22) / .009) * .45)
 som("soco", 3, pico=0.75)(lambda s: satura(s.pancada(.3, 170 * s.r.uniform(.9, 1.1), 65, .035) + s.faixa(.3, 250, 2200, 2) * np.exp(-s.t(.3) / .013) * .4, 1.6))

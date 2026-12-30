@@ -1,0 +1,40 @@
+{
+  "funcoes": {
+    "P3": {"nome": "Terceiro homem", "resumo": "Banco de trás. Olha, aprende e cobre as costas."},
+    "P2": {"nome": "Patrulheiro", "resumo": "Primeiro a descer. Faz busca e fala no rádio.", "ocorrencias": 3, "pontos": 120, "media": 0},
+    "motorista": {"nome": "Motorista", "resumo": "Responde pela viatura.", "ocorrencias": 5, "ocorrencias_max": 10, "pontos": 160, "media": 0},
+    "encarregado": {"nome": "Encarregado", "resumo": "Decide e assina.", "ocorrencias": 25, "pontos": 450, "media": 60, "dias_limpos": 15, "ficha_limpa": true},
+    "rocam": {"nome": "ROCAM", "resumo": "Duas motos, rua estreita, resposta rápida."}
+  },
+  "media_boa": 75,
+  "media_ruim": 50,
+  "cursos": {
+    "fuzil": {
+      "nome": "Habilitação em fuzil", "pontos": 400, "funcao": "motorista", "horas": 8, "minimo": 3, "pontos_curso": 15,
+      "abertura": "Estande do batalhão, oito da manhã. O instrutor não levanta a voz e não repete.",
+      "perguntas": [
+        {"p": "Antes de qualquer coisa: como se recebe uma arma da mão de alguém?", "o": ["Conferindo se está descarregada, mesmo que tenham dito que está", "Confiando em quem entrega, para não ofender", "Apontando para o chão e apertando o gatilho"], "c": 0},
+        {"p": "O dedo vai ao gatilho quando?", "o": ["Assim que a arma sai da bandoleira", "Só com o alvo definido e a decisão tomada", "Quando o parceiro manda"], "c": 1},
+        {"p": "Rua cheia, fim de tarde, homem armado no meio do povo. O que pesa mais?", "o": ["A munição do fuzil atravessa e segue; quem está atrás conta", "Acertar rápido, antes que ele se misture", "Fazer barulho para esvaziar a rua"], "c": 0},
+        {"p": "A ocorrência baixou de risco. E o fuzil?", "o": ["Fica na mão, impõe respeito", "Volta para a bandoleira, travado, e a conversa segue sem ele", "Vai para o banco de trás, solto"], "c": 1},
+        {"p": "Terminou o turno e a trava está frouxa. O que você faz?", "o": ["Avisa o próximo a pegar", "Devolve e deixa quieto, para não assinar papel", "Entrega ao armeiro com o defeito por escrito"], "c": 2}
+      ]
+    },
+    "rocam": {
+      "nome": "Estágio de ROCAM", "pontos": 600, "funcao": "encarregado", "horas": 9, "minimo": 3, "pontos_curso": 20,
+      "abertura": "Pátio molhado de propósito, cones e uma fila de motos. Metade da turma cai antes do almoço.",
+      "perguntas": [
+        {"p": "Chuva fina, asfalto com óleo. Como você freia?", "o": ["Forte, só na frente", "Aos poucos, as duas, com a moto em pé", "Só atrás, para garantir"], "c": 1},
+        {"p": "O suspeito entrou na contramão perto de uma escola, na hora da saída. E agora?", "o": ["Abandona a perseguição e passa a direção no rádio", "Acelera para acabar logo com isso", "Corta pela calçada"], "c": 0},
+        {"p": "Por que a ROCAM anda em dupla?", "o": ["Porque a segunda moto leva a bagagem", "Um aborda, o outro cobre; ninguém para sozinho", "Para correr mais"], "c": 1},
+        {"p": "Capacete fechado, moto ligada, a pessoa não entende o que você fala. O que muda?", "o": ["Grita mais alto", "Desliga, levanta a viseira e fala de novo", "Já parte para a busca"], "c": 1},
+        {"p": "O garupa da moto parada treme e olha para os lados. Isso basta para prender?", "o": ["Basta, quem não deve não treme", "Não. É motivo para conversar e olhar melhor, nada além", "Basta, se a moto for cara"], "c": 1}
+      ]
+    }
+  },
+  "punicoes": {"leve": 10, "media": 25, "grave": 60, "gravissima": 120},
+  "queda_exposicao_dia": 1.6,
+  "queda_reputacao_dia": 0.4,
+  "palavras_reputacao": [[-60, "Atravessam a rua quando você chega"], [-20, "Olham torto"], [20, "Nem bem, nem mal"], [60, "Cumprimentam pelo nome"], [101, "Confiam em você"]],
+  "palavras_exposicao": [[15, "Ninguém liga seu rosto à farda"], [35, "Alguns já sabem quem você é"], [60, "Seu nome corre por aí"], [101, "Sabem onde você mora"]]
+}

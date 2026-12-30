@@ -1,0 +1,49 @@
+{
+  "dono": {"id": "joaquim", "nome": "Seu Joaquim", "completo": "Joaquim Ferreira Lopes", "idade": 64, "genero": "m"},
+  "caixa": {"id": "fatima", "nome": "Dona Fátima", "completo": "Fátima Lopes", "idade": 61, "genero": "f"},
+  "noite": {"id": "rafa", "nome": "Rafa", "completo": "Rafael Lopes", "idade": 23, "genero": "m"},
+  "cardapio": [
+    {"id": "cafe", "nome": "Café coado", "preco": 4.0, "fome": 3, "energia": 6, "estresse": -2, "minutos": 5, "bebe": true},
+    {"id": "pingado", "nome": "Pingado", "preco": 5.5, "fome": 7, "energia": 5, "estresse": -2, "minutos": 6, "bebe": true},
+    {"id": "pao_na_chapa", "nome": "Pão na chapa", "preco": 7.0, "fome": 22, "energia": 0, "estresse": -3, "minutos": 10, "chapa": true},
+    {"id": "misto", "nome": "Misto quente", "preco": 12.0, "fome": 30, "energia": 0, "estresse": -3, "minutos": 12, "chapa": true},
+    {"id": "coxinha", "nome": "Coxinha", "preco": 8.5, "fome": 20, "energia": 0, "estresse": -3, "minutos": 6},
+    {"id": "bolo", "nome": "Bolo de fubá", "preco": 7.5, "fome": 16, "energia": 2, "estresse": -4, "minutos": 7},
+    {"id": "suco", "nome": "Suco de laranja", "preco": 9.0, "fome": 8, "energia": 3, "estresse": -1, "minutos": 5, "bebe": true},
+    {"id": "pf", "nome": "Prato feito", "preco": 24.0, "fome": 58, "energia": -2, "estresse": -4, "minutos": 25, "desde": 11, "ate": 15}
+  ],
+  "ofertas": [
+    {"relacao": 15, "item": "cafe", "fala": "“Esse é por minha conta. Você chega sempre com cara de quem não dormiu.”"},
+    {"relacao": 35, "item": "pao_na_chapa", "fala": "“Já pus o seu na chapa quando vi você atravessando. Come, é da casa.”"},
+    {"relacao": 60, "item": "misto", "fala": "“Misto, bem passado, do jeito que você gosta. Se falar em pagar eu me ofendo.”"}
+  ],
+  "aceitar": ["“Come quente.”", "“Freguês magro dá má fama à casa.”"],
+  "recusar": ["“Está certo. Amanhã eu tento de novo.”", "“Teimosia igual à do meu pai.”"],
+  "cumprimentos": [
+    {"relacao": -100, "falas": ["“Pois não.”", "“Vai pedir alguma coisa?”"]},
+    {"relacao": 0, "falas": ["“O que vai ser?”", "“Pão saiu agora.”", "“Fica à vontade.”"]},
+    {"relacao": 25, "falas": ["“Olha quem chegou! O de sempre?”", "“Senta, que hoje a chapa está boa.”"]},
+    {"relacao": 55, "falas": ["“Fátima, vem ver quem está aqui!”", "“Você está comendo direito?”"]}
+  ],
+  "conversas": [
+    {"min": -100, "fala": "“Abro às cinco faz trinta e dois anos. Sabe o que mudou? O preço da farinha.”", "o": [["E o senhor nunca quis parar?", 3, "“Parar para quê? Em casa a Fátima manda. Aqui eu finjo que mando.”"], ["Farinha, luz, tudo sobe.", 2, "“Menos o meu cabelo.”"], ["Hum.", 0, "Ele volta a passar o pano no balcão."]]},
+    {"min": -100, "fala": "“Aquele poste da frente está apagado desde segunda. De madrugada eu fico meio assim.”", "o": [["Passo aqui na ronda e aviso a prefeitura.", 4, "“Já ajuda saber que alguém olha.”"], ["Isso é com a prefeitura.", -1, "“É. Todo mundo me diz isso.”"], ["O senhor fecha sozinho?", 2, "“Fico com o Rafa. Ele fala muito, espanta qualquer um.”"]]},
+    {"min": -100, "fala": "“Seu time ganhou ontem?”", "o": [["Nem me fale.", 2, "“Então somos dois. Senta.”"], ["Ganhou, no sufoco.", 2, "“Sufoco é bom. Vende cerveja no Tonhão e café aqui.”"], ["Não vejo futebol.", 1, "“Que sorte. Dorme bem, então.”"]]},
+    {"min": 10, "fala": "“Entrou um rapaz pedindo pão ontem. Dei. A Fátima acha que eu dou demais.”", "o": [["Fez bem.", 3, "“Foi o que eu disse a ela. Com menos coragem.”"], ["Cuidado para não virar fila.", 1, "“Se virar fila é porque falta pão, não é porque sobra.”"], ["Ele voltou?", 2, "“Voltou hoje. Varreu a calçada sem eu pedir.”"]]},
+    {"min": 10, "fala": "“O pessoal comenta das viaturas. Uns gostam, outros mudam de calçada.”", "o": [["E o senhor?", 3, "“Eu olho como a pessoa trata o meu balconista. Farda não me diz nada.”"], ["Quem não deve não teme.", -2, "“Não é bem assim, não. Meu sobrinho não devia e temeu.”"], ["A gente erra também.", 4, "Ele para de mexer no troco. “Isso é difícil de ouvir de um de vocês.”"]]},
+    {"min": 20, "fala": "“Meu filho queria ser polícia. Foi ser dentista. Perdeu a graça e ganhou dinheiro.”", "o": [["O senhor queria que ele fosse?", 3, "“Eu queria dormir de noite. Dentista deixa.”"], ["Escolheu bem.", 2, "“Diz isso agora, de barriga cheia do meu pão.”"], ["Ainda dá tempo.", 1, "“Bate na madeira.”"]]},
+    {"min": 20, "fala": "“Cara pesada hoje. Serviço ruim?”", "o": [["Foi um dia difícil.", 4, "“Não precisa contar. Come primeiro. O mundo espera vinte minutos.”"], ["Não posso falar disso.", 2, "“Nem eu quero saber. Quer mais café?”"], ["Está tudo certo.", 0, "“Sei. E eu sou alto.”"]]},
+    {"min": 30, "fala": "“Assaltaram a farmácia. Levaram pouco, mas a moça do caixa não para de tremer.”", "o": [["Vou passar lá e falar com ela.", 4, "“Faz isso. Leva um pedaço de bolo, diz que fui eu.”"], ["Fizeram o boletim?", 2, "“Fizeram. Papel não segura a mão da menina.”"], ["Acontece.", -2, "“Acontece”, ele repete, e vai atender outro."]]},
+    {"min": 40, "fala": "“O médico me proibiu de sal, de fritura e de raiva. Eu tenho uma padaria.”", "o": [["O senhor vai voltar nele?", 3, "“A Fátima já marcou. Eu só obedeço.”"], ["Deixa a chapa com o Rafa um pouco.", 3, "“O Rafa queima até água.”"], ["Médico exagera.", 0, "“Foi o que eu disse. A Fátima não riu.”"]]},
+    {"min": 55, "fala": "“Se um dia eu fechar, a receita do pão fica com você. Não ri. Quem mais vem aqui todo dia?”", "o": [["O senhor não vai fechar nunca.", 3, "“Nunca é muito tempo para ficar em pé.”"], ["Eu ia queimar tudo.", 3, "“Ia. Mas ia vir gente te ver tentar.”"], ["É uma honra, seu Joaquim.", 5, "Ele limpa os óculos no avental por um bom tempo."]]}
+  ],
+  "ja_conversou": ["“Conta mais amanhã, que a fila está andando.”", "“Deixa eu tirar essa fornada.”"],
+  "papo_noite": ["“Meu tio dorme cedo e acorda ontem. Eu sou da noite.”", "“Já viu a rua às três da manhã? Claro que já. Esquece.”", "“Fiz um curso de barista. Meu tio chama de curso de café.”"],
+  "pagar": ["“Obrigada, viu? Volta amanhã.”", "“Precisa de nota? Não? Então vai com Deus.”"],
+  "fiado": "“Anota aí no caderno. Paga, sim, que eu conheço.”",
+  "louca": "Uma hora de pia. Dona Fátima olha os copos contra a luz e risca a conta.",
+  "saiu_sem_pagar": "Você saiu da padaria devendo {valor}.",
+  "cobranca": "“Ficou uma continha, viu? {valor}. Deve ter sido a pressa.”",
+  "cobranca_seca": "“Antes de pedir: tem {valor} seus aqui no caderno.”",
+  "motivo_denuncia": "Consumiu e não pagou no comércio do bairro"
+}

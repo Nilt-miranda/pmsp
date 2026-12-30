@@ -1,0 +1,71 @@
+{
+  "ameacas": {
+    "bilhete": {
+      "titulo": "Debaixo da porta",
+      "textos": ["Uma folha de caderno dobrada em quatro. “A gente sabe que horas você sai.”", "Um papel sem assinatura. “Rua bonita a sua. Pena se perder o sossego.”"],
+      "opcoes": [
+        {"texto": "Guardar com cuidado e mostrar no batalhão", "exposicao": -4, "tensao": -1, "estresse": 5, "disciplina": 0.5, "r": "O papel vai num saco plástico. O sargento lê duas vezes e guarda no cofre."},
+        {"texto": "Jogar fora", "exposicao": 0, "tensao": 1, "estresse": 8, "r": "Você amassa e joga no lixo. Depois confere a tranca. Depois confere de novo."},
+        {"texto": "Perguntar aos vizinhos", "exposicao": 2, "tensao": 0, "estresse": 4, "r": "A vizinha da frente viu um rapaz de boné, de tarde. Agora ela também está preocupada."}
+      ]
+    },
+    "carro": {
+      "titulo": "Carro parado em frente",
+      "textos": ["Um carro com os vidros fechados e o motor ligado, do outro lado da rua. Quem está dentro não disfarça que olha."],
+      "opcoes": [
+        {"texto": "Decorar a placa e ligar para o 190", "exposicao": -5, "tensao": -1, "estresse": 5, "r": "Você passa a placa. Antes de a viatura dobrar a esquina, o carro já saiu."},
+        {"texto": "Voltar para dentro e esperar", "exposicao": 0, "tensao": 1, "estresse": 9, "entra": true, "r": "Dez minutos atrás da cortina. O carro vai embora sem pressa."},
+        {"texto": "Andar até o carro", "exposicao": 6, "tensao": 1, "estresse": 11, "r": "O vidro baixa um dedo. “Perdeu alguma coisa?” E o carro sai devagar, para você ver bem."}
+      ]
+    },
+    "ligacao": {
+      "titulo": "Número desconhecido",
+      "textos": ["“{nome}, né? Seu Joaquim faz um pão bom. Você passa lá quase todo dia.” Desligam.", "Só respiração. Depois a sua rua, o número da sua casa, e o silêncio."],
+      "opcoes": [
+        {"texto": "Anotar hora e número e levar ao comando", "exposicao": -5, "tensao": -1, "estresse": 6, "disciplina": 0.5, "r": "O tenente liga para alguém na sua frente. “Vamos puxar isso aqui.”"},
+        {"texto": "Retornar a ligação", "exposicao": 4, "tensao": 1, "estresse": 9, "r": "Chama uma vez e cai. Agora sabem que incomodou."},
+        {"texto": "Bloquear e seguir o dia", "exposicao": 0, "tensao": 1, "estresse": 7, "r": "Bloqueado. Você passa o resto do dia olhando para o celular."}
+      ]
+    },
+    "aviso": {
+      "titulo": "Recado direto",
+      "textos": ["Um homem que você nunca viu encosta do seu lado na calçada e fala baixo: “Pede transferência. É conselho de amigo.”"],
+      "opcoes": [
+        {"texto": "Procurar o comando e pedir proteção", "exposicao": -12, "tensao": -3, "estresse": 6, "r": "O tenente põe uma viatura passando na sua rua por uma semana. Os colegas passam buzinando de leve."},
+        {"texto": "Olhar bem para o rosto dele e não responder", "exposicao": 2, "tensao": 1, "estresse": 10, "r": "Cicatriz no queixo, tênis branco, fala mansa. Você anota tudo assim que ele some."},
+        {"texto": "Mandar sair da sua frente", "exposicao": 6, "tensao": 1, "estresse": 8, "r": "Ele ri e sai andando. Rir foi pior."}
+      ]
+    }
+  },
+  "protecao": "O tenente anota seu endereço. “Vai passar viatura na sua rua por uma semana. E muda de caminho.”",
+  "vandalismo": {"texto": "De madrugada, um estouro. A janela da sala virou caco e tem uma pedra no tapete.", "conserto": 280, "estresse": 16},
+  "suborno": {
+    "titulo": "Um homem bem vestido",
+    "oferta": [
+      "Ele puxa conversa sobre o tempo, elogia o seu trabalho e põe um envelope pardo no meio do jornal. “Tem {valor} aí. Ninguém está te pedindo nada. Hoje.”",
+      "“Você ganha mal pelo que faz, todo mundo sabe. São {valor}. É um agrado, sem recibo.”"
+    ],
+    "opcoes": [
+      {"id": "recusar", "texto": "Recusar e ir embora", "dica": "Eles vão lembrar de você."},
+      {"id": "denunciar", "texto": "Recusar e contar à Corregedoria", "dica": "Conta na ficha. E na rua."},
+      {"id": "aceitar", "texto": "Pegar o envelope", "dica": "Seu saldo: {saldo}."}
+    ],
+    "recusar": "“Orgulho não paga aluguel”, ele diz, e dobra o jornal.",
+    "denunciar": "O capitão Valverde anota devagar e agradece pelo nome. “Eles vão saber que foi você. Se cuida.”",
+    "aceitar": "O envelope é mais pesado do que parecia. Ele sai sem se despedir, como quem já volta.",
+    "cobranca": {
+      "titulo": "Eles ligaram",
+      "textos": ["“Lembra do jornal? Hoje de noite você não viu nada na {rua}. Só isso. Está fácil.”", "“A gente te ajudou, agora é a sua vez. Se a viatura for para o lado da {rua}, você acha outro caminho.”"],
+      "opcoes": [
+        {"id": "ceder", "texto": "Ficar quieto", "dica": "Não vai ser a última ligação."},
+        {"id": "romper", "texto": "“Acabou. Não me liga mais.”", "dica": "Eles guardaram prova."},
+        {"id": "confessar", "texto": "Procurar a Corregedoria e contar tudo", "dica": "Custa caro. Mas para aqui."}
+      ],
+      "ceder": "No dia seguinte tem fita zebrada na {rua} e uma senhora chorando na calçada. Você sabe por quê.",
+      "romper": "“Você que sabe.” No dia seguinte chega um envelope no batalhão. Não é dinheiro: são fotos.",
+      "confessar": "Você fala quarenta minutos sem parar. O capitão desliga o gravador. “Veio com as próprias pernas. Isso vai no papel também.”"
+    },
+    "motivo": "Recebimento de vantagem indevida",
+    "motivo_confissao": "Vantagem indevida, com confissão espontânea"
+  }
+}

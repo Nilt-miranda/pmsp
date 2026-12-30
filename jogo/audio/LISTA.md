@@ -41,6 +41,8 @@ Conferidos por medida (pico, volume, emenda do laço, espectro). **Ninguém ouvi
 | `buzina` | Efeitos | buzina de carro | 1 |
 | `buzina_moto` | Efeitos | buzina de moto | 1 |
 | `batida` | Efeitos | colisão de veículo | 2 |
+| `apito` | Efeitos | apito de trânsito (0,6 s) | 1 |
+| `etilometro` | Efeitos | sopro de 1,5 s e bipe duplo no fim | 1 |
 | `freada` | Efeitos | pneu cantando, laço | 1 |
 | `sirene_wail` | Efeitos | sirene longa, laço | 1 |
 | `sirene_yelp` | Efeitos | sirene rápida, laço | 1 |

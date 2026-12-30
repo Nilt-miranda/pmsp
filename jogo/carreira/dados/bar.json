@@ -1,0 +1,47 @@
+{
+  "dono": {"id": "tonhao", "nome": "Tonhão", "completo": "Antônio Marcos Ribeiro", "idade": 52, "genero": "m"},
+  "cardapio": [
+    {"id": "cerveja", "nome": "Cerveja, garrafa", "preco": 13.0, "alcool": 2.0, "fome": 4, "energia": -2, "estresse": -7, "minutos": 30},
+    {"id": "cachaca", "nome": "Dose de cachaça", "preco": 7.0, "alcool": 1.2, "fome": 0, "energia": -2, "estresse": -5, "minutos": 10},
+    {"id": "refrigerante", "nome": "Guaraná", "preco": 7.0, "fome": 5, "energia": 2, "estresse": -2, "minutos": 10},
+    {"id": "agua", "nome": "Água com gás", "preco": 5.0, "fome": 0, "energia": 1, "estresse": -1, "minutos": 5},
+    {"id": "caldinho", "nome": "Caldinho de feijão", "preco": 12.0, "fome": 24, "energia": 2, "estresse": -4, "minutos": 12, "come": true},
+    {"id": "calabresa", "nome": "Calabresa acebolada", "preco": 32.0, "fome": 38, "energia": -2, "estresse": -5, "minutos": 25, "come": true}
+  ],
+  "fardado": "“De farda eu sirvo água, comida e respeito. Cerveja, não.”",
+  "cheio": "“Chega por hoje. Toma uma água, que essa é minha.”",
+  "saudacoes": ["“Encosta aí. Hoje tem caldinho.”", "“Mesa ou balcão?”", "“Se for reclamar da música, a fila é ali fora.”"],
+  "amigos": [
+    {"id": "beto", "nome": "Beto", "completo": "Roberto Tanaka", "idade": 33, "genero": "m"},
+    {"id": "nanda", "nome": "Nanda", "completo": "Fernanda Araújo", "idade": 31, "genero": "f"}
+  ],
+  "papos": [
+    "{nome} conta de novo a história do cachorro que entrou na igreja. Cada vez o cachorro é maior.",
+    "Discutem uma hora se a feijoada boa é a de quarta ou a de sábado. Ninguém vence.",
+    "{nome} pergunta se você está bem e espera a resposta de verdade.",
+    "Vocês riem tanto que o Tonhão vem ver se está tudo certo.",
+    "{nome} fala do aluguel. Você fala do sono. A mesa inteira concorda.",
+    "Toca uma moda antiga no rádio. {nome} sabe a letra toda, infelizmente."
+  ],
+  "rodada": "{nome} levanta o copo: “Ao último salário!” Todo mundo ri, menos o Tonhão.",
+  "bebado": "A mesa roda um pouco. É hora de água e de cama.",
+  "nao_dirige": "Você bebeu. Deixe o carro aí e vá a pé.",
+  "turno": {"motivo": "Apresentou-se para o serviço com sinais de bebida", "ressaca": "Cabeça latejando. Ontem foi demais."},
+  "reconhecido": {
+    "titulo": "Te reconheceram",
+    "textos": ["Dois homens na mesa do fundo pararam de conversar. Um deles faz sinal com a cabeça na sua direção.", "“Não é aquele da viatura?”, alguém diz alto demais. O bar fica um pouco mais quieto."],
+    "sair": "Pagar e sair agora", "sair_dica": "Sem olhar para trás.",
+    "ligar": "Ligar para {nome}", "ligar_dica": "Chega em uns quinze minutos.", "ligar_sem": "Ninguém para chamar a esta hora.",
+    "policia": "Discar 190", "policia_dica": "Aparece viatura e o bar inteiro fica sabendo.",
+    "encarar": "Ir até a mesa deles", "encarar_dica": "Você está à paisana e sem apoio.",
+    "r_sair": "Você deixa o dinheiro no balcão. Ninguém vem atrás. Mesmo assim, você dá uma volta a mais no quarteirão.",
+    "r_sair_seguido": "Uma moto te acompanha por duas quadras e some.",
+    "r_ligar": "{nome} entra, puxa uma cadeira e fala de futebol, alto. Em dez minutos a mesa do fundo pede a conta.",
+    "r_ligar_nao": "Chama, chama e cai na caixa postal.",
+    "r_policia": "A viatura encosta em {minutos} minutos. Os dois já saíram pelos fundos. Metade do bar agora sabe a sua profissão.",
+    "r_encarar_calmo": "“Algum problema?” Você fala baixo, e isso muda o ar da mesa. “Nenhum. Confundi com outra pessoa.”",
+    "r_encarar_briga": "Uma cadeira cai. O maior dos dois já está de pé.",
+    "motivo": "Envolvimento em briga de bar, de folga"
+  },
+  "sinuca": {"vitoria": "“Sorte”, diz {nome}, guardando o taco.", "derrota": "{nome} mata a última e nem comemora. Dói mais assim."}
+}
