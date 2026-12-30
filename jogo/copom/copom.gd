@@ -1,42 +1,974 @@
 extends Node
 ## CONTRATO do agente `copom`: rádio, códigos Q, consulta de placa, apoio, despacho.
+## despachar, consultar_placa e consultar_pessoa são corrotinas: chame com await.
+## prioridade: 1 = pode esperar, 2 = normal, 3 = urgente.
+## Em teste: `Copom.automatico = true` responde tudo certo na hora, sem tela. Com
+## Interface.respostas_teste preenchido, cada pergunta do rádio consome um índice e a opção 0 é a certa.
 
+## Pedido de apoio que não será atendido (sem efetivo, ou QTH nunca confirmado).
+signal apoio_negado(pedido: Dictionary)
+
+const Radio := preload("res://copom/radio.gd")
+const Efetivo := preload("res://copom/efetivo.gd")
+const Apoio := preload("res://copom/apoio.gd")
+const Rede := preload("res://copom/rede.gd")
+const Fonetico := preload("res://copom/fonetico.gd")
+const App190 := preload("res://copom/app_190.gd")
+
+const DESCONTO := {"chamada": 5, "codigo": 5, "demora": 5, "qth": 10, "placa": 5, "situacao": 5}
+## Segundos reais em que o contato segue aberto com o rádio guardado.
+const SEGUNDOS_CONTATO := 25.0
+const HISTORICO_MAX := 60
+
+var automatico := false
+## [{"hora", "quem", "texto"}], do mais antigo ao mais novo.
+var historico: Array = []
+## Nota da comunicação no turno: começa em 100 e só cai.
+var nota := 100
+var erros := {}
+var contatos := 0
+var aceitas := 0
+var recusadas := 0
+var recusas_sem_motivo := 0
+var perdidas := 0
+## Contatos de toda a carreira: decide a dificuldade.
+var experiencia := 0
+
+var efetivo := Efetivo.new()
+var apoio: Node
+var _radio: CanvasLayer
+var _rede: Node
+## Muda quando a partida acaba, recomeça ou o turno termina: await antigo percebe e sai.
+var _geracao := 0
+var _ocupado := false
+var _menu_ocioso := false
+var _interrompido := false
+var _exige_livre := false
+var _contato := 0.0
+var _erros_no_contato := 0
+var _contatos_ruins := 0
+var _ultimo_qth := {}
+var _chegada_informada := true
+var _encerrada_pendente := false
+var _oc_despacho := {}
+
+
+func _ready() -> void:
+	_zerar_turno()
+	_radio = Radio.new()
+	_radio.pode_ler = _pode_mostrar
+	add_child(_radio)
+	apoio = Apoio.new()
+	add_child(apoio)
+	_rede = Rede.new()
+	add_child(_rede)
+	Eventos.jogo_iniciado.connect(func(_novo: bool) -> void: _interromper())
+	Eventos.fim_de_jogo.connect(func(_motivo: String) -> void: _interromper())
+	Eventos.servico_iniciado.connect(func(_turno: Dictionary) -> void: _interromper(); _zerar_turno())
+	Eventos.servico_encerrado.connect(func(_resumo: Dictionary) -> void: _interromper())
+	Eventos.ocorrencia_criada.connect(efetivo.registrar_crime)
+	Eventos.ocorrencia_aceita.connect(func(_oc: Dictionary) -> void: _chegada_informada = true; _encerrada_pendente = false)
+	Eventos.ocorrencia_chegada.connect(func(_oc: Dictionary) -> void: _chegada_informada = automatico)
+	Eventos.ocorrencia_encerrada.connect(_ao_encerrar_ocorrencia)
+	Relogio.dia_passou.connect(efetivo.virar_dia)
+	Interface.registrar_app("190", "190", func() -> Control: return App190.new())
+
+
+func _process(delta: float) -> void:
+	if Jogo.estado == Jogo.Estado.MENU and _ocupado:
+		_interromper()
+	if _contato > 0.0 and not _ocupado:
+		_contato -= delta
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento.is_action_pressed("radio") and not evento.is_echo() and Jogo.controle_livre():
+		get_viewport().set_input_as_handled()
+		abrir_radio()
+
+
+# ---------- contrato ----------
 
 ## Fala no rádio com registro no histórico e legenda. quem: "COPOM", prefixo da viatura...
 func transmitir(quem: String, texto: String) -> void:
+	if quem in ["Viatura", Jogo.nome_guerra, str(Quartel.turno_atual.get("viatura", ""))]:
+		quem = vtr() # os outros sistemas falam pela viatura do jogador
+	historico.append({"hora": Relogio.texto_hora(), "quem": quem, "texto": texto})
+	if historico.size() > HISTORICO_MAX:
+		historico.pop_front()
+	_radio.mostrar_fala(quem, texto, quem == vtr())
 	Eventos.radio_transmitido.emit(quem, texto)
 
 
 ## Oferece a ocorrência ao jogador pelo rádio; devolve true se aceitou (QSL).
+## false: fora de serviço, recusou, não respondeu ou estava ocupado demais para ser chamado.
 func despachar(oc: Dictionary) -> bool:
-	return true
+	if not Quartel.em_servico or Jogo.jogador == null:
+		return false
+	var dados: Dictionary = oc.get_or_add("dados", {})
+	if automatico:
+		aceitas += 1
+		dados["nota_radio"] = 100
+		return true
+	var g := _geracao
+	if not await _pegar_canal(40.0, true):
+		return false
+	_oc_despacho = oc
+	dados["nota_radio"] = 100
+	Audio.tocar("radio_chamada")
+	var aceitou := await _conversa_despacho(oc, g)
+	_oc_despacho = {}
+	if g != _geracao:
+		return false
+	contatos += 1
+	await _guardar_radio()
+	return aceitou and g == _geracao
 
 
 ## Abre a tela do rádio (tecla Q).
 func abrir_radio() -> void:
-	pass
+	if _ocupado or Jogo.jogador == null:
+		return
+	if not Quartel.em_servico:
+		Interface.notificar("O HT fica no batalhão. De folga, use o 190 no celular.", "radio")
+		return
+	_ocupado = true
+	_exige_livre = true
+	_interrompido = false
+	_radio.estado_rede = _texto_estado()
+	_radio.abrir()
+	Audio.tocar("radio_abre")
+	_gesto("radio")
+	await _menu(_geracao)
 
 
 ## Pede apoio. Demora conforme distância, efetivo, horário e qualidade do QTH informado.
 func pedir_apoio(motivo: String, prioridade: int = 1) -> void:
-	Eventos.apoio_solicitado.emit({"motivo": motivo, "prioridade": prioridade, "pos": Jogo.jogador.global_position})
+	if Jogo.jogador == null:
+		return
+	if not Quartel.em_servico:
+		await ligar_190(motivo, posicao_jogador())
+		return
+	if automatico:
+		apoio.pedir(motivo, prioridade, qth_atual())
+		return
+	var g := _geracao
+	if not await _pegar_canal(20.0, false):
+		return
+	if await _garantir_contato(g):
+		await _conversa_apoio(motivo, prioridade, g)
+	if g == _geracao:
+		await _guardar_radio()
 
 
 ## Consulta falada: resultado também sai por Eventos.placa_consultada.
+## Devolve a ficha da placa FALADA, com "placa_falada" e "consta". {} = desistiu ou não teve resposta.
 func consultar_placa(placa: String) -> Dictionary:
-	var r: Dictionary = Veiculos.consultar_placa(placa)
-	Eventos.placa_consultada.emit(placa, r)
+	if automatico:
+		return _resultado_placa(placa)
+	if not Quartel.em_servico:
+		return await _placa_por_telefone(placa)
+	var g := _geracao
+	if not await _pegar_canal(20.0, false):
+		return {}
+	var r := {}
+	if await _garantir_contato(g):
+		r = await _conversa_placa(placa, "", g)
+	if g == _geracao:
+		await _guardar_radio()
 	return r
 
 
 ## "ABC1D23" -> "Alfa Bravo Charlie uno Delta dois três"
 func fonetico(placa: String) -> String:
-	return placa
+	return Fonetico.falar(placa)
 
 
-func exportar() -> Dictionary:
+# ---------- extras usados por outros sistemas ----------
+
+## Consulta de pessoa. ficha = {} quando o nome dado não existe.
+func consultar_pessoa(nome: String, documento: String, ficha: Dictionary) -> Dictionary:
+	var r := {"encontrado": not ficha.is_empty(), "procurado": ficha.get("procurado", false),
+		"motivo": ficha.get("motivo_procurado", ""), "antecedentes": ficha.get("antecedentes", [])}
+	if automatico or Jogo.jogador == null or not Quartel.em_servico:
+		return r
+	var g := _geracao
+	if not await _pegar_canal(20.0, false):
+		return r
+	if await _garantir_contato(g):
+		var dita := documento if documento != "" else "não apresentado"
+		transmitir(vtr(), str(_d().jogador.pessoa).format({"nome": nome, "documento": dita}))
+		await _copom("consultando", {}, g)
+		await _esperar(randf_range(2.5, 5.0), g)
+		if g == _geracao:
+			var chave := "pessoa_nada"
+			if not r.encontrado:
+				chave = "pessoa_nao_existe"
+			elif r.procurado:
+				chave = "pessoa_procurado"
+			elif not r.antecedentes.is_empty():
+				chave = "pessoa_antecedentes"
+			await _copom(chave, {"motivo": r.motivo, "antecedentes": str(r.antecedentes[0] if not r.antecedentes.is_empty() else "").to_lower()}, g)
+	if g == _geracao:
+		await _guardar_radio()
+	return r
+
+
+## Jogador à paisana chama a PM pelo telefone. Quem liga já diz onde está.
+func ligar_190(motivo: String, pos: Vector3, prioridade: int = 2) -> Dictionary:
+	var g := _geracao
+	var qth := {"pos": pos, "endereco": Mundo.endereco_em(pos), "certo": true, "atraso": 2}
+	if not automatico:
+		Interface.legenda("190", "Polícia Militar, emergência. Qual o endereço?", 3.0)
+		await _esperar(1.8, g)
+		if g != _geracao:
+			return {}
+	var pedido: Dictionary = apoio.pedir(motivo, prioridade, qth, "190")
+	var texto := "Viatura a caminho de %s. Uns %d minutos." % [qth.endereco, apoio.falta(pedido)]
+	if pedido.estado == "espera":
+		texto = "Registrado. Sem viatura agora; mando assim que liberar uma."
+	elif pedido.estado == "negado":
+		texto = "Registrado, mas não tenho viatura para isso agora. Se piorar, ligue de novo."
+	Interface.legenda("190", texto, 5.0)
+	return pedido
+
+
+func radio_aberto() -> bool:
+	return _radio != null and _radio.aberto
+
+
+func reforcos_ativos() -> Array:
+	var saida := []
+	for b in efetivo.reforcos:
+		saida.append({"bairro": b, "nome": Dados.mapa().bairros[b].nome, "viaturas": int(efetivo.reforcos[b].viaturas), "ate": int(efetivo.reforcos[b].ate)})
+	return saida
+
+
+func distribuicao() -> Dictionary:
+	return efetivo.distribuicao()
+
+
+## Comunicação do turno atual ou, depois de encerrado, do último.
+func resumo_turno() -> Dictionary:
+	return {"nota": nota, "contatos": contatos, "erros": erros.duplicate(), "aceitas": aceitas, "recusadas": recusadas,
+		"recusas_sem_motivo": recusas_sem_motivo, "perdidas": perdidas}
+
+
+## Prefixo falado da viatura do jogador: "57210".
+func vtr() -> String:
+	return curto(str(Quartel.turno_atual.get("viatura", "M-57210")))
+
+
+func curto(prefixo: String) -> String:
+	if prefixo == "":
+		return "57210"
+	return prefixo.get_slice("-", prefixo.get_slice_count("-") - 1)
+
+
+## Onde o jogador está na rua (dentro de um interior, a porta dele).
+func posicao_jogador() -> Vector3:
+	if Jogo.jogador == null:
+		return Vector3.ZERO
+	if Mundo.em_interior():
+		return Dados.vetor(Dados.lugar(Mundo.interior_atual).porta)
+	return Jogo.jogador.global_position
+
+
+func qth_atual() -> Dictionary:
+	var p := posicao_jogador()
+	return {"pos": p, "endereco": Mundo.endereco_em(p), "certo": true, "atraso": 0}
+
+
+## Fala de outro posto da rede, sem conversa com o jogador. chave: ver dialogos.json, "copom".
+func na_rede(quem: String, chave: String, ctx: Dictionary = {}) -> void:
+	transmitir(quem, _formatar(str(_d().copom[chave].pick_random()), ctx))
+
+
+## 0 novato a 3 veterano. Dois contatos ruins seguidos aliviam um nível.
+func nivel() -> int:
+	var xp: int = experiencia + int(Carreira.ocorrencias_atendidas) * 2
+	var n := 0
+	for corte in [8, 25, 60]:
+		n += int(xp >= corte)
+	return maxi(0, n - int(_contatos_ruins >= 2))
+
+
+# ---------- conversa ----------
+
+func _d() -> Dictionary:
+	return Dados.ler("res://copom/dados/dialogos.json")
+
+
+func _formatar(texto: String, ctx: Dictionary = {}) -> String:
+	var outras: Array = Dados.ler(Efetivo.ARQUIVO).viaturas
+	var base := {"vtr": vtr(), "hora": Relogio.texto_hora(), "outra": curto(outras[Relogio.minutos % 4])}
+	base.merge(ctx, true)
+	return texto.format(base)
+
+
+## Resposta do COPOM, com o tempo de apertar o PTT do lado de lá.
+func _copom(chave: String, ctx: Dictionary, g: int) -> void:
+	await _copom_diz(str(_d().copom[chave].pick_random()), ctx, g)
+
+
+func _copom_diz(texto: String, ctx: Dictionary, g: int) -> void:
+	await _esperar(randf_range(0.5, 0.9), g)
+	if g == _geracao:
+		Audio.tocar("radio_fecha")
+		transmitir("COPOM", _formatar(texto, ctx))
+
+
+## Espera segundos reais de jogo (para na pausa, sai se a partida acabar).
+func _esperar(segundos: float, g: int) -> void:
+	if not Interface.respostas_teste.is_empty():
+		segundos = 0.05
+	var falta := segundos
+	while falta > 0.0 and g == _geracao:
+		await get_tree().process_frame
+		if not get_tree().paused:
+			falta -= get_process_delta_time()
+
+
+func _errar(tipo: String, sonoro: bool = true) -> void:
+	var pontos: int = DESCONTO[tipo]
+	nota = maxi(0, nota - pontos)
+	erros[tipo] = int(erros.get(tipo, 0)) + 1
+	_erros_no_contato += 1
+	if sonoro:
+		Audio.tocar("radio_erro")
+	for oc in [_oc_despacho, Ocorrencias.ativa]:
+		if not oc.is_empty() and oc.get("dados") is Dictionary:
+			oc.dados["nota_radio"] = maxi(0, int(oc.dados.get("nota_radio", 100)) - pontos * 3)
+			break
+
+
+## Pergunta com uma certa, erradas [{"t", ...}] e fixas no fim. Devolve {"tipo", "t", "fixa", "dados"}.
+## tipo: "certa", "errada", "fixa", "tempo", "cancelou".
+func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, cancelavel: bool, destaque: String = "") -> Dictionary:
+	var lista := [{"tipo": "certa", "t": certa}]
+	for e in erradas:
+		lista.append({"tipo": "errada", "t": e.t, "dados": e})
+	var testando := not Interface.respostas_teste.is_empty()
+	if not testando:
+		lista.shuffle()
+	for i in fixas.size():
+		lista.append({"tipo": "fixa", "t": fixas[i], "fixa": i})
+	var textos := lista.map(func(o: Dictionary) -> String: return o.t)
+	# Tempo: o de ler as opções mais uma folga que encolhe com a prática.
+	var letras := 0
+	for t in textos:
+		letras += t.length()
+	var segundos: float = [13.0, 10.0, 8.0, 6.5][nivel()] + letras / 32.0 + Vida.atributo("comunicacao") / 25.0
+	var i := await _responder(titulo, textos, segundos, cancelavel, destaque)
+	if i < 0:
+		return {"tipo": "tempo" if i == Radio.TEMPO else "cancelou"}
+	return lista[mini(i, lista.size() - 1)]
+
+
+func _responder(titulo: String, textos: Array, segundos: float, cancelavel: bool, destaque: String = "") -> int:
+	if not Interface.respostas_teste.is_empty():
+		await get_tree().process_frame
+		return Interface.respostas_teste.pop_front()
+	var cola: Array = _d().cola if nivel() == 0 and Jogo.preferencias.get("tutorial", true) else []
+	return await _radio.perguntar(titulo, textos, segundos, cancelavel, destaque, cola)
+
+
+func _sortear_erradas(lista: Array) -> Array:
+	var n := nivel()
+	var cabem := lista.filter(func(e: Dictionary) -> bool: return int(e.get("n", 0)) <= n + 1)
+	cabem.shuffle()
+	# Veterano recebe primeiro as mais parecidas com a certa.
+	if n >= 2:
+		cabem.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.get("n", 0)) > int(y.get("n", 0)))
+	return cabem.slice(0, 2 if n == 0 else 3)
+
+
+## Uma fala do jogador (id em dialogos.json, "falas"), com correção do operador e segunda chance por demora.
+## Devolve "certa", "errada", "tempo", "cancelou" ou "fixa".
+func _falar(id: String, titulo: String, g: int, opc: Dictionary = {}) -> String:
+	var f: Dictionary = _d().falas[id]
+	var formatar := func(e: Dictionary) -> Dictionary:
+		var c := e.duplicate()
+		c.t = _formatar(e.t)
+		return c
+	for tentativa in 2:
+		var r := await _perguntar(titulo, _formatar(str(f.certas.pick_random())), _sortear_erradas(f.erradas).map(formatar),
+			opc.get("fixas", []), opc.get("cancelavel", false))
+		if g != _geracao:
+			return "cancelou"
+		match r.tipo:
+			"cancelou", "fixa":
+				return r.tipo
+			"certa", "errada":
+				_contato = SEGUNDOS_CONTATO
+				Audio.tocar("radio_abre")
+				transmitir(vtr(), r.t)
+				if r.tipo == "errada":
+					_errar("chamada" if id in ["chamada", "atende"] else "codigo")
+					await _copom_diz(r.dados.c, {}, g)
+				elif f.has("resposta") and not opc.get("sem_resposta", false):
+					await _copom_diz(str(f.resposta.pick_random()), {}, g)
+				return r.tipo if g == _geracao else "cancelou"
+		_errar("demora")
+		if tentativa == 0:
+			await _copom("na_escuta", {}, g)
+			if g != _geracao:
+				return "cancelou"
+	await _copom(opc.get("sem_contato", "sem_resposta"), {}, g)
+	return "tempo" if g == _geracao else "cancelou"
+
+
+## Abre contato com "QAP, COPOM" se ainda não houver um aberto.
+func _garantir_contato(g: int) -> bool:
+	if _contato > 0.0:
+		return true
+	var r := await _falar("chamada", "Chame o COPOM", g, {"cancelavel": true})
+	return g == _geracao and (r == "certa" or r == "errada")
+
+
+func _conversa_despacho(oc: Dictionary, g: int) -> bool:
+	await _copom("chama", {}, g)
+	if g != _geracao:
+		return false
+	var r := await _falar("atende", "COPOM chamando", g, {"sem_contato": "perdida"})
+	if r == "tempo":
+		perdidas += 1
+	if r != "certa" and r != "errada":
+		return false
+	var d: Dictionary = oc.dados
+	var detalhe := str(d.get("despacho", ""))
+	if d.has("caracteristicas"):
+		detalhe += (" " if detalhe != "" else "") + str(d.caracteristicas)
+	detalhe = detalhe.strip_edges()
+	if detalhe != "":
+		detalhe = detalhe[0].to_upper() + detalhe.substr(1)
+		if not detalhe[-1] in [".", "!", "?"]:
+			detalhe += "."
+	var natureza := str(oc.get("natureza", "Averiguação"))
+	natureza = natureza.substr(0, 1).to_upper() + natureza.substr(1)
+	await _copom("despacho_urgente" if int(oc.get("prioridade", 1)) >= 3 else "despacho",
+		{"natureza": natureza, "endereco": oc.get("endereco", Mundo.endereco_em(oc.pos)), "detalhe": detalhe}, g)
+	if g != _geracao:
+		return false
+	r = await _falar("aceite", "Ocorrência: %s" % natureza.to_lower(), g, {"sem_contato": "perdida", "fixas": [_d().recusar]})
+	match r:
+		"certa", "errada":
+			aceitas += 1
+			return true
+		"tempo":
+			perdidas += 1
+		"fixa":
+			await _conversa_recusa(oc, g)
+	return false
+
+
+func _conversa_recusa(oc: Dictionary, g: int) -> void:
+	var motivos: Array = _d().recusas
+	var i := await _responder("Motivo da recusa", motivos.map(func(m: Dictionary) -> String: return m.t), 12.0, false)
+	if g != _geracao:
+		return
+	if i < 0 or i >= motivos.size():
+		_errar("demora")
+		perdidas += 1
+		await _copom("perdida", {}, g)
+		return
+	recusadas += 1
+	Audio.tocar("radio_abre")
+	transmitir(vtr(), motivos[i].t)
+	if _motivo_procede(motivos[i].id, oc):
+		await _copom("recusa_aceita", {}, g)
+	else:
+		recusas_sem_motivo += 1
+		nota = maxi(0, nota - 10)
+		Audio.tocar("radio_erro")
+		await _copom("recusa_negada", {}, g)
+
+
+func _motivo_procede(id: String, oc: Dictionary) -> bool:
+	match id:
+		"ocorrencia":
+			return not Ocorrencias.ativa.is_empty() and Ocorrencias.ativa.get("id") != oc.get("id")
+		"ferido":
+			return Vida.saude < 60.0
+		"fim_turno":
+			return int(Quartel.turno_atual.get("fim", 1 << 30)) - Relogio.minutos <= 45
+		"detido":
+			return Populacao.perto(Jogo.jogador.global_position, 10.0).any(func(n: Node) -> bool: return n.get("algemado") == true)
+	return false
+
+
+## Tela aberta com Q: menu de assuntos até encerrar ou guardar o rádio.
+func _menu(g: int) -> void:
+	var falou := false
+	while g == _geracao:
+		var itens := ["encerrar" if _contato > 0.0 else "chamar", "qth", "apoio", "placa", "situacao"]
+		if apoio.tem_ativo():
+			itens.append("dispensar")
+		var nomes: Dictionary = _d().menu
+		_menu_ocioso = true
+		var i := await _responder("Rádio, viatura %s" % vtr(), itens.map(func(k: String) -> String: return nomes[k]), 0.0, true)
+		_menu_ocioso = false
+		if g != _geracao:
+			return
+		if i < 0 or i >= itens.size():
+			if falou and _contato > 0.0 and not _interrompido:
+				_errar("chamada")
+				na_rede("COPOM", "largou")
+				await _radio.pausa(1.6)
+			break
+		var item: String = itens[i]
+		falou = true
+		if item == "encerrar":
+			await _falar("encerrar", "Encerrar", g)
+			_contato = 0.0
+			contatos += 1
+			break
+		if item == "chamar":
+			var r := await _falar("chamada", "Chame o COPOM", g, {"cancelavel": true})
+			if r == "tempo":
+				break
+			falou = r != "cancelou"
+			continue
+		if _contato <= 0.0:
+			# Entrou direto no assunto, sem chamar.
+			Audio.tocar("radio_abre")
+			transmitir(vtr(), _formatar(str(_d().jogador.sem_qap.get(item, "COPOM, {vtr}."))))
+			_errar("chamada")
+			await _copom("sem_qap", {}, g)
+			if g != _geracao:
+				return
+		_contato = SEGUNDOS_CONTATO
+		match item:
+			"qth": await _conversa_qth(g)
+			"apoio": await _conversa_motivo_apoio(g)
+			"placa": await _conversa_escolher_placa(g)
+			"situacao": await _conversa_situacao(g)
+			"dispensar":
+				transmitir(vtr(), _formatar(str(_d().jogador.dispensar)))
+				var quem: String = apoio.dispensar()
+				await _copom("apoio_dispensado", {"viaturas": quem}, g)
+		_radio.estado_rede = _texto_estado()
+	if g == _geracao:
+		await _guardar_radio()
+
+
+func _conversa_qth(g: int) -> void:
+	_ultimo_qth = {}
+	var qth := await _perguntar_qth(g)
+	if g != _geracao or qth.is_empty():
+		return
+	var corrigido: Dictionary = apoio.corrigir_qth(qth)
+	if corrigido.is_empty():
+		await _copom("qth_ok", qth, g)
+	else:
+		await _copom("apoio_redirecionado", {"viaturas": apoio.nomes(corrigido), "endereco": qth.endereco, "eta": apoio.falta(corrigido)}, g)
+
+
+## O jogador diz onde está. {} = não respondeu nem havia QTH conhecido.
+## {"pos", "endereco", "certo", "atraso"}: pos é o lugar DITO, para onde o apoio vai.
+func _perguntar_qth(g: int) -> Dictionary:
+	var real := posicao_jogador()
+	if not _ultimo_qth.is_empty() and Relogio.minutos - int(_ultimo_qth.quando) <= 8 and real.distance_to(_ultimo_qth.real) < 40.0:
+		return _ultimo_qth
+	await _copom("pede_qth", {}, g)
+	if g != _geracao:
+		return {}
+	var certo := Mundo.endereco_em(real)
+	var modelo: String = _d().jogador.qth
+	var erradas := _qth_parecidos(real, certo).map(func(o: Dictionary) -> Dictionary: return {"t": modelo.format(o), "qth": o})
+	var inicio := Time.get_ticks_msec()
+	for tentativa in 2:
+		var r := await _perguntar("Seu QTH", modelo.format({"endereco": certo}), erradas, [], false)
+		if g != _geracao:
+			return {}
+		if r.tipo == "certa" or r.tipo == "errada":
+			Audio.tocar("radio_abre")
+			transmitir(vtr(), r.t)
+			_ultimo_qth = {"pos": real, "endereco": certo, "certo": true}
+			if r.tipo == "errada":
+				# O operador não tem como saber agora: a viatura é que descobre.
+				_errar("qth", false)
+				_ultimo_qth = {"pos": r.dados.qth.pos, "endereco": r.dados.qth.endereco, "certo": false}
+			_ultimo_qth.merge({"real": real, "quando": Relogio.minutos, "atraso": (Time.get_ticks_msec() - inicio) / 6000})
+			return _ultimo_qth
+		_errar("demora")
+		await _copom("na_escuta", {}, g)
+		if g != _geracao:
+			return {}
+	# Sem resposta, vale o endereço da ocorrência em andamento.
+	if not Ocorrencias.ativa.is_empty() and Ocorrencias.ativa.get("pos") is Vector3:
+		var p: Vector3 = Ocorrencias.ativa.pos
+		return {"pos": p, "endereco": Mundo.endereco_em(p), "certo": p.distance_to(real) < 60.0, "atraso": 5}
 	return {}
 
 
-func importar(_d: Dictionary) -> void:
-	pass
+## Endereços vizinhos ao real, sem repetir nome.
+func _qth_parecidos(real: Vector3, certo: String) -> Array:
+	var candidatos := []
+	var vistos := {certo: true}
+	for raio: float in ([110.0, 150.0] if nivel() == 0 else [75.0, 120.0]):
+		for i in 8:
+			var p := real + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * raio
+			p = Mundo.calcada_perto(Vector3(clampf(p.x, -244, 244), 0, clampf(p.z, -244, 244)))
+			var e := Mundo.endereco_em(p)
+			if not vistos.has(e) and p.distance_to(real) > 65.0:
+				vistos[e] = true
+				candidatos.append({"pos": p, "endereco": e})
+	candidatos.shuffle()
+	return candidatos.slice(0, 2 if nivel() == 0 else 3)
+
+
+func _conversa_motivo_apoio(g: int) -> void:
+	await _copom("pede_motivo", {}, g)
+	if g != _geracao:
+		return
+	var motivos: Array = _d().motivos_apoio
+	var i := await _responder("Motivo do apoio", motivos.map(func(m: Dictionary) -> String: return m.t), 14.0, true)
+	if g != _geracao or i == Radio.CANCELOU:
+		return
+	if i < 0 or i >= motivos.size():
+		_errar("demora")
+		await _copom("sem_resposta", {}, g)
+		return
+	await _conversa_apoio(motivos[i].motivo, int(motivos[i].p), g)
+
+
+func _conversa_apoio(motivo: String, prioridade: int, g: int) -> void:
+	Audio.tocar("radio_abre")
+	transmitir(vtr(), str(_d().jogador.apoio).format({"motivo": motivo.substr(0, 1).to_upper() + motivo.substr(1)}))
+	if apoio.a_caminho(motivo):
+		await _copom("apoio_a_caminho", {}, g)
+		return
+	var qth := await _perguntar_qth(g)
+	if g != _geracao:
+		return
+	if qth.is_empty():
+		await _copom("sem_resposta", {}, g)
+		apoio_negado.emit({"motivo": motivo, "prioridade": prioridade, "estado": "negado"})
+		return
+	var sem_causa := prioridade >= 3 and Ocorrencias.ativa.is_empty() and not Abordagem.em_andamento
+	var pedido: Dictionary = apoio.pedir(motivo, prioridade, qth)
+	var chave := "apoio_vai"
+	match pedido.estado:
+		"espera": chave = "apoio_qrx"
+		"negado": chave = "apoio_nao"
+		_: chave = "apoio_deslocado" if pedido.deslocada else "apoio_vai"
+	await _copom(chave, {"viaturas": apoio.nomes(pedido), "endereco": pedido.endereco, "eta": apoio.falta(pedido)}, g)
+	if sem_causa and g == _geracao:
+		_errar("situacao")
+		await _esperar(1.6, g)
+		await _copom("sem_causa", {}, g)
+
+
+## Placas legíveis à frente do jogador: escolhe o veículo e consulta.
+func _conversa_escolher_placa(g: int) -> void:
+	var vistos := _veiculos_a_vista()
+	if vistos.is_empty():
+		_radio.mostrar_fala("HT", "Nenhuma placa legível daqui. Chegue mais perto, de frente para o veículo.", true)
+		await _radio.pausa(2.0)
+		return
+	transmitir(vtr(), _d().jogador.placa)
+	var alvo: Node3D = vistos[0]
+	if vistos.size() > 1:
+		var i := await _responder("Qual veículo?", vistos.map(func(v: Node3D) -> String: return descrever(v.ficha)), 0.0, true)
+		if g != _geracao or i < 0 or i >= vistos.size() or not is_instance_valid(vistos[i]):
+			return
+		alvo = vistos[i]
+	await _conversa_placa(str(alvo.ficha.placa), descrever(alvo.ficha), g)
+
+
+func descrever(ficha: Dictionary) -> String:
+	return "%s %s" % [_d().modelos.get(ficha.get("modelo", ""), "Veículo"), _cor(ficha)]
+
+
+## Cor concordando: "Moto branca", "Sedan branco".
+func _cor(ficha: Dictionary) -> String:
+	var cor := str(ficha.get("cor", ""))
+	if ficha.get("modelo", "") in ["moto", "moto_rocam", "van", "pickup"] and cor in ["branco", "preto", "vermelho"]:
+		return cor.left(-1) + "a"
+	return cor
+
+
+func _veiculos_a_vista() -> Array:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or Mundo.em_interior():
+		return []
+	var frente := -cam.global_basis.z
+	var espaco := cam.get_world_3d().direct_space_state
+	var achados := []
+	for v in Veiculos.perto(Jogo.jogador.global_position, 22.0):
+		if v == Jogo.jogador.veiculo or not v.get("ficha") is Dictionary or str(v.ficha.get("placa", "")) == "":
+			continue
+		var centro: Vector3 = v.global_position + Vector3.UP
+		var mira := frente.dot((centro - cam.global_position).normalized())
+		if mira < 0.6:
+			continue
+		var parede := PhysicsRayQueryParameters3D.create(cam.global_position, centro, 1)
+		if espaco.intersect_ray(parede).is_empty():
+			achados.append([mira, v])
+	achados.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	return achados.slice(0, 4).map(func(a: Array) -> Node3D: return a[1])
+
+
+func _conversa_placa(placa: String, descricao: String, g: int) -> Dictionary:
+	var limpa := placa.to_upper().replace("-", "").replace(" ", "")
+	for tentativa in 2:
+		await _copom("pede_placa", {}, g)
+		if g != _geracao:
+			return {}
+		var erradas := Fonetico.erradas(limpa, 2 if nivel() == 0 else 3, nivel()).map(
+			func(e: Dictionary) -> Dictionary: return {"t": e.texto, "placa": e.placa})
+		var r := await _perguntar("Placa" if descricao == "" else descricao, Fonetico.falar(limpa), erradas, [], true, limpa.insert(3, " "))
+		if g != _geracao or r.tipo == "cancelou":
+			return {}
+		if r.tipo == "tempo":
+			_errar("demora")
+			if tentativa == 1:
+				await _copom("sem_resposta", {}, g)
+			continue
+		Audio.tocar("radio_abre")
+		transmitir(vtr(), r.t)
+		var falada: String = limpa if r.tipo == "certa" else r.dados.placa
+		if r.tipo == "errada":
+			_errar("placa", falada == limpa)
+			if falada == limpa:
+				await _copom("alfabeto", {}, g)
+				await _esperar(1.2, g)
+		await _copom("consultando", {}, g)
+		await _esperar(randf_range(2.5, 6.0), g)
+		if g != _geracao:
+			return {}
+		var res := _resultado_placa(falada)
+		var chave := "placa_nao_existe"
+		if res.consta:
+			chave = {"roubado": "placa_roubado", "furtado": "placa_furtado", "licenciamento_vencido": "placa_licenciamento"}.get(res.get("situacao", ""), "placa_nada")
+		await _copom(chave, {"modelo": _d().modelos.get(res.get("modelo", ""), "Veículo"), "cor": _cor(res), "ano": int(res.get("ano", 0))}, g)
+		if res.consta or falada == limpa or tentativa == 1 or g != _geracao:
+			return res
+		await _esperar(1.0, g)
+	return {}
+
+
+func _resultado_placa(placa: String) -> Dictionary:
+	var falada := placa.to_upper().replace("-", "").replace(" ", "")
+	var r: Dictionary = Veiculos.consultar_placa(falada).duplicate()
+	r["consta"] = not r.is_empty()
+	r["placa_falada"] = falada
+	Eventos.placa_consultada.emit(falada, r)
+	return r
+
+
+## De folga, a placa é passada ao atendente do 190, sem código nem alfabeto.
+func _placa_por_telefone(placa: String) -> Dictionary:
+	var g := _geracao
+	Interface.legenda("190", "Um momento, vou verificar a placa.", 2.5)
+	await _esperar(3.0, g)
+	if g != _geracao:
+		return {}
+	var r := _resultado_placa(placa)
+	var texto := "Sem queixa para esse veículo."
+	if not r.consta:
+		texto = "Essa placa não consta no sistema."
+	elif r.get("situacao") in ["roubado", "furtado"]:
+		texto = "Esse veículo tem queixa. Não aborde sozinho; diga onde ele está."
+	Interface.legenda("190", texto, 5.0)
+	return r
+
+
+func _situacao() -> String:
+	if _encerrada_pendente:
+		return "encerrada"
+	if Ocorrencias.ativa.is_empty():
+		return "patrulha"
+	return "no_local" if Ocorrencias.ativa.get("estado", "") == "no_local" else "deslocamento"
+
+
+func _texto_estado() -> String:
+	return {"patrulha": "QRV", "encerrada": "OCORRÊNCIA ENCERRADA", "no_local": "NO QTH", "deslocamento": "A CAMINHO DO QTH"}[_situacao()]
+
+
+func _conversa_situacao(g: int) -> void:
+	var id := _situacao()
+	var falas: Dictionary = _d().falas
+	var erradas := []
+	for outra in ["patrulha", "deslocamento", "no_local", "encerrada"]:
+		if outra != id:
+			erradas.append({"t": _formatar(falas[outra].certas[0]), "n": 0, "c": _d().copom.discorda[0], "falsa": true})
+	erradas.shuffle()
+	erradas = erradas.slice(0, 1 if nivel() == 0 else 2)
+	for e in _sortear_erradas(falas[id].erradas).slice(0, 2 if nivel() > 0 else 1):
+		erradas.append({"t": _formatar(e.t), "c": e.c})
+	var r := await _perguntar("Situação da viatura", _formatar(falas[id].certas[0]), erradas, [], true)
+	if g != _geracao or r.tipo == "cancelou":
+		return
+	if r.tipo == "tempo":
+		_errar("demora")
+		await _copom("sem_resposta", {}, g)
+		return
+	Audio.tocar("radio_abre")
+	transmitir(vtr(), r.t)
+	if r.tipo == "errada":
+		_errar("situacao" if r.dados.has("falsa") else "codigo")
+		await _copom_diz(r.dados.c, {}, g)
+		if r.dados.has("falsa"):
+			return
+	else:
+		await _copom_diz(str(falas[id].resposta.pick_random()), {}, g)
+	if g != _geracao:
+		return
+	if id == "no_local":
+		_chegada_informada = true
+	elif id == "encerrada":
+		_encerrada_pendente = false
+		if r.tipo == "certa":
+			await _conversa_hora(g)
+
+
+func _conversa_hora(g: int) -> void:
+	var h: Dictionary = _d().hora
+	var agora: int = Relogio.minutos
+	var errada := agora + [60, -60, 12, -12].pick_random() as int
+	var ctx := {"hora": _hora_falada(agora), "hora_errada": _hora_falada(errada)}
+	var erradas: Array = h.erradas.duplicate()
+	erradas.shuffle()
+	var r := await _perguntar("Hora do encerramento", str(h.certa).format(ctx),
+		erradas.slice(0, 2 if nivel() == 0 else 3).map(func(t: String) -> Dictionary: return {"t": t.format(ctx)}), [], false)
+	if g != _geracao:
+		return
+	if r.tipo == "certa":
+		transmitir(vtr(), r.t)
+		await _copom_diz(str(h.resposta.pick_random()), {}, g)
+		return
+	_errar("demora" if r.tipo == "tempo" else "codigo")
+	if r.has("t"):
+		transmitir(vtr(), r.t)
+	await _copom_diz(h.correcao, {}, g)
+
+
+func _hora_falada(minutos: int) -> String:
+	return "%02d:%02d" % [posmod(minutos / 60, 24), posmod(minutos, 60)]
+
+
+# ---------- canal ----------
+
+## Espera a vez de falar. espera_livre: só entra quando o jogador não está em menu, conversa ou abordagem.
+func _pegar_canal(limite: float, espera_livre: bool) -> bool:
+	var g := _geracao
+	var falta := limite
+	while falta > 0.0 and Jogo.jogador != null:
+		if _ocupado and _menu_ocioso and _radio.aberto:
+			_interrompido = true
+			_radio.cancelar()
+		if not _ocupado and (not espera_livre or (Jogo.controle_livre() and not Abordagem.em_andamento)):
+			_ocupado = true
+			_exige_livre = espera_livre
+			_interrompido = false
+			_radio.estado_rede = _texto_estado()
+			_radio.abrir()
+			_gesto("radio")
+			return true
+		await get_tree().process_frame
+		if g != _geracao:
+			return false
+		if not get_tree().paused:
+			falta -= get_process_delta_time()
+	return false
+
+
+## Dá tempo de ler a última fala e guarda o HT.
+func _guardar_radio() -> void:
+	var g := _geracao
+	if Interface.respostas_teste.is_empty() and not _interrompido and not historico.is_empty():
+		await _radio.pausa(clampf(str(historico[-1].texto).length() / 26.0, 1.2, 3.2))
+	if g != _geracao:
+		return
+	_soltar_canal()
+	experiencia += 1
+	_contatos_ruins = _contatos_ruins + 1 if _erros_no_contato >= 2 else 0
+	if _erros_no_contato == 0:
+		Vida.mudar_atributo("comunicacao", 0.2)
+	_erros_no_contato = 0
+
+
+func _soltar_canal() -> void:
+	if _ocupado:
+		_gesto("parado")
+	_radio.fechar()
+	_ocupado = false
+	_menu_ocioso = false
+
+
+## HT perto da boca. Dentro da viatura o corpo é da direção.
+func _gesto(nome: String) -> void:
+	if is_instance_valid(Jogo.jogador) and Jogo.jogador.veiculo == null:
+		Jogo.jogador.animar(nome)
+
+
+## Partida ou turno acabou: solta quem estiver esperando.
+func _interromper() -> void:
+	_geracao += 1
+	_soltar_canal()
+	_contato = 0.0
+	_erros_no_contato = 0
+	_ultimo_qth = {}
+	_oc_despacho = {}
+	_chegada_informada = true
+	_encerrada_pendente = false
+
+
+func _pode_mostrar() -> bool:
+	return Jogo.estado == Jogo.Estado.JOGANDO and not Interface.painel_aberto() and (not _exige_livre or Jogo.controle_livre())
+
+
+## true enquanto o jogador conversa: a rede fica quieta.
+func em_conversa() -> bool:
+	return _ocupado
+
+
+func _ao_encerrar_ocorrencia(_oc: Dictionary, _resultado: Dictionary) -> void:
+	if not Quartel.em_servico:
+		return
+	_encerrada_pendente = not automatico
+	if not _chegada_informada:
+		_chegada_informada = true
+		_errar("situacao", false)
+		na_rede("COPOM", "chegada_omitida")
+
+
+func _zerar_turno() -> void:
+	nota = 100
+	erros = {"chamada": 0, "codigo": 0, "demora": 0, "qth": 0, "placa": 0, "situacao": 0}
+	contatos = 0
+	aceitas = 0
+	recusadas = 0
+	recusas_sem_motivo = 0
+	perdidas = 0
+
+
+# ---------- partida ----------
+
+func novo_jogo() -> void:
+	_zerar_turno()
+	historico.clear()
+	experiencia = 0
+	_contatos_ruins = 0
+	efetivo.zerar()
+	apoio.zerar()
+
+
+func exportar() -> Dictionary:
+	return {"turno": resumo_turno(), "experiencia": experiencia, "historico": historico.duplicate(true),
+		"efetivo": efetivo.exportar(), "apoio": apoio.exportar()}
+
+
+func importar(d: Dictionary) -> void:
+	_zerar_turno()
+	var t: Dictionary = d.get("turno", {})
+	for k in ["nota", "contatos", "aceitas", "recusadas", "recusas_sem_motivo", "perdidas"]:
+		set(k, int(t.get(k, get(k))))
+	for k in t.get("erros", {}):
+		erros[k] = int(t.erros[k])
+	experiencia = int(d.get("experiencia", 0))
+	historico = d.get("historico", []).duplicate(true)
+	efetivo.importar(d.get("efetivo", {}))
+	apoio.importar(d.get("apoio", {}))

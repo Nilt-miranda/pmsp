@@ -1,0 +1,31 @@
+{
+  "naturezas": ["Perturbação de sossego", "Desentendimento entre vizinhos", "Furto em comércio", "Acidente sem vítima", "Atitude suspeita", "Alarme disparado", "Dano ao patrimônio"],
+  "conversas": [
+    [["{v1}", "QAP, COPOM. {v1}."], ["COPOM", "{v1}, prossiga."], ["{v1}", "Ocorrência encerrada na {rua}. QRV."], ["COPOM", "QSL, {v1}. QTR {hora}."]],
+    [["COPOM", "{v1}, COPOM."], ["{v1}", "QAP, prossiga."], ["COPOM", "{natureza} na {rua}. QSL?"], ["{v1}", "QSL. A caminho."]],
+    [["COPOM", "{v1}, qual o QTH?"], ["{v1}", "{rua}, COPOM."], ["COPOM", "QSL. Permaneça QAP."]],
+    [["{v1}", "COPOM, {v1}. Solicito QTR."], ["COPOM", "{hora}, {v1}."], ["{v1}", "TKS."]],
+    [["{v1}", "QAP, COPOM. Consulta de placa: {placa}."], ["COPOM", "QRX, {v1}."], ["COPOM", "{v1}, {modelo} {cor}. Nada consta."], ["{v1}", "QSL. TKS."]],
+    [["{v1}", "COPOM, {v1} no QTH da {rua}. Solicitante não localizado."], ["COPOM", "QSL, {v1}. Aguarde cinco minutos e libere."]],
+    [["{v1}", "QAP, COPOM. {v1} QRX para abastecimento."], ["COPOM", "QSL, {v1}. Informe o retorno."]],
+    [["COPOM", "Atenção, rede. Semáforo apagado na {rua}. Quem estiver próximo, apoie o trânsito."], ["{v1}", "{v1} QSL. Estou a duas quadras."]],
+    [["{v1}", "COPOM, {v1}. Condutor orientado, via liberada na {rua}."], ["COPOM", "QSL, {v1}."]],
+    [["{v2}", "{v1}, {v2}. Está QAP?"], ["{v1}", "QAP, prossiga."], ["{v2}", "Me encontra na {rua}? É para assinar o talão."], ["{v1}", "QSL. Dez minutos."]],
+    [["COPOM", "{v1}, a solicitante ligou de novo. {natureza} na {rua}."], ["{v1}", "QSL, COPOM. Chegando no QTH."]],
+    [["{v1}", "COPOM, {v1}. A caminho do DP com um detido."], ["COPOM", "QSL, {v1}. QTR {hora}."]],
+    [["{v1}", "COPOM, cachorro solto na pista da {rua}. Trânsito lento."], ["COPOM", "QSL. Aciono a prefeitura."]],
+    [["COPOM", "{v1}, na escuta?"], ["COPOM", "{v1}, COPOM."], ["{v1}", "QAP. Estava fora da VTR, COPOM."], ["COPOM", "Leve o HT na próxima, {v1}."]],
+    [["{v1}", "QAP, COPOM. {v1} no QTH. Era só discussão, as partes já se acertaram."], ["COPOM", "QSL, {v1}. Sem registro?"], ["{v1}", "Sem registro. QRV."]],
+    [["COPOM", "Rede, criança perdida localizada na {rua}. Já está com a mãe."], ["{v1}", "QSL. Boa notícia, COPOM."]],
+    [["{v1}", "COPOM, {v1}. Pneu furado na {rua}. QRX para a troca."], ["COPOM", "QSL, {v1}. {v2}, cubra o setor."], ["{v2}", "QSL."]],
+    [["{v1}", "COPOM, {v1}. QRU na {rua}."], ["COPOM", "QSL, {v1}."]],
+    [["COPOM", "{v1}, resgate acionado para a {rua}. Apoie a chegada."], ["{v1}", "QSL. Já sinalizando a via."]],
+    [["{v1}", "Alô, COPOM?"], ["COPOM", "Quem chama?"], ["{v1}", "{v1}, COPOM. QAP."], ["COPOM", "Agora sim. Prossiga."], ["{v1}", "Portão arrombado na {rua}. Vou averiguar."], ["COPOM", "QSL. Informe."]],
+    [["COPOM", "{v1}, desloque com prioridade para a {rua}. {natureza}."], ["{v1}", "QSL. Quem apoia?"], ["{v2}", "{v2} no apoio."]],
+    [["{v1}", "COPOM, {v1} em ponto de visibilidade na {rua}."], ["COPOM", "QSL. Vinte minutos, {v1}."]]
+  ],
+  "real": [
+    [["COPOM", "{v1}, {natureza}. QTH {endereco}. QSL?"], ["{v1}", "QSL, COPOM. A caminho."]],
+    [["{v1}", "COPOM, {v1} no QTH, {endereco}. {natureza}, confirmado."], ["COPOM", "QSL, {v1}. Informe o desfecho."]]
+  ]
+}

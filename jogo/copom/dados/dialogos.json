@@ -1,0 +1,162 @@
+{
+  "cola": [["QAP", "na escuta"], ["QSL", "entendido"], ["QTH", "local"], ["QRV", "à disposição"], ["QRX", "aguarde"], ["QRU", "sem novidade"], ["QTR", "hora"], ["TKS", "obrigado"]],
+  "menu": {
+    "chamar": "Chamar o COPOM", "encerrar": "Encerrar o contato",
+    "qth": "Informar QTH", "apoio": "Pedir apoio", "placa": "Consultar placa", "situacao": "Informar situação", "dispensar": "Dispensar o apoio"
+  },
+  "falas": {
+    "chamada": {
+      "certas": ["QAP, COPOM. Viatura {vtr}.", "QAP, COPOM. {vtr} chamando."],
+      "erradas": [
+        {"t": "Alô, COPOM. Aqui é a {vtr}.", "n": 0, "c": "Isso não é telefone, {vtr}. Prossiga."},
+        {"t": "COPOM, é a {vtr}, tá ouvindo?", "n": 0, "c": "Chamada é com QAP, {vtr}. Prossiga."},
+        {"t": "QSL, COPOM. Viatura {vtr}.", "n": 0, "c": "QSL de quê, {vtr}? Prossiga."},
+        {"t": "QRU, COPOM. {vtr} chamando.", "n": 1, "c": "Se está sem novidade, não chama. Prossiga, {vtr}."},
+        {"t": "QRX, COPOM. Viatura {vtr}.", "n": 1, "c": "Quem manda aguardar aqui sou eu, {vtr}. Prossiga."},
+        {"t": "QRV, COPOM. {vtr} chamando.", "n": 2, "c": "Disponível eu já sei que está. Chame com QAP, {vtr}."},
+        {"t": "QTH, COPOM. Viatura {vtr}.", "n": 1, "c": "O meu ou o seu, {vtr}? Prossiga."}
+      ],
+      "resposta": ["COPOM QAP, {vtr}. Prossiga.", "QAP, {vtr}. Prossiga.", "{vtr}, COPOM na escuta. Prossiga."]
+    },
+    "atende": {
+      "certas": ["QAP, COPOM. Prossiga.", "QAP. Viatura {vtr}, prossiga."],
+      "erradas": [
+        {"t": "Pode falar, COPOM.", "n": 0, "c": "Responde com QAP, {vtr}."},
+        {"t": "QTR, COPOM. Prossiga.", "n": 0, "c": "Não perguntei a hora, {vtr}."},
+        {"t": "QSL, COPOM. Prossiga.", "n": 1, "c": "Entendeu o quê? Ainda não falei, {vtr}."},
+        {"t": "QTH, COPOM. Prossiga.", "n": 0, "c": "É QAP, {vtr}."},
+        {"t": "QRU, COPOM. Prossiga.", "n": 1, "c": "Novidade tenho eu, {vtr}."},
+        {"t": "TKS, COPOM. Prossiga.", "n": 2, "c": "Agradece no fim, {vtr}."},
+        {"t": "QRX, COPOM. Prossiga.", "n": 2, "c": "Aguardo ou prossigo, {vtr}? Vou prosseguir."}
+      ]
+    },
+    "aceite": {
+      "certas": ["QSL, COPOM. A caminho do QTH.", "QSL. {vtr} em deslocamento para o QTH."],
+      "erradas": [
+        {"t": "Beleza, COPOM. Estamos indo.", "n": 0, "c": "Confirma com QSL, {vtr}. Desloque."},
+        {"t": "QTH, COPOM. A caminho do QSL.", "n": 0, "c": "Trocou os códigos, {vtr}. Desloque."},
+        {"t": "QRU, COPOM. A caminho do QTH.", "n": 1, "c": "Novidade tem, {vtr}, acabei de passar. Desloque."},
+        {"t": "QSL, COPOM. A caminho do QTR.", "n": 1, "c": "QTR é hora, {vtr}. Desloque para o QTH."},
+        {"t": "QRX, COPOM. Em deslocamento para o QTH.", "n": 2, "c": "Aguarda ou desloca, {vtr}? Desloque."},
+        {"t": "TKS, COPOM. A caminho do QRV.", "n": 1, "c": "Confirma com QSL, {vtr}. Desloque."}
+      ],
+      "resposta": ["QSL, {vtr}. Informe a chegada.", "COPOM QSL. Informe quando no QTH.", "QSL. QTR {hora}, {vtr}."]
+    },
+    "patrulha": {
+      "certas": ["QRU, COPOM. Em patrulhamento, QRV."],
+      "erradas": [
+        {"t": "QTR, COPOM. Em patrulhamento, QTH.", "n": 0, "c": "Não entendi nada, {vtr}. Sem novidade é QRU."},
+        {"t": "QRX, COPOM. Em patrulhamento, QAP.", "n": 1, "c": "QRX é para aguardar, {vtr}. Sem novidade é QRU."},
+        {"t": "Tudo tranquilo, COPOM. Só rodando.", "n": 0, "c": "Sem novidade é QRU, {vtr}."}
+      ],
+      "resposta": ["QSL, {vtr}. Permaneça QAP.", "QSL. Segue o patrulhamento, {vtr}."]
+    },
+    "deslocamento": {
+      "certas": ["Em deslocamento para o QTH, COPOM."],
+      "erradas": [
+        {"t": "Em deslocamento para o QTR, COPOM.", "n": 0, "c": "QTR é hora, {vtr}."},
+        {"t": "Em deslocamento para o QRU, COPOM.", "n": 1, "c": "O local é QTH, {vtr}."}
+      ],
+      "resposta": ["QSL, {vtr}. Informe a chegada."]
+    },
+    "no_local": {
+      "certas": ["No QTH, COPOM. Iniciando o atendimento."],
+      "erradas": [
+        {"t": "No QTR, COPOM. Iniciando o atendimento.", "n": 0, "c": "QTR é hora, {vtr}. Chegada anotada."},
+        {"t": "Chegamos, COPOM. Vamos ver aqui.", "n": 0, "c": "Chegada é no QTH, {vtr}. Anotado."},
+        {"t": "No QRV, COPOM. Iniciando o atendimento.", "n": 1, "c": "Em ocorrência não está QRV, {vtr}. Chegada anotada."}
+      ],
+      "resposta": ["QSL, {vtr}. Chegada às {hora}.", "QSL. Qualquer coisa, solicite apoio, {vtr}."]
+    },
+    "encerrada": {
+      "certas": ["Ocorrência encerrada, COPOM. {vtr} QRV."],
+      "erradas": [
+        {"t": "Ocorrência encerrada, COPOM. {vtr} QRX.", "n": 1, "c": "Vai aguardar o quê, {vtr}? Disponível é QRV."},
+        {"t": "Acabou aqui, COPOM. Pode mandar outra.", "n": 0, "c": "Disponível é QRV, {vtr}."},
+        {"t": "Ocorrência encerrada, COPOM. {vtr} QTH.", "n": 0, "c": "QTH é local, {vtr}. Disponível é QRV."}
+      ],
+      "resposta": ["QSL, {vtr}. QTR do encerramento?"]
+    },
+    "encerrar": {
+      "certas": ["QSL, COPOM. TKS.", "QSL, TKS, COPOM. {vtr} segue QAP."],
+      "erradas": [
+        {"t": "Falou, COPOM. Obrigado.", "n": 0, "c": "Encerra com TKS, {vtr}."},
+        {"t": "QTH, COPOM. TKS.", "n": 0, "c": "QTH de quem? Encerrado, {vtr}."},
+        {"t": "QRX, COPOM. TKS.", "n": 1, "c": "Aguardar mais o quê, {vtr}? Encerrado."},
+        {"t": "QSL, COPOM. QTR.", "n": 1, "c": "São {hora}. Encerrado, {vtr}."},
+        {"t": "QSL, COPOM. QRX.", "n": 2, "c": "Não vou aguardar. Encerrado, {vtr}."}
+      ],
+      "resposta": ["TKS, {vtr}. COPOM QAP.", "QSL. COPOM segue na escuta."]
+    }
+  },
+  "hora": {
+    "certa": "QTR {hora}.",
+    "erradas": ["QTH {hora}.", "QRU {hora}.", "QTR {hora_errada}.", "QAP {hora}."],
+    "correcao": "QTR {hora}, {vtr}. Vou lançar o certo.",
+    "resposta": ["QSL, {vtr}. Lançado.", "QSL. QTR {hora}. {vtr} QRV na rede."]
+  },
+  "recusas": [
+    {"id": "ocorrencia", "t": "Negativo, COPOM. Em atendimento de ocorrência."},
+    {"id": "ferido", "t": "Negativo, COPOM. Policial ferido na equipe."},
+    {"id": "fim_turno", "t": "Negativo, COPOM. Equipe em fim de turno."},
+    {"id": "detido", "t": "Negativo, COPOM. Detido a bordo, a caminho do DP."}
+  ],
+  "recusar": "Negativo, COPOM. (dizer o motivo)",
+  "motivos_apoio": [
+    {"t": "Preciso de mais uma viatura no local.", "motivo": "reforço no local", "p": 2},
+    {"t": "Prioridade! Indivíduo armado no QTH.", "motivo": "indivíduo armado", "p": 3},
+    {"t": "Condução de detido, sem espaço na VTR.", "motivo": "condução de detido", "p": 2},
+    {"t": "Apoio para isolar a via.", "motivo": "isolamento da via", "p": 1}
+  ],
+  "copom": {
+    "chama": ["{vtr}, COPOM.", "Atenção, {vtr}. COPOM chamando.", "COPOM para {vtr}."],
+    "despacho": ["{natureza}. QTH {endereco}. {detalhe} QSL?"],
+    "despacho_urgente": ["Prioridade, {vtr}. {natureza}. QTH {endereco}. {detalhe} QSL?"],
+    "na_escuta": ["{vtr}, na escuta?", "{vtr}, COPOM aguarda resposta."],
+    "sem_resposta": ["{vtr} sem resposta. Sigo com a rede.", "Sem contato com a {vtr}. COPOM segue."],
+    "perdida": ["{vtr} não responde. Repasso para a {outra}.", "Sem resposta da {vtr}. {outra}, assuma."],
+    "recusa_aceita": ["QSL, {vtr}. Repasso para a {outra}.", "Ciente, {vtr}. {outra} assume."],
+    "recusa_negada": ["Não é o que consta aqui, {vtr}. Vai para o relatório.", "Não procede, {vtr}. Fica registrado. {outra} assume."],
+    "sem_qap": ["Primeiro a chamada, {vtr}. Prossiga.", "Entrou na rede sem QAP, {vtr}. Prossiga.", "QAP antes, {vtr}. Prossiga."],
+    "largou": ["{vtr}, a rede fica presa. Encerre com TKS.", "{vtr} saiu sem encerrar. Anotado."],
+    "pede_qth": ["Informe o QTH, {vtr}.", "Qual o QTH, {vtr}?"],
+    "qth_ok": ["QSL. {endereco}.", "COPOM QSL, {endereco}."],
+    "pede_motivo": ["Apoio para quê, {vtr}?", "Informe o motivo, {vtr}."],
+    "apoio_vai": ["QSL. {viaturas} no apoio. Previsão de {eta} minutos.", "{viaturas} a caminho de {endereco}. {eta} minutos, {vtr}."],
+    "apoio_deslocado": ["Sem viatura livre, {vtr}. Tiro a {viaturas} de outro atendimento. {eta} minutos."],
+    "apoio_qrx": ["QRX, {vtr}. Toda a rede empenhada. Apoio assim que liberar uma.", "Sem viatura no momento. QRX, {vtr}."],
+    "apoio_nao": ["Negativo, {vtr}. Sem viatura para isso agora.", "Negativo. Efetivo todo empenhado, {vtr}. Resolva no local."],
+    "apoio_desistiu": ["{vtr}, seu apoio não saiu. Efetivo empenhado."],
+    "apoio_chegou": ["No QTH, COPOM. Em apoio à {vtr}."],
+    "apoio_perdido": ["COPOM, no QTH informado. Ninguém aqui."],
+    "apoio_confirma": ["{vtr}, sua equipe não está no QTH. Confirme o local."],
+    "apoio_redirecionado": ["QSL. {viaturas} corrigindo para {endereco}. {eta} minutos."],
+    "apoio_cancelado": ["{vtr} sem confirmar o QTH. {viaturas} liberada."],
+    "apoio_dispensado": ["QSL, {vtr}. {viaturas} QRV."],
+    "apoio_a_caminho": ["Já tem viatura a caminho, {vtr}. QRX."],
+    "sem_causa": ["{vtr}, prioridade sem ocorrência aberta vai para o relatório."],
+    "chegada_omitida": ["{vtr}, a chegada no QTH não foi informada. Fica registrado."],
+    "pede_placa": ["Prossiga com a placa, {vtr}.", "QAP para a placa, {vtr}."],
+    "alfabeto": ["Alfabeto fonético na próxima, {vtr}. Entendi.", "Entendi, {vtr}. Mas a rede usa o fonético."],
+    "consultando": ["QRX, {vtr}. Consultando.", "QSL. QRX para a consulta."],
+    "placa_nada": ["{modelo} {cor}, ano {ano}. Nada consta, {vtr}."],
+    "placa_licenciamento": ["{modelo} {cor}, ano {ano}. Licenciamento vencido, sem queixa de crime."],
+    "placa_roubado": ["Positivo, {vtr}! {modelo} {cor}, ano {ano}. Produto de roubo. Cautela na abordagem."],
+    "placa_furtado": ["Positivo, {vtr}! {modelo} {cor}, ano {ano}. Queixa de furto. Cautela na abordagem."],
+    "placa_nao_existe": ["Placa não consta no sistema. Confirme a leitura, {vtr}.", "Nada com essa placa, {vtr}. Leia de novo."],
+    "pessoa_nada": ["Nome e documento conferem. Nada consta, {vtr}."],
+    "pessoa_antecedentes": ["Nada em aberto, {vtr}. Antecedente por {antecedentes}."],
+    "pessoa_procurado": ["{vtr}, cautela. Mandado em aberto: {motivo}."],
+    "pessoa_nao_existe": ["Não consta esse nome no cadastro, {vtr}. Confirme o documento."],
+    "discorda": ["Não é o que consta aqui, {vtr}. Confirme sua situação."]
+  },
+  "jogador": {
+    "qth": "QTH {endereco}.",
+    "sem_qap": {"qth": "COPOM, anota meu QTH.", "apoio": "COPOM, preciso de apoio!", "placa": "COPOM, puxa uma placa aí.", "situacao": "COPOM, situação da {vtr}."},
+    "placa": "Consulta de placa, COPOM.",
+    "pessoa": "Consulta de pessoa, COPOM. {nome}, documento {documento}.",
+    "apoio": "Solicito apoio, COPOM. {motivo}.",
+    "dispensar": "Apoio dispensado, COPOM. Situação controlada."
+  },
+  "modelos": {"hatch": "Hatch", "sedan": "Sedan", "suv": "SUV", "pickup": "Picape", "van": "Van", "moto": "Motocicleta", "viatura_sw4": "Viatura", "viatura_duster": "Viatura", "moto_rocam": "Motocicleta oficial"}
+}

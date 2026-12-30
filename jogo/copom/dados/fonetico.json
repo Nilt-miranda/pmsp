@@ -1,0 +1,7 @@
+{
+  "letras": {"A": "Alfa", "B": "Bravo", "C": "Charlie", "D": "Delta", "E": "Echo", "F": "Foxtrot", "G": "Golf", "H": "Hotel", "I": "Índia", "J": "Juliett", "K": "Kilo", "L": "Lima", "M": "Mike", "N": "November", "O": "Oscar", "P": "Papa", "Q": "Quebec", "R": "Romeo", "S": "Sierra", "T": "Tango", "U": "Uniform", "V": "Victor", "W": "Whiskey", "X": "X-ray", "Y": "Yankee", "Z": "Zulu"},
+  "numeros": ["zero", "uno", "dois", "três", "quatro", "cinco", "meia", "sete", "oito", "nove"],
+  "civis": {"A": "Avião", "B": "Bola", "C": "Casa", "D": "Dado", "E": "Escola", "F": "Faca", "G": "Gato", "H": "Hora", "I": "Igreja", "J": "Janela", "K": "Kombi", "L": "Lata", "M": "Maria", "N": "Navio", "O": "Ovo", "P": "Pato", "Q": "Queijo", "R": "Rato", "S": "Sapo", "T": "Tatu", "U": "Uva", "V": "Vaca", "W": "Wilson", "X": "Xícara", "Y": "Yolanda", "Z": "Zebra"},
+  "parecidas": {"A": "OE", "B": "PDV", "C": "GOQ", "D": "BTO", "E": "FB", "F": "ESP", "G": "CQ", "H": "NKM", "I": "JLT", "J": "IL", "K": "XH", "L": "IJ", "M": "NW", "N": "MH", "O": "QCD", "P": "BR", "Q": "OG", "R": "PK", "S": "ZF", "T": "DI", "U": "VO", "V": "UBY", "W": "VM", "X": "KY", "Y": "VX", "Z": "SX"},
+  "numeros_parecidos": {"0": "86", "1": "7", "2": "7", "3": "86", "4": "9", "5": "6", "6": "35", "7": "12", "8": "30", "9": "4"}
+}
