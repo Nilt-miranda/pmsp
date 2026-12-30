@@ -9,7 +9,7 @@
   testar, foto, desempenho e vistoria aceitam, para não tropeçar em arquivo que outro agente ainda está gravando:
       --gravado          usa só o que já está em commit
       --so=pasta[,...]   o que está em commit + as SUAS pastas de jogo/ como estão agora (ex.: --so=vida)
-      (jogo/testes vai sempre como está agora; recurso novo é importado sozinho na cópia)
+                         (com --so, jogo/testes também vai como está agora; recurso novo é importado sozinho na cópia)
   ... salvar "mensagem" caminhos   commit só dos caminhos dados (relativos a D:/pmsp)
 """
 import collections, contextlib, msvcrt, os, pathlib, re, subprocess, sys, time
@@ -103,7 +103,7 @@ def projeto(nome_vaga, a):
         subprocess.run(["git", *g], cwd=copia, env=amb, check=True)
     if not (copia / "jogo/.godot").exists():
         espelhar(RAIZ / "jogo/.godot", copia / "jogo/.godot")
-    for pasta in ["testes", *so]:
+    for pasta in (["testes", *so] if so else []):
         origem = RAIZ / "jogo" / pasta
         if not origem.is_dir():
             sys.exit(f"--so: não existe a pasta jogo/{pasta}")

@@ -5,7 +5,9 @@ extends "res://testes/caso.gd"
 ## Etapa em EXIGIDAS reprova o teste quando falha. As outras só imprimem PENDENTE e seguem por um atalho,
 ## porque o sistema ainda não chegou. Conforme cada dono entrega, a etapa entra na lista.
 
-const EXIGIDAS := ["acordar", "comer", "dormir", "sair de casa", "entrar no batalhão", "voltar para casa", "salvar e carregar"]
+const EXIGIDAS := ["acordar", "comer", "dormir", "sair de casa", "entrar no batalhão", "farda", "armaria", "preleção",
+	"sair com viatura", "embarcar", "desembarcar", "encerrar turno", "tirar a farda", "sair do batalhão",
+	"roubados do dia", "consultar placa", "estado salvo", "voltar para casa", "salvar e carregar"]
 ## Palavras que encerram um menu; evitadas na escolha normal, usadas quando o menu se repete demais.
 const SAIDAS := ["cancelar", "voltar", "sair", "fechar", "nada", "agora não", "deixar"]
 const VAGA := 91
@@ -70,6 +72,7 @@ func teste_ciclo_completo() -> void:
 	if Relogio.minutos < fim:
 		Relogio.avancar(fim - Relogio.minutos)
 	await _controle_volta("avançar até o fim do turno")
+	await _levar_viatura_ao_patio()
 	await _entrar("batalhao", "voltar ao batalhão")
 	preferir(["encerrar", "passar o serviço", "devolver", "entregar", "assinar", "pronto", "confirmar"])
 	var livre := func() -> bool: return not Quartel.em_servico
@@ -123,7 +126,7 @@ func _sair_do_interior(nome: String) -> void:
 	var porta: Node = null
 	for n in _interativos(Jogo.principal.interior):
 		var t: String = n.texto_interacao(Jogo.jogador).to_lower()
-		if t.begins_with("sair") or t.contains("rua"):
+		if t.begins_with("sair") and not t.contains("viatura"):
 			porta = n
 			break
 	if porta != null:
@@ -160,9 +163,19 @@ func _embarcar() -> void:
 		etapa("embarcar", false, "não há viatura no pátio")
 		return
 	if Jogo.jogador.veiculo == null:
-		v.entrar(Jogo.jogador, "motorista" if Carreira.pode_dirigir_viatura() else "passageiro")
+		v.entrar(Jogo.jogador, Quartel.assento_do_jogador())
 	etapa("embarcar", await ate(func(): return Jogo.jogador.veiculo == v, 10.0), "jogador.veiculo é a viatura")
 	await _controle_volta("embarcar")
+
+
+## Atalho do teste: a viagem de volta já é coberta por teste_veiculos.
+func _levar_viatura_ao_patio() -> void:
+	var v := _viatura()
+	if v == null:
+		return
+	var vaga := Dados.vetor(Dados.lugar("batalhao").patio.vagas[0])
+	v.teleportar(Transform3D(Basis.IDENTITY, vaga + Vector3.UP * 0.3))
+	await quadros(30)
 
 
 func _desembarcar() -> void:
@@ -226,12 +239,36 @@ func _salvar_e_carregar() -> void:
 	igual(Mundo.interior_atual, "casa", "lugar depois de carregar")
 	for s in ["Vida", "Carreira", "Quartel", "Combate", "Veiculos", "Copom", "Ocorrencias", "Operacoes"]:
 		for chave in antes.sistemas[s]:
-			etapa("estado salvo", JSON.stringify(depois.sistemas[s].get(chave)) == JSON.stringify(antes.sistemas[s][chave]),
-				"%s.%s volta igual ao carregar" % [s, chave])
+			var a: Variant = antes.sistemas[s][chave]
+			var d: Variant = depois.sistemas[s].get(chave)
+			etapa("estado salvo", _parecido(a, d), "%s.%s volta igual ao carregar: %s" % [s, chave, _diferenca(a, d)])
 	await _controle_volta(nome)
 
 
 # --- Ferramentas
+
+## Igualdade com folga de 0,3 nos números: carro assenta na suspensão, relógio anda um quadro.
+func _parecido(a: Variant, d: Variant) -> bool:
+	if a is Dictionary and d is Dictionary:
+		return a.size() == d.size() and a.keys().all(func(k: Variant) -> bool: return d.has(k) and _parecido(a[k], d[k]))
+	if a is Array and d is Array:
+		return a.size() == d.size() and range(a.size()).all(func(i: int) -> bool: return _parecido(a[i], d[i]))
+	if a is float and d is float:
+		return absf(a - d) <= 0.3 or (absf(a) <= PI + 0.01 and absf(angle_difference(a, d)) <= 0.01) # giro: PI = -PI
+	return typeof(a) == typeof(d) and a == d
+
+
+func _diferenca(a: Variant, d: Variant) -> String:
+	if a is Dictionary and d is Dictionary:
+		for k in a:
+			if not d.has(k) or not _parecido(a[k], d[k]):
+				return "%s.%s" % [k, _diferenca(a[k], d.get(k))]
+	if a is Array and d is Array and a.size() == d.size():
+		for i in a.size():
+			if not _parecido(a[i], d[i]):
+				return "[%d]%s" % [i, _diferenca(a[i], d[i])]
+	return " era %s, veio %s" % [str(a).left(80), str(d).left(80)]
+
 
 ## Vai até o ponto do interior, aperta E e espera a condição.
 func usar(ponto: String, condicao: Callable, segundos: float = 30.0) -> bool:
@@ -268,10 +305,7 @@ func _mais_perto(lista: Array, pos: Vector3, raio: float) -> Node:
 
 
 func _viatura() -> Node3D:
-	for v in get_tree().get_nodes_in_group("veiculo"):
-		if String(v.ficha.get("modelo", "")).begins_with("viatura") and not v.is_queued_for_deletion():
-			return v
-	return null
+	return Quartel.viatura
 
 
 ## Trava esquecida ou painel aberto deixa o jogador preso: é sempre defeito, nunca pendência.
