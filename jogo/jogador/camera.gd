@@ -88,11 +88,15 @@ func olhos(pe: Vector3, e: Dictionary) -> Vector3:
 func atualizar_veiculo(delta: float, veiculo: Node3D, assento: Transform3D, em_primeira: bool, ignorar: Array[RID]) -> void:
 	var tv := veiculo.get_global_transform_interpolated()
 	var rumo := atan2(tv.basis.z.x, tv.basis.z.z)
+	var moto: bool = veiculo.has_method("eh_moto") and veiculo.eh_moto()
+	# Repouso da 1ª pessoa: no carro olha um pouco para baixo (volante e mãos no quadro);
+	# na moto o tronco vem à frente, e baixar mais mostraria a gola por dentro.
+	var repouso := (-0.10 if moto else -0.20) if em_primeira else -0.13
 	if not _no_carro:
 		_no_carro = true
 		_rumo_carro = rumo
 		giro = rumo
-		incl = -0.12
+		incl = repouso
 		_dist = 1.5
 		_aperto = 0.0
 	_sem_mouse += delta
@@ -103,10 +107,12 @@ func atualizar_veiculo(delta: float, veiculo: Node3D, assento: Transform3D, em_p
 	var kmh: float = veiculo.velocidade_kmh() if veiculo.has_method("velocidade_kmh") else 0.0
 	giro += wrapf(rumo - _rumo_carro, -PI, PI) * t
 	_rumo_carro = rumo
-	if _sem_mouse > 1.2 and kmh > 6.0:
+	if t > 0.0 and t < 1.0:
+		incl = lerpf(incl, repouso, 1.0 - exp(-delta * 16.0))
+	elif _sem_mouse > 1.2 and kmh > 6.0:
 		var f := 1.0 - exp(-delta * lerpf(2.4, 5.0, t))
 		giro += wrapf(rumo - giro, -PI, PI) * f
-		incl = lerpf(incl, -0.10 if em_primeira else -0.13, f * 0.6)
+		incl = lerpf(incl, repouso, f * 0.6)
 	giro = wrapf(giro, -PI, PI)
 	if t > 0.5:
 		giro = rumo + clampf(wrapf(giro - rumo, -PI, PI), -2.2, 2.2)
@@ -123,7 +129,7 @@ func atualizar_veiculo(delta: float, veiculo: Node3D, assento: Transform3D, em_p
 	fora += subida * _livre(fora, subida, ignorar, 1)
 	# Na 1ª pessoa a visão balança com o carro.
 	var inclinacao := tv.basis * Basis(Vector3.UP, rumo).inverse()
-	var olho := assento * Vector3(0, 0.70, -0.04) + b * Vector3(0, 0.0, -0.09)
+	var olho := assento * Vector3(0, 0.70, -0.04 if moto else 0.02) + b * Vector3(0, 0.0, -0.09)
 	var vista := b * Basis(Vector3.RIGHT, -0.42 * _aperto)
 	global_transform = Transform3D(vista.slerp((inclinacao * b).orthonormalized(), t), fora.lerp(olho, t))
 	_abrir(lerpf(64.0, 72.0, t) + clampf(kmh / 100.0, 0.0, 1.0) * 6.0, delta)
