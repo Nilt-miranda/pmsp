@@ -158,7 +158,7 @@ func _trazer_carros(p: Dictionary) -> void:
 		if c == null:
 			continue
 		p.carros.append(c)
-		c.ligar_sirene(p.prioridade >= 2)
+		c.ligar_giroflex(p.prioridade >= 2)
 		c.dirigir_ate(p.pos, {"urgente": p.prioridade >= 3})
 
 
@@ -166,7 +166,7 @@ func _chegar(p: Dictionary) -> void:
 	p.no_local_em = Relogio.minutos
 	var quem: String = Copom.curto(p.viaturas[0])
 	for c in _carros(p):
-		c.ligar_sirene(false)
+		c.apagar_emergencia()
 	if Copom.posicao_jogador().distance_to(p.pos) > 60.0:
 		p.estado = "perdido"
 		if p.canal == "radio":
@@ -194,6 +194,8 @@ func _desembarcar(p: Dictionary) -> void:
 		var pm: Node3D = Populacao.criar({"papel": "policial", "temperamento": "calmo", "idade": randi_range(24, 46)}, onde, "copom")
 		if pm:
 			p.pms.append(pm)
+			pm.distancia_seguir = 4.0 + i * 0.7
+			pm.lado_seguir = signf(lado)
 			pm.seguir(Jogo.jogador)
 
 

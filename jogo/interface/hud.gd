@@ -308,6 +308,8 @@ func _novo_aviso(a: Dictionary) -> void:
 	p.modulate.a = 0.0
 	_avisos.add_child(p)
 	create_tween().tween_property(p, "modulate:a", 1.0, 0.18)
+	if not radio:
+		Interface.som("notificacao_ruim" if a.tipo == "ruim" else "notificacao")
 
 
 func _process(delta: float) -> void:

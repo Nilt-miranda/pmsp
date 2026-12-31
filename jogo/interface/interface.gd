@@ -92,6 +92,8 @@ func _process(_delta: float) -> void:
 		_estado_antes = Jogo.estado
 	_hud.visible = _tela == null and Jogo.estado != Jogo.Estado.MENU and Jogo.estado != Jogo.Estado.FIM
 	_hud.mostrar_partes(not is_instance_valid(_painel))
+	# Pergunta feita no meio de uma transição aparece por cima do escuro, senão ninguém responderia.
+	_escolha.z_index = 20 if _transicoes > 0 else 0
 	var solto := painel_aberto() or Jogo.estado != Jogo.Estado.JOGANDO
 	if not em_teste:
 		var modo := Input.MOUSE_MODE_VISIBLE if solto else Input.MOUSE_MODE_CAPTURED
@@ -115,7 +117,7 @@ func _input(evento: InputEvent) -> void:
 	var tecla := evento as InputEventKey
 	if tecla == null or not tecla.pressed:
 		return
-	if _cortina.visible and _transicoes > 0:
+	if _cortina.visible and _transicoes > 0 and not _escolha.ativa:
 		get_viewport().set_input_as_handled()
 		return
 	var foco := get_viewport().gui_get_focus_owner()
@@ -127,7 +129,7 @@ func _input(evento: InputEvent) -> void:
 		return
 	if escrevendo:
 		return
-	if (_tela or _escolha.ativa or is_instance_valid(_painel)) and _navegar(tecla):
+	if painel_aberto() and foco != null and _navegar(tecla):
 		get_viewport().set_input_as_handled()
 		return
 	if tecla.echo or _tela:
@@ -149,6 +151,13 @@ func _input(evento: InputEvent) -> void:
 			fechar_painel()
 		else:
 			abrir_proprio(id)
+
+
+## Abre o celular, já num aplicativo se `app` for um id registrado.
+func abrir_celular(app: String = "") -> void:
+	abrir_proprio("celular")
+	if _apps.has(app):
+		_painel._abrir(app)
 
 
 func _atalho(tecla: InputEventKey) -> String:
@@ -250,9 +259,14 @@ func _fechar_tela() -> void:
 	_tela = null
 
 
+var _pausou_preso := false
+
+
 func pausar() -> void:
 	if Jogo.estado != Jogo.Estado.JOGANDO or _transicoes > 0:
 		return
+	# Alguém prendeu o jogador (luta, embarque, conversa): salvar no meio disso não volta direito.
+	_pausou_preso = not Jogo.controle_livre()
 	Jogo.pausar(true)
 	_mostrar_tela(load("res://interface/telas/pausa.gd").new())
 
@@ -262,6 +276,8 @@ func despausar() -> void:
 	Jogo.pausar(false)
 	if _escolha.ativa:
 		_escolha.focar()
+	elif is_instance_valid(_painel):
+		focar_primeiro(_painel)
 
 
 ## Tira da tela tudo o que é da partida anterior.
@@ -276,7 +292,7 @@ func comecar_jogo(nome: String) -> void:
 	await transicao(func() -> void:
 		_fechar_tela()
 		_zerar()
-		await Jogo.novo_jogo(nome), "Rádio-relógio, 05:30")
+		await Jogo.novo_jogo(nome), "Terça-feira, 05:30")
 
 
 func carregar_vaga(vaga: int) -> void:
@@ -285,12 +301,15 @@ func carregar_vaga(vaga: int) -> void:
 		return
 	await transicao(func() -> void:
 		var tela := _tela
+		var objetivo := texto_objetivo()
+		var destino: Variant = _hud.destino
 		_zerar()
 		if await Jogo.carregar_jogo(vaga):
 			if _tela == tela:
 				_fechar_tela()
 		else:
 			som("ui_erro")
+			definir_objetivo(objetivo, destino)
 			tela.conferir_antes("Não deu para abrir", "O arquivo da vaga %d está danificado ou é de outra versão." % vaga, "Entendi", tela.voltar), "")
 	prefs.aplicar_jogo(get_window())
 
@@ -601,6 +620,8 @@ func motivo_sem_salvar() -> String:
 		return "Responda à pergunta antes de salvar."
 	if _transicoes > 0:
 		return "Espere um instante."
+	if Jogo.estado == Jogo.Estado.PAUSADO and _pausou_preso:
+		return "Termine o que está fazendo antes de salvar."
 	for id in _bloqueios:
 		if _bloqueios[id].is_valid():
 			var m := str(_bloqueios[id].call())

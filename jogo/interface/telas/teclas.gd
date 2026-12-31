@@ -3,8 +3,8 @@ extends RefCounted
 
 const Estilo := preload("res://interface/estilo.gd")
 const GRUPOS := {
-	"A pé": [["mover_frente mover_esquerda mover_tras mover_direita", "Andar"], ["correr", "Correr"], ["pular", "Pular"], ["agachar", "Agachar"],
-		["interagir", "Usar, entrar, pegar"], ["alternar_camera", "Trocar a câmera"]],
+	"A pé": [["mover_frente mover_esquerda mover_tras mover_direita", "Andar"], ["correr", "Segurar: correr. Toque: andar ou trotar"], ["pular", "Pular"], ["agachar", "Agachar e levantar"],
+		["interagir", "Usar, entrar, pegar"], ["alternar_camera", "Câmera de fora ou dos olhos"]],
 	"Serviço": [["radio", "Rádio"], ["abordar", "Abordar"], ["equipe", "Falar com a equipe"], ["arma_1", "Pistola"], ["arma_2", "Fuzil"],
 		["guardar_arma", "Guardar a arma"], ["recarregar", "Recarregar"], ["mirar", "Mirar"], ["atirar", "Atirar"]],
 	"Viatura": [["sirene", "Sirene e giroflex"], ["farol", "Farol"], ["buzina", "Buzina"]],

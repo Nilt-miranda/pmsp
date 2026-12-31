@@ -31,6 +31,7 @@ static func montar(corpo: VBoxContainer) -> void:
 	_marca(corpo, "Inverter o eixo vertical", "inverter_y")
 	_secao(corpo, "Jogo")
 	_lista(corpo, "Duração do dia", "tempo", ["96 minutos", "48 minutos", "32 minutos"])
+	_marca(corpo, "Rádio completo: escolher cada fala e código Q", "radio_completo")
 
 
 static func _secao(c: VBoxContainer, nome: String) -> void:

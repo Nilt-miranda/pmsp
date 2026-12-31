@@ -8,7 +8,7 @@ const BUSES := {"vol_geral": "Master", "vol_efeitos": "Efeitos", "vol_ambiente":
 const PADRAO := {
 	"qualidade": 1, "resolucao": -1, "tela_cheia": true, "vsync": true,
 	"vol_geral": 0.8, "vol_efeitos": 1.0, "vol_ambiente": 0.8, "vol_radio": 0.9,
-	"sensibilidade": 1.0, "inverter_y": false, "texto": 0, "tempo": 1}
+	"sensibilidade": 1.0, "inverter_y": false, "texto": 0, "tempo": 1, "radio_completo": false}
 
 var valores: Dictionary = PADRAO.duplicate()
 
@@ -58,6 +58,7 @@ func aplicar_jogo(janela: Window) -> void:
 	Relogio.escala = TEMPOS[valores.tempo]
 
 
+## "Média" repete o project.godot; "Baixa" e "Alta" mexem em sombra, serrilhado, detalhe e nitidez.
 ## Resolução escolhida: na janela é o tamanho dela; em tela cheia é a resolução em que o 3D é desenhado.
 func aplicar_video(janela: Window, mexer_janela: bool) -> void:
 	var q: int = valores.qualidade
@@ -80,7 +81,7 @@ func aplicar_video(janela: Window, mexer_janela: bool) -> void:
 	janela.mesh_lod_threshold = [4.0, 2.0, 1.0][q]
 	janela.positional_shadow_atlas_size = [1024, 2048, 4096][q]
 	janela.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_16X][q]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][q], q < 2)
-	var filtro: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q]
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][q], true)
+	var filtro: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q]
 	RenderingServer.directional_soft_shadow_filter_set_quality(filtro)
 	RenderingServer.positional_soft_shadow_filter_set_quality(filtro)

@@ -2,6 +2,8 @@ extends Node
 ## CONTRATO do agente `copom`: rádio, códigos Q, consulta de placa, apoio, despacho.
 ## despachar, consultar_placa e consultar_pessoa são corrotinas: chame com await.
 ## prioridade: 1 = pode esperar, 2 = normal, 3 = urgente.
+## Modo simples (padrão): o jogador decide O QUE fazer e o policial fala certo sozinho. O modo completo, com a escolha
+## de cada fala e código Q, liga nas opções ("radio_completo").
 ## Em teste: `Copom.automatico = true` responde tudo certo na hora, sem tela. Com
 ## Interface.respostas_teste preenchido, cada pergunta do rádio consome um índice e a opção 0 é a certa.
 
@@ -69,7 +71,7 @@ func _ready() -> void:
 	Eventos.servico_encerrado.connect(func(_resumo: Dictionary) -> void: _interromper())
 	Eventos.ocorrencia_criada.connect(efetivo.registrar_crime)
 	Eventos.ocorrencia_aceita.connect(func(_oc: Dictionary) -> void: _chegada_informada = true; _encerrada_pendente = false)
-	Eventos.ocorrencia_chegada.connect(func(_oc: Dictionary) -> void: _chegada_informada = automatico)
+	Eventos.ocorrencia_chegada.connect(_ao_chegar_ocorrencia)
 	Eventos.ocorrencia_encerrada.connect(_ao_encerrar_ocorrencia)
 	Relogio.dia_passou.connect(efetivo.virar_dia)
 	Relogio.minuto_passou.connect(func(m: int) -> void: if m % 30 == 0: efetivo.contar_fundo())
@@ -336,6 +338,11 @@ func _testando() -> bool:
 	return not Interface.respostas_teste.is_empty() or Interface.responder_teste.is_valid()
 
 
+## Modo simples: nada de prova de código Q.
+func simples() -> bool:
+	return not _testando() and not Interface.opcao("radio_completo")
+
+
 func _errar(tipo: String, sonoro: bool = true) -> void:
 	var pontos: int = DESCONTO[tipo]
 	nota = maxi(0, nota - pontos)
@@ -353,6 +360,11 @@ func _errar(tipo: String, sonoro: bool = true) -> void:
 ## tipo: "certa", "errada", "fixa", "tempo", "cancelou".
 func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, cancelavel: bool, destaque: String = "") -> Dictionary:
 	var lista := [{"tipo": "certa", "t": certa}]
+	if simples():
+		if fixas.is_empty():
+			await _esperar(0.7, _geracao)
+			return lista[0]
+		erradas = []
 	for e in erradas:
 		lista.append({"tipo": "errada", "t": e.t, "dados": e})
 	if not _testando():
@@ -364,7 +376,7 @@ func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, can
 	var letras := 0
 	for t in textos:
 		letras += t.length()
-	var segundos: float = [13.0, 10.0, 8.0, 6.5][nivel()] + letras / 32.0 + Vida.atributo("comunicacao") / 25.0
+	var segundos: float = 30.0 if simples() else [13.0, 10.0, 8.0, 6.5][nivel()] + letras / 32.0 + Vida.atributo("comunicacao") / 25.0
 	var i := await _responder(titulo, textos, segundos, cancelavel, destaque)
 	if i < 0:
 		return {"tipo": "tempo" if i == Radio.TEMPO else "cancelou"}
@@ -517,7 +529,8 @@ func _motivo_procede(id: String, oc: Dictionary) -> bool:
 func _menu(g: int) -> void:
 	var falou := false
 	while g == _geracao:
-		var itens := ["encerrar" if _contato > 0.0 else "chamar", "qth", "apoio", "placa", "situacao"]
+		var itens := ["situacao", "apoio", "placa", "qth"] if simples() \
+			else ["encerrar" if _contato > 0.0 else "chamar", "qth", "apoio", "placa", "situacao"]
 		if apoio.tem_ativo():
 			itens.append("dispensar")
 		var nomes: Dictionary = _d().menu
@@ -527,7 +540,7 @@ func _menu(g: int) -> void:
 		if g != _geracao:
 			return
 		if i < 0 or i >= itens.size():
-			if falou and _contato > 0.0 and not _interrompido:
+			if falou and _contato > 0.0 and not _interrompido and not simples():
 				_errar("chamada")
 				na_rede("COPOM", "largou")
 				await _radio.pausa(1.6)
@@ -544,7 +557,11 @@ func _menu(g: int) -> void:
 				break
 			falou = r != "cancelou"
 			continue
-		if _contato <= 0.0:
+		if _contato <= 0.0 and simples():
+			await _garantir_contato(g)
+			if g != _geracao:
+				return
+		elif _contato <= 0.0:
 			# Entrou direto no assunto, sem chamar.
 			Audio.tocar("radio_abre")
 			transmitir(vtr(), _formatar(str(_d().jogador.sem_qap.get(item, "COPOM, {vtr}."))))
@@ -945,12 +962,21 @@ func em_conversa() -> bool:
 	return _ocupado
 
 
+## No modo simples o próprio policial avisa a chegada, sem abrir a tela do rádio.
+func _ao_chegar_ocorrencia(_oc: Dictionary) -> void:
+	_chegada_informada = automatico or simples()
+	if simples() and not _ocupado:
+		transmitir(vtr(), _formatar(str(_d().falas.no_local.certas[0])))
+
+
 func _ao_encerrar_ocorrencia(_oc: Dictionary, _resultado: Dictionary) -> void:
 	if not Quartel.em_servico:
 		return
 	_encerrada_pendente = not automatico
 	if not _chegada_informada:
 		_chegada_informada = true
+		if simples():
+			return
 		_errar("situacao", false)
 		na_rede("COPOM", "chegada_omitida")
 
