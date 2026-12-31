@@ -83,6 +83,10 @@ static func achados_pessoa(ficha: Dictionary) -> Array[Dictionary]:
 	var armado: String = ficha.get("armado", "")
 	if armado != "":
 		lista.append({"id": armado, "nome": d.armas.get(armado, armado), "ilicito": true, "gravidade": "crime"})
+	# Arma que a pessoa largou ao se render ou cair continua sendo dela.
+	var largada: String = ficha.get("arma_largada", "")
+	if largada != "" and largada != armado:
+		lista.append({"id": largada, "nome": d.armas.get(largada, largada), "ilicito": true, "gravidade": "crime"})
 	for i in ficha.get("itens", []):
 		var a := _achado(i, d)
 		if not lista.any(func(x: Dictionary) -> bool: return x.nome == a.nome):

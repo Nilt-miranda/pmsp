@@ -20,17 +20,22 @@ var _placas := {}
 func _ready() -> void:
 	Eventos.placa_consultada.connect(_ao_consultar_placa)
 	Eventos.jogo_iniciado.connect(func(_novo: bool) -> void: _abandonar())
+	Interface.registrar_bloqueio_salvar("abordagem", func() -> String: return "Termine a abordagem antes de salvar." if em_andamento else "")
 
 
 ## Tecla F com alguém/veículo na mira chama isto. alvo: nó de NPC ou de veículo.
 ## contexto: {"ocorrencia": oc, "motivo": String, "blitz": bool} e, opcionais, "fundada" (há motivo real para busca),
 ##   "autor" (já apontado como autor), "infracao" ("detido"|"autuado"|""), "condutor" (NPC de um veículo já parado).
 ## Devolve {"decisao": "liberado"|"detido"|"autuado"|"fugiu"|"luta", "correto": bool, "excessos": int, "achados": []}
-##   e mais: excessos_lista [{tipo, texto, gravidade}], avaliacao "correta"|"exagerada"|"omissa", explicacao, reclamacao,
-##   tratamento 0..100, motivo, observado, provas, medidas, bairro, a_paisana, blitz, condutor, desembarcou, veiculo.
+##   e mais: excessos_lista [{tipo, texto, gravidade}] (com "ja_punido": true quando o Combate já puniu), avaliacao
+##   "correta"|"exagerada"|"omissa", explicacao, reclamacao, tratamento 0..100, motivo, observado, provas, medidas, bairro,
+##   a_paisana, blitz, condutor, desembarcou, veiculo.
 ## "cancelada": true = não houve abordagem (desistiu, só observou, chamou o 190); nesse caso nenhum sinal é emitido.
 func abordar(alvo: Node3D, contexto: Dictionary = {}) -> Dictionary:
 	if em_andamento or not is_instance_valid(alvo) or not is_instance_valid(Jogo.jogador) or Jogo.estado != Jogo.Estado.JOGANDO:
+		return _cancelada()
+	if Combate.has_method("em_cena_refem") and Combate.call("em_cena_refem", alvo):
+		await Combate.call("negociar")
 		return _cancelada()
 	var c := _completar(alvo, contexto)
 	var s := Sessao.new(alvo, c, self)
@@ -85,10 +90,32 @@ func _encaminhar_preso(r: Dictionary, contexto: Dictionary) -> void:
 	var preso: Variant = r.get("condutor")
 	if not is_instance_valid(preso) or not Ocorrencias.has_method("conduzir_ao_dp"):
 		return
-	var provas: Array = r.provas
+	var opcoes := {}
+	if r.provas.has("veículo produto de crime"):
+		opcoes.placa = r.veiculo.get("placa", "")
 	var objetos: Array = r.achados.filter(func(a: Dictionary) -> bool: return a.ilicito).map(func(a: Dictionary) -> String: return a.nome)
-	Ocorrencias.call_deferred("conduzir_ao_dp", preso, str(provas[0]).capitalize() if not provas.is_empty() else "Averiguação",
-		r.explicacao, {"objetos": objetos})
+	opcoes.objetos = objetos
+	Ocorrencias.call_deferred("conduzir_ao_dp", preso, _natureza(r), "%s Motivo da abordagem: %s." % [r.explicacao, r.motivo.to_lower()], opcoes)
+
+
+## Nome do crime para o BO, do mais grave para o mais leve.
+func _natureza(r: Dictionary) -> String:
+	var ids: Array = r.achados.map(func(a: Dictionary) -> String: return a.id)
+	if r.provas.has("mandado de prisão"):
+		return "captura de procurado"
+	if ids.has("revolver") or ids.has("pistola"):
+		return "porte ilegal de arma"
+	if ids.has("porcoes_venda"):
+		return "tráfico de drogas"
+	if r.provas.has("veículo produto de crime") or ids.has("celular_roubado") or ids.has("objeto_furtado"):
+		return "receptação"
+	if r.provas.has("identificação adulterada"):
+		return "adulteração de veículo"
+	if ids.has("documento_falso"):
+		return "uso de documento falso"
+	if r.provas.has("resistência"):
+		return "resistência"
+	return "averiguação de pessoa" if r.provas.is_empty() else str(r.provas[0])
 
 
 func _ao_consultar_placa(placa: String, resultado: Dictionary) -> void:

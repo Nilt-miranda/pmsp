@@ -169,6 +169,7 @@ func _preparar_conversa() -> void:
 	_conversa = Conversa.new(_ficha, amb, fatos, _rng, _ficha_carro)
 	_dono.lembrar(chave, fatos.size())
 	_marcas = _marcadores()
+	_rotular()
 
 
 func _marcadores() -> Dictionary:
@@ -261,6 +262,17 @@ func _aproximar() -> void:
 		_pessoa.mandar_parar(Jogo.jogador)
 		_pessoa.ficha["reacao_forcada"] = ""
 	_pessoa.olhar_para(Jogo.jogador.global_position)
+	_olhar_para_ele()
+
+
+## O corpo do abordado é a informação: o jogador precisa estar olhando para ele quando o menu abre.
+func _olhar_para_ele() -> void:
+	var foco: Node3D = _pessoa if _pessoa and not _conversa.no_carro else _alvo
+	var ponto: Vector3 = foco.global_position + Vector3.UP * 1.4
+	var m: Dictionary = Jogo.jogador.mira()
+	var plano := Vector3(1, 0, 1)
+	if (m.direcao * plano).angle_to((ponto - m.origem) * plano) > 0.2:
+		Jogo.jogador.virar_para(ponto)
 
 
 func _titulo() -> String:
@@ -268,6 +280,14 @@ func _titulo() -> String:
 		return str(_ficha.get("nome", ""))
 	var idade := int(round(float(_ficha.get("idade", 30)) / 5.0) * 5)
 	return "%s, uns %d anos" % ["Mulher" if _ficha.get("genero", "m") == "f" else "Homem", idade]
+
+
+## Enquanto não se identificar, a legenda da fala não entrega o nome.
+func _rotular() -> void:
+	if _conversa.identificacao in ["documento", "nome"]:
+		_ficha.erase("rotulo")
+	else:
+		_ficha["rotulo"] = "Mulher" if _ficha.get("genero", "m") == "f" else "Homem"
 
 
 func _descricao_inicial() -> String:
@@ -294,6 +314,7 @@ func _veiculo_todo() -> String:
 		return await _estacionado()
 	_preparar_conversa()
 	_parou = true
+	_olhar_para_ele()
 	var o := await _perguntar(_titulo_carro(), _descricao_inicial(), [
 		{"id": "calmo", "texto": "Cumprimentar e se apresentar", "dica": "Abre conversa. Leva mais tempo."},
 		{"id": "firme", "texto": "Falar direto o que precisa", "dica": "Claro e sem grito."},
@@ -423,6 +444,8 @@ func _laco() -> String:
 
 
 func _texto_do_momento() -> String:
+	_olhar_para_ele()
+	_rotular()
 	var p := _conversa.postura()
 	if _pessoa:
 		_pessoa.animar(p.anim)
@@ -468,7 +491,7 @@ func _opcoes() -> Array:
 	if c.no_carro:
 		ops.append({"id": "descer", "texto": "Mandar descer"})
 	else:
-		ops.append({"id": "posicionar", "texto": "Mandar virar, mãos na cabeça", "dica": "Mais seguro para todos. Constrange quem não deve nada.",
+		ops.append({"id": "posicionar", "texto": "Mandar virar, mãos na cabeça", "dica": "Mais seguro. Constrange quem não deve nada.",
 			"bloqueada": "" if not c.posicionado else "Já está em posição."})
 		ops.append({"id": "busca", "texto": "Busca pessoal", "dica": _dica_busca(), "bloqueada": "" if not c.revistado else "Já revistou."})
 	if not _veiculo:
@@ -678,6 +701,7 @@ func _busca() -> String:
 	_ele_diz({"crime": "achado_crime", "infracao": "achado_infracao"}.get(Fatos.pior(novos), "busca_limpa"))
 	# O que foi encontrado sai da mão da pessoa: desarmada a partir daqui.
 	if _ficha.get("armado", "") != "":
+		_ficha["arma_largada"] = _ficha["armado"]
 		_ficha["armado"] = ""
 	return ""
 
@@ -904,9 +928,15 @@ func _apos_reacao(evento: String, ja_agiu: bool) -> String:
 			if not vale():
 				return "interrompida"
 	Jogo.destravar("abordagem")
+	var luta_antes: Variant = Combate.get("ultima_luta")
 	var desfecho := await _acompanhar()
 	if not vale():
 		return "interrompida"
+	var luta: Variant = Combate.get("ultima_luta")
+	if luta is Dictionary and not is_same(luta, luta_antes) and int(luta.get("excesso", 0)) > 0:
+		_conversa.excesso_na_luta()
+	if desfecho in ["abatido", "jogador_caiu"]:
+		_conversa.recolher_arma()
 	if _ficha.get("arma_na_mao", false):
 		_ficha["arma_na_mao"] = false
 	Jogo.travar("abordagem")
@@ -955,6 +985,7 @@ func _arma_na_mao(ja_agiu: bool) -> bool:
 	if not ja_agiu and _rng.randf() < chance:
 		_ficha["arma_na_mao"] = false
 		_ficha["armado"] = ""
+		_ficha["arma_largada"] = arma
 		_ele_diz("larga")
 		_pessoa.render()
 		await _esperar(0.8)
@@ -1029,6 +1060,7 @@ func _fechar(decisao: String) -> Dictionary:
 		"a_paisana": _paisana != "", "blitz": _blitz, "desembarcou": _desembarcou, "apoio": _apoio,
 		"condutor": _pessoa if _pessoa and is_instance_valid(_pessoa) else null,
 		"veiculo": {"placa": _ficha_carro.get("placa", ""), "medidas": r.medidas} if _veiculo else {}}, true)
+	_ficha.erase("rotulo")
 	if vale() and not interrompida:
 		if not sem_conversa:
 			_ultimas_palavras(r)

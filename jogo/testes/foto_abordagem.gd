@@ -17,8 +17,10 @@ func preparar(_raiz: Node) -> void:
 			"cor": "prata", "ano": 2018, "situacao": "regular", "resposta": "obedeceu", "sinais": ["farol_apagado"], "condutor": f})
 		alvo.tem_condutor = true
 	else:
-		alvo = Populacao.criar(f, j.global_position + Vector3(0, 0, -2.4), "foto")
+		alvo = Populacao.criar(f, j.global_position + Vector3(2.4, 0, 0), "foto")
 	await _quadros(20)
+	j.virar_para(alvo.global_position + Vector3.UP * 1.4)
+	await _quadros(5)
 	Abordagem.abordar(alvo)
 	for escolha in ["Cumprimentar", "motivo", "Olhava"]:
 		await get_tree().create_timer(2.5).timeout

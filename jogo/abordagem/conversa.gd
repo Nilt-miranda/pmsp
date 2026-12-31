@@ -519,8 +519,10 @@ func revistar_carro() -> Array[Dictionary]:
 
 
 func _somar_achados(novos: Array[Dictionary]) -> void:
-	achados.append_array(novos)
 	for a in novos:
+		if achados.any(func(x: Dictionary) -> bool: return x.nome == a.nome):
+			continue
+		achados.append(a)
 		if a.gravidade == "crime":
 			provas.crime.append(a.nome)
 		elif a.gravidade == "infracao":
@@ -601,6 +603,21 @@ func conter(como: String) -> void:
 		_infracao("desobediência")
 	else:
 		provas.crime.append("resistência" if como == "luta" else "ameaça com arma")
+	recolher_arma()
+
+
+## Arma largada no chão é recolhida na hora, sem depender de busca.
+func recolher_arma() -> void:
+	if ficha.get("arma_largada", "") != "":
+		_somar_achados(Fatos.achados_pessoa(ficha).filter(func(a: Dictionary) -> bool: return a.id == ficha.arma_largada))
+
+
+## O Combate já puniu este excesso; aqui ele só entra no relatório.
+func excesso_na_luta() -> void:
+	_excesso("forca_demais", "grave")
+	for e in excessos:
+		if e.tipo == "forca_demais":
+			e.ja_punido = true
 
 
 # --- Reação ---
