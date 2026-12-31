@@ -1,0 +1,120 @@
+extends "res://interface/folha.gd"
+## Folha do boletim de ocorrência. Só desenha os campos de bo.gd e devolve as marcações em `assinado`.
+
+signal assinado(respostas: Dictionary)
+signal guardado(respostas: Dictionary)
+
+const LARGURA := 1240.0
+const COLUNA_ROTULO := 270.0
+
+var _campos: Array
+var _marcas := {} ## id do campo -> [CheckBox]
+var _aviso: Label
+var _botao: Button
+
+
+## cabecalho: {"numero", "local", "quando", "viatura", "pendencias": [ids], "avisos": [String], "respostas": {}}
+func _init(campos: Array, cabecalho: Dictionary) -> void:
+	super("Boletim de ocorrência", "Polícia Militar do Estado de São Paulo · 57º BPM/M", LARGURA, 780.0)
+	_campos = campos
+	var topo := Estilo.fileira(26)
+	topo.add_child(Estilo.campo("Talão", cabecalho.numero, true))
+	topo.add_child(Estilo.campo("Data e hora", cabecalho.quando, true))
+	topo.add_child(Estilo.campo("Viatura", cabecalho.viatura, true))
+	corpo.add_child(topo)
+	corpo.add_child(Estilo.campo("Local", cabecalho.local))
+	var pendencias: Array = cabecalho.get("pendencias", [])
+	if not pendencias.is_empty():
+		var devolvido := Estilo.fileira(24)
+		devolvido.add_child(Estilo.carimbo("Devolvido"))
+		devolvido.add_child(Estilo.texto("O delegado pediu correção: " + " ".join(cabecalho.avisos), "Alerta", true))
+		corpo.add_child(devolvido)
+	var antes: Dictionary = cabecalho.get("respostas", {})
+	for c in campos:
+		_linha(c, antes.get(c.id, -1), pendencias.has(c.id))
+	_aviso = Estilo.texto("", "Nota", true)
+	rodape.add_child(_aviso)
+	rodape.add_child(Estilo.botao("Terminar depois", _guardar))
+	_botao = Estilo.botao("Assinar", _assinar)
+	rodape.add_child(_botao)
+	_conferir()
+
+
+func _linha(c: Dictionary, valor: Variant, pendente: bool) -> void:
+	corpo.add_child(Estilo.linha())
+	var f := Estilo.fileira(20)
+	var rotulo := Estilo.texto(c.rotulo, "Alerta" if pendente else "Forte", true)
+	rotulo.custom_minimum_size.x = COLUNA_ROTULO
+	rotulo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rotulo.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	f.add_child(rotulo)
+	var longo: bool = c.id == "historico"
+	var caixa: Container
+	if longo:
+		caixa = Estilo.coluna(4)
+	else:
+		caixa = HFlowContainer.new()
+		caixa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		caixa.add_theme_constant_override("h_separation", 26)
+		caixa.add_theme_constant_override("v_separation", 2)
+	f.add_child(caixa)
+	corpo.add_child(f)
+	var grupo := ButtonGroup.new() if c.tipo == "um" else null
+	var marcadas: Array = valor if valor is Array else [valor]
+	_marcas[c.id] = []
+	for i in c.opcoes.size():
+		var b := CheckBox.new()
+		b.text = _maiuscula(c.opcoes[i])
+		if longo:
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.button_group = grupo
+		b.button_pressed = marcadas.any(func(m: Variant) -> bool: return int(m) == i)
+		b.toggled.connect(_conferir.unbind(1))
+		caixa.add_child(b)
+		_marcas[c.id].append(b)
+
+
+static func _maiuscula(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
+
+
+func respostas() -> Dictionary:
+	var r := {}
+	for c in _campos:
+		var lista: Array = []
+		for i in _marcas[c.id].size():
+			if _marcas[c.id][i].button_pressed:
+				lista.append(i)
+		if c.tipo == "varios":
+			r[c.id] = lista
+		else:
+			r[c.id] = lista[0] if not lista.is_empty() else -1
+	return r
+
+
+func _faltando() -> int:
+	var r := respostas()
+	var n := 0
+	for c in _campos:
+		if c.tipo == "um" and int(r[c.id]) < 0:
+			n += 1
+	return n
+
+
+func _conferir() -> void:
+	if _botao == null:
+		return
+	var n := _faltando()
+	_botao.disabled = n > 0
+	_aviso.text = "Você responde pelo que assina." if n == 0 else "Falta preencher %d %s." % [n, "campo" if n == 1 else "campos"]
+
+
+func _assinar() -> void:
+	if _faltando() == 0:
+		assinado.emit(respostas())
+
+
+func _guardar() -> void:
+	guardado.emit(respostas())
