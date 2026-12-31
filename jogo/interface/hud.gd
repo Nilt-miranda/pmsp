@@ -129,6 +129,11 @@ func _init() -> void:
 	add_child(_avisos)
 
 
+## Os avisos moram numa camada acima dos painéis: folha larga não cobre o texto deles.
+func por_avisos_em(camada: Control) -> void:
+	_avisos.reparent(camada, false)
+
+
 func _visor_pequeno() -> StyleBox:
 	var c: StyleBox = Estilo.tema().get_stylebox("panel", "Visor").duplicate()
 	c.margens(14, 7)
@@ -309,9 +314,16 @@ func _novo_aviso(a: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
-	while not _fila.is_empty() and _avisos.get_child_count() < MAX_AVISOS:
+	_avisos.visible = is_visible_in_tree()
+	# Com folha ou pergunta aberta, um aviso por vez: aparece por cima sem tapar a leitura. Os outros esperam.
+	var maximo := 1 if Interface.painel_aberto() else MAX_AVISOS
+	while not _fila.is_empty() and _avisos.get_child_count() < maximo:
 		_novo_aviso(_fila.pop_front())
 	for p in _avisos.get_children() + _legendas.get_children():
+		if p.get_parent() == _avisos:
+			p.visible = p.get_index() < maximo
+			if not p.visible:
+				continue
 		if p.get_meta("saindo", false):
 			continue
 		var r := float(p.get_meta("resta")) - delta

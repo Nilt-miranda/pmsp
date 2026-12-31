@@ -267,3 +267,9 @@ func _operacao() -> void:
 	p._titulo.text = "Risco para terceiros: médio"
 	p._linhas.text = "muita gente na calçada\nCerco a caminho"
 	p._teclas.text = "1 passar QTH   2 pedir cerco   3 interromper"
+
+
+func _aviso_folha() -> void:
+	Interface.abrir_painel(Interface.folha("Boletim de ocorrência", "Polícia Militar do Estado de São Paulo · 57º BPM/M", 1640.0, 900.0))
+	Interface.notificar("O BO voltou para correção. O que não bate com a caderneta está em vermelho.", "ruim")
+	Interface.notificar("Este espera a vez.")

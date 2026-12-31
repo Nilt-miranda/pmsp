@@ -157,6 +157,28 @@ func teste_avisos_em_fila_sem_repetir() -> void:
 	igual(Interface._hud._fila.size(), 2, "dois esperando")
 
 
+func teste_aviso_por_cima_da_folha_larga() -> void:
+	await iniciar_partida()
+	Interface._hud.limpar()
+	for i in 3:
+		Interface.notificar("Aviso %d" % i)
+	await quadros(3)
+	Interface.abrir_painel(Interface.folha("Larga", "", 1700.0, 900.0))
+	Interface.notificar("O BO voltou para correção")
+	await quadros(3)
+	var avisos: Control = Interface._hud._avisos
+	conferir(avisos.is_visible_in_tree(), "aviso visível com a folha aberta")
+	conferir(avisos.get_parent().get_index() > Interface._camada_painel.get_index(), "camada acima da folha")
+	igual(avisos.get_children().filter(func(p: Control) -> bool: return p.visible).size(), 1, "um por vez com folha aberta")
+	conferir(await ate(func() -> bool: return Interface._hud._fila.is_empty() and avisos.get_child_count() == 1 \
+		and avisos.get_child(0).get_meta("texto") == "O BO voltou para correção", 20.0), "os que esperavam aparecem depois")
+	Interface.pausar()
+	await quadros(3)
+	conferir(not avisos.visible, "some no menu de pausa")
+	Interface.despausar()
+	Interface.fechar_painel()
+
+
 func teste_fim_de_jogo_e_menu() -> void:
 	await iniciar_partida()
 	var r := [-9]

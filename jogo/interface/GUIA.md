@@ -17,7 +17,7 @@ var i := await Interface.escolher("Dona Neide", "“Ele quebrou tudo e saiu.”"
 - Devolve -1 se cancelou, se o tempo acabou, se alguém chamou `cancelar_escolha()` ou se a partida acabou. **Sempre trate o -1.**
 - `Interface.escolhendo()` diz se há uma pergunta na tela. `Interface.abrir_celular("id")` abre o celular já no aplicativo registrado.
 - Quem prende o jogador com `Jogo.travar` impede salvar pela pausa até destravar.
-- `notificar(texto, tipo)`: "info", "bom", "ruim", "radio". Uma frase curta. Repetido não duplica.
+- `notificar(texto, tipo)`: "info", "bom", "ruim", "radio". Uma frase curta. Repetido não duplica. Aparece por cima de painel aberto, um por vez; os outros esperam.
 - `legenda(quem, texto, segundos)`: fala de gente. Rádio sai sozinho por `Eventos.radio_transmitido`.
 - `definir_objetivo(texto, destino)`: destino é Vector3 ou Node3D; aparece no HUD (seta), no minimapa (com o caminho) e no guia de ruas.
 - `altura_das_falas()`: pixels da borda de baixo até o topo das falas de agora, para quem desenha embaixo no centro. 0 = nada ali.

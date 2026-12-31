@@ -42,6 +42,7 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	em_teste = OS.get_cmdline_user_args().has("--sem-menu")
+	get_tree().auto_accept_quit = false # o X da janela passa por encerrar(), que solta o som antes
 	prefs.ler()
 	prefs.criar_buses()
 	prefs.aplicar_som()
@@ -53,6 +54,7 @@ func _ready() -> void:
 	_hud = Hud.new()
 	_raiz.add_child(_hud)
 	_camada_painel = _camada(_raiz)
+	_hud.por_avisos_em(_camada(_raiz))
 	_escolha = Escolha.new()
 	_camada(_raiz).add_child(_escolha)
 	_camada_tela = _camada(_raiz)
@@ -109,6 +111,9 @@ func _process(_delta: float) -> void:
 
 
 func _notification(o_que: int) -> void:
+	if o_que == NOTIFICATION_WM_CLOSE_REQUEST:
+		encerrar()
+		return
 	if o_que == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not em_teste:
 		pausar()
 
@@ -329,8 +334,14 @@ func sair_para_menu() -> void:
 		abrir_menu_principal())
 
 
+var _encerrando := false
+
+
 ## Fecha o programa.
 func encerrar() -> void:
+	if _encerrando:
+		return
+	_encerrando = true
 	var audio := sistema("Audio")
 	if audio and audio.has_method("encerrar"):
 		await audio.encerrar()
