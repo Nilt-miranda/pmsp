@@ -136,7 +136,13 @@ static func _placa(raiz: Node3D, corpo: StaticBody3D, mat: Material, r: Rect2, r
 				k.quad(Vector3(e[0].x, 0, e[0].y), Vector3(e[1].x, 0, e[1].y), Vector3(e[1].x, 0.15, e[1].y), Vector3(e[0].x, 0.15, e[0].y), e[2], GUIA_COR, Piso.GUIA)
 		for parte in partes:
 			k.poligono(parte, Planta.ALTURA, miolo[1], miolo[0])
-			col.poligono(parte, Planta.ALTURA, miolo[1], miolo[0])
+			if miolo[0] == Piso.GRAMA:
+				# Corpo à parte: o som do passo muda conforme o piso.
+				var g := Construtor.new()
+				g.poligono(parte, Planta.ALTURA, miolo[1], miolo[0])
+				raiz.add_child(corpo_de_malha(g, "Grama" + q.id, "grama"))
+			else:
+				col.poligono(parte, Planta.ALTURA, miolo[1], miolo[0])
 	var m := MeshInstance3D.new()
 	m.mesh = k.malha(mat)
 	m.name = "Piso" + q.get("id", "Borda")
@@ -146,6 +152,18 @@ static func _placa(raiz: Node3D, corpo: StaticBody3D, mat: Material, r: Rect2, r
 	f.shape = ConcavePolygonShape3D.new()
 	f.shape.set_faces(col.pontos)
 	corpo.add_child(f)
+
+
+## Colisão a partir dos triângulos do construtor; `chao` é lido pelo jogador para escolher o som do passo.
+static func corpo_de_malha(k: Construtor, nome: String, chao: String) -> StaticBody3D:
+	var corpo := StaticBody3D.new()
+	corpo.name = nome
+	corpo.set_meta("chao", chao)
+	var f := CollisionShape3D.new()
+	f.shape = ConcavePolygonShape3D.new()
+	f.shape.set_faces(k.pontos)
+	corpo.add_child(f)
+	return corpo
 
 
 ## Relevo da comunidade. A grade tem corte nas beiras das vielas para o cimento sair reto.

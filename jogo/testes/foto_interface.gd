@@ -1,8 +1,9 @@
 extends Node3D
-## Várias telas numa rodada só: telas=escolha,hud,folha pasta=D:/pmsp/capturas/interface/ l=1280 a=720 [texto=0..2]
+## Várias telas numa rodada só: telas=escolha,hud,folha pasta=D:/pmsp/capturas/interface/ l=1280 a=720
 
 
 var _fundo: Node3D
+var veiculos: Node3D ## faz o papel de principal.veiculos (null no menu)
 
 
 func _v(s: String) -> Vector3:
@@ -40,21 +41,32 @@ func preparar(_raiz: Node) -> void:
 		chao.mesh.size = Vector2(300, 300)
 		add_child(chao)
 	await get_tree().process_frame
-	if a.has("texto"):
-		get_window().content_scale_factor = Interface.Preferencias.TEXTOS[int(a.texto)]
-	for t: String in a.telas.split(","):
+	# "tela+" fotografa com o texto no maior tamanho.
+	for nome: String in a.telas.split(","):
+		var t := nome.trim_suffix("+")
+		get_window().content_scale_factor = Interface.Preferencias.TEXTOS[2 if nome.ends_with("+") else 0]
 		Interface._fechar_tela()
 		Interface._zerar()
 		get_tree().paused = false
 		Jogo.estado = Jogo.Estado.JOGANDO
 		await call("_" + t)
-		if a.has("de") and _fundo:
-			_fundo._policial.position = _v(a.policial)
-			_fundo.enquadrar(_v(a.de), _v(a.para))
+		# vistas=policial|de|para;... : ângulos do menu, um arquivo para cada.
+		var k := 0
+		for vista: String in (a.get("vistas", "") if t == "menu" else "").split(";", false):
+			var p := vista.split("|")
+			_fundo.enquadrar(_v(p[0]), _v(p[1]), _v(p[2]))
+			if p.size() > 3 and _fundo._viatura:
+				_fundo._viatura.global_position = _v(p[3])
+				_fundo._viatura.reset_physics_interpolation()
+			for i in 60:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%svista_%d.png" % [a.pasta, k])
+			k += 1
 		for i in (90 if t in ["menu", "novo"] else 25):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(a.pasta + t + a.get("sufixo", "") + ".png")
+		get_viewport().get_texture().get_image().save_png(a.pasta + nome.replace("+", "_g") + ".png")
 
 
 func _escolha() -> void:

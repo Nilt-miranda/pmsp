@@ -111,7 +111,7 @@ PLANTAS["hospital"] = dict(
 )
 
 # "<ponto>_uso": lugar exato do corpo (x, y, z, giro). Deitado, -Z aponta para os pés.
-PLANTAS["casa"]["usos"] = dict(cama_uso=(-0.3, 0.56, -4.1, S), tv_uso=(-1.9, 0, 3.05, N), chuveiro_uso=(3.05, 0, -3.65, S), mesa_uso=(0.85, 0, 1.55, L))
+PLANTAS["casa"]["usos"] = dict(cama_uso=(-0.3, 0.56, -4.1, S), tv_uso=(-2.25, 0, 3.42, N), chuveiro_uso=(3.05, 0, -3.65, S), mesa_uso=(0.85, 0, 1.55, L))
 PLANTAS["academia"]["usos"] = dict(supino_uso=(-4.0, 0.46, -2.5, S), esteira_uso=(-0.1, 0.17, 4.25, S), agachamento_uso=(-5.35, 0, 1.7, O),
                                    tatame_uso=(1.5, 0.03, -3.0, N), saco_uso=(5.4, 0, -0.65, N))
 PLANTAS["hospital"]["usos"] = dict(leito_uso=(-1.5, 0.66, -5.35, S))

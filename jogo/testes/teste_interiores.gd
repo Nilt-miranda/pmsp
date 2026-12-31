@@ -45,6 +45,14 @@ func teste_pontos_e_caminhos() -> void:
 		for m: Marker3D in cena.get_node("Pontos").get_children():
 			if m.name not in PONTOS[id] and not m.name.ends_with("_uso"):
 				_conferir_ponto(espaco, id, m)
+		if id == "academia": # o jogador leva estas barras na mão durante o treino
+			for nome: String in ["barra_supino", "barra_agachamento"]:
+				conferir(cena.get_node_or_null("Modelo/" + nome) is MeshInstance3D, "academia: falta " + nome)
+		if id == "casa":
+			var folhinha: Label3D = cena.get("_folhinha")
+			var linhas := folhinha.text.split("\n")
+			igual(linhas[2].find("1") / 3, linhas[1].find("T") / 3, "folhinha: 1º de janeiro de 2030 é terça")
+			igual(folhinha.autowrap_trim_flags, 0, "folhinha: sem cortar os espaços do começo da linha")
 		cena.queue_free()
 		await quadros(2)
 

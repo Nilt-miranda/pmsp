@@ -62,6 +62,7 @@ func _medir(fase: String) -> void:
 	var vp := get_viewport().get_viewport_rid()
 	var quadros := PackedFloat32Array()
 	var lugares := PackedVector3Array()
+	var nasceu: Array[Vector3i] = [] # npcs, veículos e nós no total: mostra o que entrou no quadro lento
 	var soma := {"gpu": 0.0, "render_cpu": 0.0, "desenhos": 0.0, "primitivas": 0.0, "npc": 0.0, "veiculo": 0.0}
 	var pior_script := 0.0
 	var pior_fisica := 0.0
@@ -77,6 +78,7 @@ func _medir(fase: String) -> void:
 		_andado += delta * VELOCIDADE
 		_posicionar(1.0 - exp(-4.0 * delta))
 		lugares.append(_camera.global_position)
+		nasceu.append(Vector3i(get_tree().get_node_count_in_group("npc"), get_tree().get_node_count_in_group("veiculo"), get_tree().get_node_count()))
 		soma.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 		soma.render_cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 		soma.desenhos += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -86,7 +88,7 @@ func _medir(fase: String) -> void:
 		pior_script = maxf(pior_script, Performance.get_monitor(Performance.TIME_PROCESS))
 		pior_fisica = maxf(pior_fisica, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))
 	_seguir = false
-	_relatar(fase, quadros, lugares, soma, pior_script, pior_fisica)
+	_relatar(fase, quadros, lugares, nasceu, soma, pior_script, pior_fisica)
 	if get_viewport().get_camera_3d() != _camera:
 		print("  ATENÇÃO: outra câmera assumiu a tela; a medição não vale.")
 	await RenderingServer.frame_post_draw
@@ -135,7 +137,8 @@ func _desligar_partes() -> void:
 				print("  sem=%s: não conheço essa parte" % parte)
 
 
-func _relatar(fase: String, quadros: PackedFloat32Array, lugares: PackedVector3Array, soma: Dictionary,
+func _relatar(fase: String, quadros: PackedFloat32Array, lugares: PackedVector3Array,
+		nasceu: Array[Vector3i], soma: Dictionary,
 		pior_script: float, pior_fisica: float) -> void:
 	var n := quadros.size()
 	var total := 0.0
@@ -163,5 +166,7 @@ func _relatar(fase: String, quadros: PackedFloat32Array, lugares: PackedVector3A
 		soma.npc / n, soma.veiculo / n, engasgos, int(ENGASGO_MS)])
 	for i in mini(3, n):
 		var p := lugares[ordem[i]]
-		print("  pior quadro %d: %.1f ms aos %.0f%% do trajeto, %s (%.0f, %.0f)" % [i + 1, quadros[ordem[i]], 100.0 * ordem[i] / n,
-			Mundo.endereco_em(p), p.x, p.z])
+		var antes := nasceu[maxi(0, ordem[i] - 1)]
+		var agora := nasceu[ordem[i]]
+		print("  pior quadro %d: %.1f ms aos %.0f%% do trajeto, %s (%.0f, %.0f) | npcs %+d, veículos %+d, nós %+d" % [i + 1, quadros[ordem[i]],
+			100.0 * ordem[i] / n, Mundo.endereco_em(p), p.x, p.z, agora.x - antes.x, agora.y - antes.y, agora.z - antes.z])

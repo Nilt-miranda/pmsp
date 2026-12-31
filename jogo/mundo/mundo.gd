@@ -103,6 +103,16 @@ func altura_piso(pos: Vector3) -> float:
 	return Planta.ALTURA if maxf(absf(pos.x), absf(pos.z)) > 245.0 else 0.0
 
 
+## "asfalto", "calcada" ou "grama" sob uma posição da rua (o corpo do gramado também traz o metadado "chao").
+func tipo_piso(pos: Vector3) -> String:
+	if Jogo.principal != null and Jogo.principal.is_inside_tree():
+		var raio := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.5, pos + Vector3.DOWN, 1)
+		var r: Dictionary = Jogo.principal.get_world_3d().direct_space_state.intersect_ray(raio)
+		if not r.is_empty() and r.collider.get_meta("chao", "") == "grama":
+			return "grama"
+	return "calcada" if altura_piso(pos) > 0.0 else "asfalto"
+
+
 ## Semáforo do cruzamento (índices x, z de 0 a 4 das ruas do mapa) para quem anda na rua norte-sul ou leste-oeste:
 ## "verde", "amarelo", "vermelho" ou "" quando não há semáforo.
 func sinal(cruz: Vector2i, norte_sul: bool) -> String:

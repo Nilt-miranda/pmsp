@@ -718,7 +718,7 @@ def barra(m, y, z, w=1.9, discos=((.2, .74), (.15, .785)), x=0.0):
 
 
 def supino(m, inclinado=False):
-    """Pés do banco em +z; suporte da barra em -z."""
+    """Pés do banco em +z; suporte da barra em -z. No reto a barra é peça solta: vai na mão de quem treina."""
     with m.em(0, 0, -.62):
         for x in (-.52, .52):
             m.caixa("brilho", FERRO, (.06, 1.05, .06), (x, 0, 0), .008)
@@ -726,7 +726,8 @@ def supino(m, inclinado=False):
             m.tubo("metal", GASTO, [(x, .98, .03), (x, .96, .1), (x, 1.02, .12)], .014, 6)
             m.col((.08, 1.1, .5), (x, 0, 0))
         m.caixa("brilho", FERRO, (1.04, .05, .05), (0, .2, -.02), .008)
-        barra(m, 1.0, .08)
+        if inclinado:
+            barra(m, 1.0, .08)
     for z in (-.35, .55):
         m.caixa("brilho", FERRO, (.05, .4, .05), (0, 0, z), .008)
         m.caixa("brilho", FERRO, (.4, .04, .05), (0, 0, z), .008)
@@ -764,6 +765,7 @@ def academia(o):
         m.caixa("metal", GASTO, (6.42, .03, .02), (0, 2.3, .01), .004)
     with s.em(-4.0, 0, -2.62) as m:
         supino(m)
+    barra(o.solto("barra_supino", -4.0, 1.0, -3.16), 0, 0)
     with s.em(-2.1, 0, -2.62) as m:
         supino(m, True)
     with s.em(-5.6, 0, 1.7, ry=90) as m:  # gaiola de agachamento, aberta para leste
@@ -778,11 +780,11 @@ def academia(o):
                 m.cil("pintura", PRETO, .009, .003, (x, .5 + y * .12, .335), 6, .0005, rx=90)
         m.caixa("brilho", FERRO, (1.3, .07, .07), (0, 2.2, -.5), .008)
         m.caixa("brilho", FERRO, (1.3, .07, .07), (0, 2.2, .3), .008)
-        barra(m, 1.43, .42, 2.1, ((.22, .84), (.22, .885), (.15, .925)))
         m.col((2.1, .4, .06), (0, 1.23, .42))
         for x, r in ((-.7, .2), (.7, .15)):
             for i in range(3):
                 anilha(m, x + (i * .04) * (1 if x > 0 else -1), .9, -.5, r)
+    barra(o.solto("barra_agachamento", -5.18, 1.43, 1.7, 90), 0, 0, 2.1, ((.22, .84), (.22, .885), (.15, .925)))
     # halteres
     with s.em(-6.62, 0, 4.3, ry=90) as m:
         for y, z in ((.32, .1), (.72, -.02)):
@@ -1040,12 +1042,13 @@ def gondola(m, comp, dupla=True, faces=16, h=1.65):
 
 def mercado(o):
     s = o.salas["salao"]
+    teto = o.luzes["salao"]  # placas penduradas ficam com as luminárias, que não fazem sombra
     for i, x in enumerate((-3.1, -.4, 2.3)):
         with s.em(x, 0, -1.35) as m:
             gondola(m, 4.4)
             for sz in (-1, 1):
                 cartaz(m, f"oferta_{(i * 2 + (sz > 0)) % 6}", .6, 0, 1.05, sz * 2.22, 0 if sz > 0 else 180)
-        with s.em(x + 1.35 if i < 2 else x - 4.05, 2.75, .6) as m:
+        with teto.em(x + 1.35 if i < 2 else x - 4.05, 2.75, .6) as m:
             cartaz(m, f"setor_{i}", 1.3, 0, 0, .012)
             cartaz(m, f"setor_{i}", 1.3, 0, 0, -.012, 180)
             m.caixa("brilho", VERM_, (1.34, .32, .018), (0, -.16, 0), .004)
@@ -1113,7 +1116,7 @@ def mercado(o):
                             else:
                                 m.almofada("pintura", cc, (.1, .09, .1), (-.24 + a * .12 + j, .04 + j, -.13 + b * .13), .044, 2)
         m.col((w, .95, .95), (0, 0, 0))
-    with s.em(5.9, 2.6, -2.0, ry=-90) as m:
+    with teto.em(5.9, 2.6, -2.0, ry=-90) as m:
         cartaz(m, "setor_3", 1.6, 0, 0, .012)
         m.caixa("brilho", VERM_, (1.64, .38, .018), (0, -.19, 0), .004)
         for xx in (-.6, .6):

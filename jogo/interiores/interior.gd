@@ -114,6 +114,7 @@ func _escrever(marca: Node3D, tamanho: int, pixel: float) -> Label3D:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.shaded = true
 	l.double_sided = false
+	l.autowrap_trim_flags = 0 # o padrão corta os espaços do começo da linha e desalinha a folhinha
 	l.visibility_range_end = 12.0
 	marca.add_child(l)
 	return l

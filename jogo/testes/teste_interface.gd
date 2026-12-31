@@ -114,6 +114,11 @@ func teste_salvar_bloqueado_e_vagas() -> void:
 	conferir(Interface._tela.find_child("salvar", true, false).disabled, "botão salvar desligado")
 	Interface.despausar()
 	Interface.registrar_bloqueio_salvar("teste", func() -> String: return "")
+	Jogo.travar("luta")
+	Interface.pausar()
+	conferir(Interface._tela.find_child("salvar", true, false).disabled, "não salva com o jogador preso por outro sistema")
+	Interface.despausar()
+	Jogo.destravar("luta")
 	Relogio.avancar(60)
 	var minutos: int = Relogio.minutos
 	Interface.pausar()

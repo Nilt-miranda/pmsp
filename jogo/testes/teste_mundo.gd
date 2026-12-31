@@ -28,6 +28,9 @@ func teste_piso() -> void:
 	for p in [Vector3(0, 0, 60), Vector3(-120, 0, -60), Vector3(240, 0, 240), Vector3(92, 0, -34), Vector3(92, 0, -9.5)]:
 		var r := _raio(p)
 		conferir(not r.is_empty() and absf(r.position.y) < 0.03, "piso em y=0 em %s: %s" % [p, r.get("position", "nada")])
+	igual(_raio(Vector3(-96, 0, 62), 1.8).collider.get_meta("chao", ""), "grama", "piso da praça")
+	igual(_raio(Vector3(-60, 0, 100), 1.8).collider.get_meta("chao", ""), "asfalto", "caminho da praça")
+	igual([Vector3(-96, 0.15, 62), Vector3(-60, 0.17, 100), Vector3(0, 0, 60)].map(func(p): return Mundo.tipo_piso(p)), ["grama", "calcada", "asfalto"], "tipo de piso")
 	for id in Dados.mapa().lugares:
 		var l := Dados.lugar(id)
 		var p := Dados.vetor(l.porta) + Dados.vetor(l.frente) * 1.2

@@ -264,6 +264,7 @@ func piso_praca(raiz: Node3D, mat: Material) -> void:
 	for r: Rect2 in [Rect2(-112, c.y - 1.7, 40, 3.4), Rect2(c.x + 12, c.y - 1.7, 37, 3.4), Rect2(c.x - 1.9, c.y + 12, 3.8, 112 - c.y - 12), Rect2(-100, 106, 80, 6)]:
 		k.retangulo(r, y - 0.005, cor, Chao.Piso.PEDRA)
 	var m := MeshInstance3D.new()
+	raiz.add_child(Chao.corpo_de_malha(k, "ColisaoCaminhosPraca", "asfalto"))
 	m.name = "CaminhosPraca"
 	m.mesh = k.malha(mat)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
