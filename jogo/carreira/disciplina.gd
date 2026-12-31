@@ -143,7 +143,7 @@ func _peso(p: Dictionary) -> float:
 ## Conversa com o sargento: a defesa do jogador muda o peso da sanção.
 func ouvir(p: Dictionary, g: int) -> void:
 	var t: Dictionary = textos().ouvida
-	var texto: String = t.abertura.pick_random().format({"motivo": _minusculo(p.motivo)})
+	var texto: String = t.abertura.pick_random()
 	if reincidencia() > 0:
 		texto = t.reincidente + " " + texto
 	texto = resumo(p) + "\n\n" + texto
