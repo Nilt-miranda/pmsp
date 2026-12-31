@@ -621,6 +621,8 @@ func _objetivo_bo() -> void:
 func _garantir_campos() -> void:
 	if _campos.is_empty():
 		_campos = Bo.montar(ativa, _disparos())
+		if _rascunho.is_empty():
+			_rascunho = Bo.rascunho(_campos)
 
 
 func _disparos() -> int:
@@ -633,7 +635,8 @@ func abrir_bo() -> void:
 	_garantir_campos()
 	_tela = TelaBo.new(_campos, {"numero": "%06d" % (4100 + int(ativa.id)), "local": ativa.endereco,
 		"quando": "%s %s" % [Relogio.texto_data(), Relogio.texto_hora()], "viatura": str(Quartel.turno_atual.get("viatura", "a pé")),
-		"pendencias": _pendencias, "avisos": _avisos, "respostas": _rascunho})
+		"pendencias": _pendencias, "avisos": _avisos, "respostas": _rascunho,
+		"caderneta": Bo.caderneta(ativa, _disparos()), "falas": ativa.dados.get("caderneta", [])})
 	_tela.assinado.connect(_ao_assinar)
 	_tela.guardado.connect(_ao_guardar)
 	_tela.tree_exiting.connect(_ao_fechar_tela.bind(_tela))
@@ -675,13 +678,12 @@ func assinar_bo(respostas: Dictionary = {}) -> void:
 
 func _conferir_bo(respostas: Dictionary) -> void:
 	var r := Bo.avaliar(_campos, respostas)
-	# O delegado devolve uma vez o que está confuso. Mentira ele não devolve: apura.
-	if r.situacao == "incoerente" and r.erros.size() >= 2 and not _devolvido:
+	# Na primeira vez tudo volta com o que não bate assinalado, sem custo. Insistir é que pesa.
+	if r.situacao != "ok" and not _devolvido:
 		_devolvido = true
 		_pendencias = r.erros
 		_avisos = r.avisos
-		_marca("tecnica", -6, "O BO voltou para correção")
-		Interface.notificar("O BO voltou para correção: %s" % r.avisos[0], "ruim")
+		Interface.notificar("O BO voltou para conferir. O que não bate está em vermelho.", "ruim")
 		if not ativa.dados.no_balcao:
 			_reabrir_bo.call_deferred()
 		return
@@ -730,7 +732,7 @@ func avaliar(d: Dictionary, bo: Dictionary) -> Dictionary:
 		itens.comunicacao = roundi(itens.comunicacao * 0.7 + float(d.nota_radio) * 0.3)
 	itens.excessos = int(d.excessos)
 	var nota: float = itens.tempo * 0.15 + itens.comunicacao * 0.2 + itens.tecnica * 0.25 + itens.desfecho * 0.4 - itens.excessos * 12.0
-	nota -= {"ok": 0.0, "incoerente": 4.0 * bo.erros.size(), "falso": 30.0, "sem_bo": 20.0}[bo.situacao]
+	nota -= {"ok": 0.0, "incoerente": 3.0 * bo.erros.size(), "falso": 30.0, "sem_bo": 20.0}[bo.situacao]
 	var frases: Array[String] = [d.texto_desfecho]
 	if melhor.texto != "":
 		frases.append("Bom: %s." % _minuscula(melhor.texto))

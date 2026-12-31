@@ -43,6 +43,7 @@ func preparar(o_dono: Node, o_oc: Dictionary) -> void:
 	rng.seed = int(d.semente)
 	atraso = int(d.atraso)
 	d.marcas = []
+	d.caderneta = []
 	d.excessos = 0
 	d.detidos = []
 	d.erase("forca_legitima")
@@ -286,6 +287,7 @@ func falar(quem: String, texto: String) -> void:
 		return
 	var a: Dictionary = atores[quem]
 	a.fala = texto
+	anotar("%s: “%s”" % [titulo(quem), texto])
 	var segundos := clampf(texto.length() / 16.0, 3.0, 9.0)
 	if valido(a.no) and not a.coisa:
 		a.no.falar(texto, segundos)
@@ -395,6 +397,15 @@ func marcar(item: String, delta: int, texto: String) -> void:
 		if m.texto == texto:
 			return
 	d.marcas.append({"item": item, "delta": delta, "texto": texto})
+
+
+## O policial anota sozinho o que ouviu; a caderneta aparece ao lado do BO.
+func anotar(texto: String) -> void:
+	if d.caderneta.any(func(n: Dictionary) -> bool: return n.t == texto):
+		return
+	d.caderneta.append({"h": Relogio.texto_hora(), "t": texto})
+	if d.caderneta.size() > 14:
+		d.caderneta.pop_front()
 
 
 func excesso(texto: String) -> void:

@@ -4,8 +4,9 @@ extends "res://interface/folha.gd"
 signal assinado(respostas: Dictionary)
 signal guardado(respostas: Dictionary)
 
-const LARGURA := 1240.0
-const COLUNA_ROTULO := 270.0
+const LARGURA := 1640.0
+const COLUNA_ROTULO := 210.0
+const LARGURA_CADERNETA := 470.0
 
 var _campos: Array
 var _marcas := {} ## id do campo -> [CheckBox]
@@ -13,10 +14,12 @@ var _aviso: Label
 var _botao: Button
 
 
-## cabecalho: {"numero", "local", "quando", "viatura", "pendencias": [ids], "avisos": [String], "respostas": {}}
+## cabecalho: {"numero", "local", "quando", "viatura", "pendencias": [ids], "avisos": [String], "respostas": {},
+## "caderneta": Bo.caderneta(), "falas": [{"h", "t"}]}
 func _init(campos: Array, cabecalho: Dictionary) -> void:
-	super("Boletim de ocorrência", "Polícia Militar do Estado de São Paulo · 57º BPM/M", LARGURA, 780.0)
+	super("Boletim de ocorrência", "Polícia Militar do Estado de São Paulo · 57º BPM/M", LARGURA, 860.0)
 	_campos = campos
+	_por_caderneta(cabecalho.get("caderneta", []), cabecalho.get("falas", []), cabecalho.get("pendencias", []))
 	var topo := Estilo.fileira(26)
 	topo.add_child(Estilo.campo("Talão", cabecalho.numero, true))
 	topo.add_child(Estilo.campo("Data e hora", cabecalho.quando, true))
@@ -27,7 +30,7 @@ func _init(campos: Array, cabecalho: Dictionary) -> void:
 	if not pendencias.is_empty():
 		var devolvido := Estilo.fileira(24)
 		devolvido.add_child(Estilo.carimbo("Devolvido"))
-		devolvido.add_child(Estilo.texto("O delegado pediu correção: " + " ".join(cabecalho.avisos), "Alerta", true))
+		devolvido.add_child(Estilo.texto("Corrija o que está em vermelho. A resposta está na sua caderneta.", "Alerta", true))
 		corpo.add_child(devolvido)
 	var antes: Dictionary = cabecalho.get("respostas", {})
 	for c in campos:
@@ -38,6 +41,36 @@ func _init(campos: Array, cabecalho: Dictionary) -> void:
 	_botao = Estilo.botao("Assinar", _assinar)
 	rodape.add_child(_botao)
 	_conferir()
+
+
+## Folha arrancada da caderneta, ao lado do BO: o que aconteceu, na ordem dos campos, e as últimas falas.
+func _por_caderneta(notas: Array, falas: Array, pendencias: Array) -> void:
+	var rolagem: Control = corpo.get_parent().get_parent()
+	var pai := rolagem.get_parent()
+	var lado := Estilo.fileira(26)
+	lado.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pai.add_child(lado)
+	pai.move_child(lado, rolagem.get_index())
+	rolagem.reparent(lado, false)
+	rolagem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var folha_nota := Estilo.moldura("Talao")
+	folha_nota.custom_minimum_size.x = LARGURA_CADERNETA
+	folha_nota.size_flags_horizontal = Control.SIZE_SHRINK_END
+	lado.add_child(folha_nota)
+	var r := ScrollContainer.new()
+	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	folha_nota.add_child(r)
+	var v := Estilo.coluna(10)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(v)
+	v.add_child(Estilo.texto("Sua caderneta", "Subtitulo"))
+	for n: Dictionary in notas:
+		v.add_child(Estilo.texto("• " + _maiuscula(n.t), "Alerta" if pendencias.has(n.campo) else "", true))
+	if not falas.is_empty():
+		v.add_child(Estilo.linha())
+		v.add_child(Estilo.texto("O que ouvi", "Forte"))
+		for f: Dictionary in falas.slice(-6):
+			v.add_child(Estilo.texto("%s  %s" % [f.h, f.t], "Nota", true))
 
 
 func _linha(c: Dictionary, valor: Variant, pendente: bool) -> void:

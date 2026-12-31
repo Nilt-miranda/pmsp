@@ -63,6 +63,44 @@ static func montar(oc: Dictionary, disparos: int = 0) -> Array:
 	return campos
 
 
+## O que o policial anotou, em linguagem de gente: [{"campo": id do campo do BO ou "", "t": texto}]. Tudo o que o BO
+## pede está aqui; o jogador lê e marca.
+static func caderneta(oc: Dictionary, disparos: int = 0) -> Array:
+	var f: Dictionary = oc.dados.fatos
+	var l: Array = []
+	if f.natureza == oc.natureza:
+		l.append({"campo": "natureza", "t": "Era mesmo o que o COPOM passou: %s." % f.natureza})
+	else:
+		l.append({"campo": "natureza", "t": "O COPOM passou %s, mas no local era %s." % [oc.natureza, f.natureza]})
+	l.append({"campo": "chegada", "t": {"andamento": "Quando cheguei ainda estava acontecendo.", "controlada": "Quando cheguei já tinha acabado e as pessoas estavam lá.",
+		"fugiu": "Quando cheguei, quem fez já tinha ido embora.", "nada": "Cheguei e não havia nada acontecendo."}[f.chegada]})
+	for i in f.envolvidos.size():
+		l.append({"campo": "envolvido_%d" % i, "t": "%s: %s." % [f.envolvidos[i].nome, str(f.envolvidos[i].papeis[0]).to_lower()]})
+	if f.objetos.is_empty():
+		if not f.iscas.is_empty():
+			l.append({"campo": "objetos", "t": "Não recolhi nada."})
+	else:
+		l.append({"campo": "objetos", "t": "Recolhi: %s. Mais nada." % ", ".join(PackedStringArray(f.objetos))})
+	l.append({"campo": "forca", "t": {"nenhuma": "Não precisei usar a força.", "algemas": "Só algemei.", "fisica": "Tive de usar força física.",
+		"disparo": "Houve disparo."}["disparo" if disparos > 0 else f.forca]})
+	l.append({"campo": "providencia", "t": "No fim: %s." % _minuscula(PROVIDENCIAS[f.providencia])})
+	l.append({"campo": "historico", "t": f.historico})
+	return l
+
+
+static func _minuscula(t: String) -> String:
+	return t.left(1).to_lower() + t.substr(1)
+
+
+## O que já vem marcado na folha: quem é quem e o uso da força.
+static func rascunho(campos: Array) -> Dictionary:
+	var r := {}
+	for c in campos:
+		if c.id == "forca" or str(c.id).begins_with("envolvido_"):
+			r[c.id] = c.certas[0]
+	return r
+
+
 static func _um(id: String, rotulo: String, opcoes: Array, certas: Array, graves: Array, aviso: String) -> Dictionary:
 	return {"id": id, "rotulo": rotulo, "tipo": "um", "opcoes": opcoes, "certas": _indices(opcoes, certas),
 		"graves": _indices(opcoes, graves), "aviso": aviso}
