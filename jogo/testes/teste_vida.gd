@@ -300,6 +300,72 @@ func teste_academia_plano_e_aula() -> void:
 	conferir(Vida.academia.impedimento() != "", "corpo moído não treina")
 
 
+func teste_faixas_das_duas_artes() -> void:
+	var a := Vida.academia
+	var nomes := {"judo": ["nenhuma", "branca", "amarela", "laranja", "verde", "roxa", "marrom", "preta"],
+		"jiu_jitsu": ["nenhuma", "branca", "azul", "roxa", "marrom", "preta"]}
+	var bonus := {"judo": [0.0, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0], "jiu_jitsu": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]}
+	var textos := {1.0: "+1", 1.5: "+1,5", 2.0: "+2", 2.5: "+2,5", 3.0: "+3", 4.0: "+4", 5.0: "+5"}
+	for arte: String in nomes:
+		Vida.novo_jogo()
+		igual(Vida.bonus_luta(), 0.0, "sem faixa não há bônus")
+		igual(a.regras().faixas[arte].map(func(f: Dictionary) -> String: return f.nome), nomes[arte], "faixas de " + arte)
+		igual(a.faixa_maxima(arte), nomes[arte].size() - 1, "última faixa de " + arte)
+		var viradas := {}
+		var n := 0
+		while Vida.faixas[arte] < a.faixa_maxima(arte) and n < 100:
+			n += 1
+			if not a.registrar_aula(arte, 0.7):
+				continue
+			var nivel := int(Vida.faixas[arte])
+			var nome: String = nomes[arte][nivel]
+			var valor: String = textos[bonus[arte][nivel]]
+			viradas[nivel] = n
+			igual(Vida.bonus_luta(), bonus[arte][nivel], "bônus da %s de %s" % [nome, arte])
+			var tela: Control = preload("res://vida/telas/cerimonia.gd").new(arte, nivel)
+			conferir(_textos(tela).has("Faixa " + nome) and _textos(tela).has(valor), "cerimônia da %s de %s: %s" % [nome, arte, _textos(tela)])
+			tela.free()
+			var bloco: Control = preload("res://vida/telas/aulas.gd").bloco_arte(arte)
+			conferir(_textos(bloco).has("Faixa %s, %s na luta" % [nome, valor]), "tela de aulas na %s de %s" % [nome, arte])
+			bloco.free()
+		print("       %s, aulas até cada faixa: %s" % [arte, viradas])
+		igual(viradas.keys(), range(1, nomes[arte].size()), "passa por todas as faixas de " + arte)
+		igual(a.progresso(arte), 1.0, "preta é o fim do caminho de " + arte)
+		conferir(not a.registrar_aula(arte, 1.0), "não passa da preta de " + arte)
+	Vida.novo_jogo()
+	Vida.faixas = {"judo": 4, "jiu_jitsu": 3}
+	igual(Vida.bonus_luta(), 3.0, "vale o melhor bônus, não o maior número de faixa")
+	Vida.novo_jogo()
+
+
+func _textos(no: Node) -> Array[String]:
+	var r: Array[String] = []
+	if no is Label:
+		r.append(no.text)
+	for f in no.get_children():
+		r.append_array(_textos(f))
+	return r
+
+
+## Save da 0.1: o judô de 5 faixas vira o equivalente no de 7 uma vez só, sem mexer no jiu-jitsu.
+func teste_save_antigo_de_judo() -> void:
+	var esperado := [0, 1, 3, 5, 6, 7]
+	for antiga in 6:
+		Vida.novo_jogo()
+		var velho: Dictionary = JSON.parse_string(JSON.stringify(Vida.exportar()))
+		velho.erase("faixas_judo")
+		velho.faixas = {"judo": antiga, "jiu_jitsu": antiga}
+		Vida.importar(JSON.parse_string(JSON.stringify(velho)))
+		igual(Vida.faixas.judo, esperado[antiga], "judô antigo %d" % antiga)
+		igual(Vida.faixas.jiu_jitsu, antiga, "jiu-jitsu não muda")
+		Vida.faixas.jiu_jitsu = 0
+		igual(Vida.bonus_luta(), float(antiga), "bônus do judô antigo %d continua igual" % antiga)
+		for vez in 2:
+			Vida.importar(JSON.parse_string(JSON.stringify(Vida.exportar())))
+			igual(Vida.faixas.judo, esperado[antiga], "salvar e abrir de novo não converte outra vez")
+	Vida.novo_jogo()
+
+
 ## Joga os minijogos de verdade: um jogador atento vai bem, um parado vai mal, e a duração fica na conta.
 func teste_minijogos() -> void:
 	var r: Dictionary = Vida.academia.regras()

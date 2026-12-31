@@ -1,21 +1,27 @@
 extends Node
 ## uso_<ponto> mostra o corpo no lugar de uso.
 ## foto ... partida=1 codigo=res://testes/foto_vida.gd tela=despertador|compras|supino|agachamento|esteira|saco|judo|faixa|contas|condicao|aulas|cama|fogao
+## tela=faixa aceita nivel=1 a 7 (judô).
 
 
 func preparar(_raiz: Node) -> void:
 	var tela := "condicao"
+	var nivel := 7
 	for s in OS.get_cmdline_user_args():
 		if s.begins_with("tela="):
 			tela = s.trim_prefix("tela=")
+		elif s.begins_with("nivel="):
+			nivel = int(s.trim_prefix("nivel="))
 	Relogio.correndo = false
 	Relogio.reiniciar(22, 10)
 	Vida.energia = 31.0
 	Vida.estresse = 64.0
 	Vida.fadiga = 45.0
-	Vida.faixas = {"judo": 2, "jiu_jitsu": 0}
-	Vida.academia.pontos.judo = 17.0
-	Vida.academia.aulas.judo = 9
+	Vida.faixas = {"judo": 4, "jiu_jitsu": 2}
+	Vida.academia.pontos.judo = 21.0
+	Vida.academia.aulas.judo = 12
+	Vida.academia.pontos.jiu_jitsu = 14.0
+	Vida.academia.aulas.jiu_jitsu = 8
 	Vida.marmitas_na_mochila = 1
 	Vida.receber(3250.0, "Salário")
 	Vida.pagar(86.4, "Mercado Bom Dia")
@@ -38,7 +44,7 @@ func preparar(_raiz: Node) -> void:
 		"compras":
 			Interface.abrir_painel(preload("res://vida/telas/compras.gd").new({"pao": 1, "carne": 2, "ovo": 1}))
 		"faixa":
-			Interface.abrir_painel(preload("res://vida/telas/cerimonia.gd").new("judo", 5))
+			Interface.abrir_painel(preload("res://vida/telas/cerimonia.gd").new("judo", nivel))
 		"contas":
 			Interface.abrir_painel(preload("res://vida/telas/banco.gd").em_folha())
 		"condicao", "aulas":

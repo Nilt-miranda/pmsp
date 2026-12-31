@@ -19,7 +19,10 @@ var dinheiro := 350.0
 ## Atributos 0–100.
 var atributos := {"comunicacao": 30.0, "controle_emocional": 35.0, "forca": 30.0, "resistencia": 35.0,
 	"defesa_pessoal": 20.0, "disciplina": 50.0, "percepcao": 30.0}
-## Faixa por arte: 0 nenhuma, 1 branca, 2 azul, 3 roxa, 4 marrom, 5 preta. O número é o bônus na luta.
+## Save da 0.1: o judô usava as 5 faixas do jiu-jitsu. Índice = faixa antiga; a nova tem o mesmo bônus.
+const JUDO_DE_5_PARA_7: Array[int] = [0, 1, 3, 5, 6, 7]
+## Graduação por arte: 0 nenhuma, 1 branca, até a preta (7 no judô, 5 no jiu-jitsu). Nomes, pontos e bônus em
+## dados/treino.json. O número NÃO é o bônus: na luta use bonus_luta().
 var faixas := {"judo": 0, "jiu_jitsu": 0}
 ## Cansaço muscular 0–100: treinar em cima dele rende pouco.
 var fadiga := 0.0
@@ -153,8 +156,12 @@ func em_queda(nome: String) -> bool:
 	return a.has(nome) and dias_sem_praticar(nome) > int(a[nome].carencia) and atributo(nome) > a[nome].piso
 
 
-func bonus_luta() -> int:
-	return int(faixas.values().max())
+## 0 sem faixa; de 1 a 5 conforme a melhor das duas artes (o judô tem meios pontos).
+func bonus_luta() -> float:
+	var melhor := 0.0
+	for arte: String in faixas:
+		melhor = maxf(melhor, academia.bonus(arte, faixas[arte]))
+	return melhor
 
 
 # --- Multiplicadores ---
@@ -507,7 +514,7 @@ static func reais(v: float) -> String:
 
 func exportar() -> Dictionary:
 	return {"energia": energia, "fome": fome, "estresse": estresse, "saude": saude, "dinheiro": dinheiro,
-		"atributos": atributos.duplicate(), "faixas": faixas.duplicate(), "fadiga": fadiga, "estoque": estoque.duplicate(),
+		"atributos": atributos.duplicate(), "faixas": faixas.duplicate(), "faixas_judo": academia.faixa_maxima("judo"), "fadiga": fadiga, "estoque": estoque.duplicate(),
 		"marmitas": marmitas_na_mochila, "ultimo_banho": _ultimo_banho, "ultima_pratica": _ultima_pratica.duplicate(),
 		"ganho_hoje": _ganho_hoje.duplicate(), "contas": contas.exportar(), "academia": academia.exportar()}
 
@@ -520,6 +527,9 @@ func importar(d: Dictionary) -> void:
 		atributos[k] = float(d.atributos[k])
 	for k: String in d.get("faixas", {}):
 		faixas[k] = int(d.faixas[k])
+	# O save novo traz a marca "faixas_judo"; sem ela, o judô ainda está no sistema de 5.
+	if not d.has("faixas_judo"):
+		faixas.judo = JUDO_DE_5_PARA_7[clampi(faixas.judo, 0, 5)]
 	if d.has("estoque"):
 		estoque.clear()
 		for k: String in d.estoque:

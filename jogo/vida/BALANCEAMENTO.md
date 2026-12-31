@@ -30,7 +30,9 @@ Leitura: o dia cheio cansa (o efeito começa abaixo de 40 de energia, no fim do 
 - Dormindo: energia +11,5/h, estresse −1,6/h. Dormir com fome ou muito estressado rende 20% menos em cada caso.
 - Treino: ganho cai conforme o atributo sobe e conforme já subiu no dia. Acima de 60 de cansaço muscular rende 40%.
 - Abandono: força cai 0,8/dia depois de 4 dias; resistência 0,9/dia depois de 3; defesa pessoal 0,4/dia depois de 10. Há um piso, ninguém vai a zero.
-- Faixas, a 70% de rendimento: azul na 6ª aula, roxa na 15ª, marrom na 26ª, preta na 40ª. A branca vem na 1ª.
+- Jiu-jitsu, a 70% de rendimento: branca na 1ª aula, azul na 6ª, roxa na 15ª, marrom na 26ª, preta na 40ª. Bônus na luta: +1, +2, +3, +4, +5.
+- Judô, a 70% de rendimento: branca na 1ª aula, amarela na 3ª, laranja na 6ª, verde na 11ª, roxa na 15ª, marrom na 26ª, preta na 40ª. Bônus: +1, +1,5, +2, +2,5, +3, +4, +5.
+- Save antigo (judô de 5 faixas): azul vira laranja; branca, roxa, marrom e preta ficam com o mesmo nome. Bônus e pontos não mudam.
 - Minijogos, com jogador simulado atento: de 19 a 31 s, 80% a 99% de rendimento. Quem não aperta nada tira 0%.
 
 ## Dinheiro do mês

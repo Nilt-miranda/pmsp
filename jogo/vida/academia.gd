@@ -279,6 +279,20 @@ func ir_ao_tatame() -> void:
 		await perguntar(Cerimonia.new(arte, Vida.faixas[arte]))
 
 
+## Número da faixa preta da arte.
+func faixa_maxima(arte: String) -> int:
+	return regras().faixas[arte].size() - 1
+
+
+## Bônus na luta (0 a 5) da faixa dada.
+func bonus(arte: String, nivel: int) -> float:
+	return regras().faixas[arte][nivel].bonus
+
+
+func texto_bonus(arte: String, nivel: int) -> String:
+	return "+" + ("%.1f" % bonus(arte, nivel)).trim_suffix(".0").replace(".", ",")
+
+
 ## Soma presença e desempenho; devolve true se trocou de faixa (uma por aula).
 func registrar_aula(arte: String, desempenho: float) -> bool:
 	var r := regras()
@@ -286,7 +300,7 @@ func registrar_aula(arte: String, desempenho: float) -> bool:
 	aulas[arte] += 1
 	pontos[arte] += r.aula.presenca + r.aula.desempenho * clampf(desempenho, 0.0, 1.0)
 	var atual := int(Vida.faixas[arte])
-	if atual < 5 and pontos[arte] >= r.faixas[atual + 1].pontos:
+	if atual < faixa_maxima(arte) and pontos[arte] >= r.faixas[arte][atual + 1].pontos:
 		Vida.faixas[arte] = atual + 1
 		return true
 	return false
@@ -294,9 +308,9 @@ func registrar_aula(arte: String, desempenho: float) -> bool:
 
 ## 0..1 do caminho até a próxima faixa.
 func progresso(arte: String) -> float:
-	var f: Array = regras().faixas
+	var f: Array = regras().faixas[arte]
 	var atual := int(Vida.faixas[arte])
-	if atual >= 5:
+	if atual >= faixa_maxima(arte):
 		return 1.0
 	if atual == 0:
 		return 0.0

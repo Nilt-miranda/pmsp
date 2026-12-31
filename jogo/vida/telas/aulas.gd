@@ -24,11 +24,13 @@ static func bloco_arte(arte: String) -> Control:
 	var v := Estilo.coluna(6)
 	var h := Estilo.fileira(12)
 	h.add_child(Estilo.texto(a.regras().artes[arte].nome, "Subtitulo", true))
-	h.add_child(Faixa.new(nivel))
+	h.add_child(Faixa.new(arte, nivel))
 	v.add_child(h)
+	if nivel > 0:
+		v.add_child(Estilo.texto("Faixa %s, %s na luta" % [a.regras().faixas[arte][nivel].nome, a.texto_bonus(arte, nivel)], "Nota"))
 	var n := int(a.aulas[arte])
 	v.add_child(Estilo.texto("Próxima aula: %s. %s." % [a.texto_aula(a.proxima_aula(arte)),
 		"Nenhuma aula feita" if n == 0 else ("1 aula feita" if n == 1 else "%d aulas feitas" % n)], "Nota", true))
-	if nivel > 0 and nivel < 5:
-		v.add_child(Barra.new("Até a %s" % a.regras().faixas[nivel + 1].nome, a.progresso(arte) * 100.0))
+	if nivel > 0 and nivel < a.faixa_maxima(arte):
+		v.add_child(Barra.new("Até a %s" % a.regras().faixas[arte][nivel + 1].nome, a.progresso(arte) * 100.0))
 	return v

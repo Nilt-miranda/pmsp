@@ -5,8 +5,8 @@ var cor := Color.WHITE
 var tem := true
 
 
-func _init(nivel: int, altura: float = 34.0) -> void:
-	var f: Dictionary = Vida.academia.regras().faixas[nivel]
+func _init(arte: String, nivel: int, altura: float = 34.0) -> void:
+	var f: Dictionary = Vida.academia.regras().faixas[arte][nivel]
 	cor = Color(f.cor)
 	tem = nivel > 0
 	custom_minimum_size = Vector2(altura * 6.0, altura)

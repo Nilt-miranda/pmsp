@@ -15,7 +15,21 @@
       "dias": [2, 4, 6], "horas": [10, 20], "minutos": 60, "ganhos": {"defesa_pessoal": 1.7, "resistencia": 0.4, "controle_emocional": 0.3}, "fadiga": 22, "energia": -10, "fome": -7, "estresse": -10}
   },
   "aula": {"chega_antes_min": 60, "tolerancia_min": 20, "presenca": 1.0, "desempenho": 1.0},
-  "faixas": [
-    {"nome": "nenhuma", "cor": "#8E8A82", "pontos": 0}, {"nome": "branca", "cor": "#E9E8E4", "pontos": 0}, {"nome": "azul", "cor": "#2C5C9A", "pontos": 10},
-    {"nome": "roxa", "cor": "#5E3A78", "pontos": 25}, {"nome": "marrom", "cor": "#6B4226", "pontos": 44}, {"nome": "preta", "cor": "#17191B", "pontos": 68}]
+  "faixas": {
+    "judo": [
+      {"nome": "nenhuma", "cor": "#8E8A82", "pontos": 0, "bonus": 0, "frase": ""},
+      {"nome": "branca", "cor": "#E9E8E4", "pontos": 0, "bonus": 1, "frase": "Primeira aula feita. Agora é aparecer."},
+      {"nome": "amarela", "cor": "#E3BE2E", "pontos": 5, "bonus": 1.5, "frase": "Você já sabe cair sem se machucar."},
+      {"nome": "laranja", "cor": "#D9702A", "pontos": 10, "bonus": 2, "frase": "Você já cai certo e levanta rápido."},
+      {"nome": "verde", "cor": "#2F7A45", "pontos": 17, "bonus": 2.5, "frase": "A pegada firmou. Agora falta a hora de entrar."},
+      {"nome": "roxa", "cor": "#5E3A78", "pontos": 25, "bonus": 3, "frase": "Menos força, mais hora certa."},
+      {"nome": "marrom", "cor": "#6B4226", "pontos": 44, "bonus": 4, "frase": "Os novatos já olham para você antes de tentar."},
+      {"nome": "preta", "cor": "#17191B", "pontos": 68, "bonus": 5, "frase": "Agora começa de verdade."}],
+    "jiu_jitsu": [
+      {"nome": "nenhuma", "cor": "#8E8A82", "pontos": 0, "bonus": 0, "frase": ""},
+      {"nome": "branca", "cor": "#E9E8E4", "pontos": 0, "bonus": 1, "frase": "Primeira aula feita. Agora é aparecer."},
+      {"nome": "azul", "cor": "#2C5C9A", "pontos": 10, "bonus": 2, "frase": "Você já escapa por baixo sem se desesperar."},
+      {"nome": "roxa", "cor": "#5E3A78", "pontos": 25, "bonus": 3, "frase": "Menos força, mais hora certa."},
+      {"nome": "marrom", "cor": "#6B4226", "pontos": 44, "bonus": 4, "frase": "Os novatos já olham para você antes de tentar."},
+      {"nome": "preta", "cor": "#17191B", "pontos": 68, "bonus": 5, "frase": "Agora começa de verdade."}]}
 }
