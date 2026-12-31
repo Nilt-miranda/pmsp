@@ -1,6 +1,19 @@
 # Andamento
 Mantido pelo `pm`.
 
+## Versão 0.3 (31/12): rua viva
+Denúncia na calçada, flagrante, roubado parado e aviso de câmera, como em `TAREFAS_03.md`. Também: viatura mais aberta por dentro, trânsito que passa pelo carro estacionado, baixa na queixa quando o condutor do roubado é preso.
+
+**Medido no automático**
+- 12 pedaços de patrulha de 2 h, das 7h às 19h: nenhuma viatura presa (maior parada 17 min, o cartão dura 15), nada sobrou na rua.
+- Mistura em blocos de 4 turnos: 19 a 23 acontecimentos por bloco (quatro blocos): 8 a 12 denúncias, 3 a 6 flagrantes, 2 a 5 câmeras, 3 ou 4 roubados parados.
+- De ponta a ponta: denúncia e roubado parado até o BO; câmera e flagrante com prisão até a delegacia; salvar e carregar com roubado parado do dia.
+
+**Falta**
+- Tudo o que está em "Falta" da 0.2 (FPS com o PC livre, partida do diretor, sons, cores das viaturas).
+- Salvar durante a condução de um preso com carro apreendido: não conferido.
+- Cabine nova à noite: não conferida. Carros civis ainda têm a coluna grossa por dentro.
+
 ## Versão 0.2 (31/12, pronta para o diretor jogar; falta medir o FPS)
 Os 15 agentes entregaram o que está em `TAREFAS_02.md`. Teste geral só com o que estava em commit: **44 áreas de 44**. O teste de trânsito não cabia em 90 s, foi dividido em dois e passou na pasta de trabalho.
 
