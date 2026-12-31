@@ -148,6 +148,9 @@ func teste_placas_sem_atravessar() -> void:
 			for o: Vector3 in postes:
 				if Vector2(o.x - p.t.origin.x, o.z - p.t.origin.z).length() < 0.6:
 					postes[o] += 1
+	var com_letreiro: Array = mob._placas.filter(func(p: Dictionary) -> bool: return not p.has("cruz")).map(func(p: Dictionary) -> Vector3: return p.t.origin)
+	igual(com_letreiro, quadras.letreiros.map(func(l: Dictionary) -> Vector3: return l.t.origin), "toda loja e todo galpão com letreiro")
+	conferir(com_letreiro.any(func(o: Vector3) -> bool: return o.x > 246.0) and com_letreiro.any(func(o: Vector3) -> bool: return o.z > 246.0), "letreiros também do lado de fora do distrito")
 	igual(por_cruz.size(), 25, "cruzamentos com placa de rua")
 	conferir(por_cruz.values().all(func(nomes: Dictionary) -> bool: return nomes.size() == 2), "cada cruzamento anuncia as duas ruas")
 	conferir(postes.values().all(func(n: int) -> bool: return n == 2), "cada poste segura duas chapas: %s" % [postes])

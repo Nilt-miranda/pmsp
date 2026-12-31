@@ -20,6 +20,7 @@ var _quadras: Quadras
 var _placas: Array[Dictionary] = [] ## {t, l, a, celula, aceso, cruz só nas de rua}
 var _livre: Array[Vector3] = [] ## Pontos da rua que precisam ficar desimpedidos: x, z, raio.
 var _celulas: Dictionary
+var _usos := {} ## Letreiro -> onde já apareceu.
 var _rng := RandomNumberGenerator.new()
 
 
@@ -223,9 +224,9 @@ func _calcadas() -> void:
 							break
 
 
-func _letreiros() -> void:
-	var usos := {}
-	for l in _quadras.letreiros:
+## Placas das lojas e galpões, a partir do letreiro número `desde`.
+func _letreiros(desde := 0) -> void:
+	for l: Dictionary in _quadras.letreiros.slice(desde):
 		# Fica com o nome cujo uso mais próximo está mais longe daqui: vizinhos nunca repetem.
 		var o: Vector3 = l.t.origin
 		var opcoes: Array = _celulas[l.ramo]
@@ -235,14 +236,14 @@ func _letreiros() -> void:
 		for k in opcoes.size():
 			var c: Array = opcoes[(inicio + k) % opcoes.size()]
 			var d := 9999.0
-			for u: Vector3 in usos.get(str(c), []):
+			for u: Vector3 in _usos.get(str(c), []):
 				d = minf(d, u.distance_to(o))
 			if d > folga:
 				folga = d
 				melhor = c
-		if not usos.has(str(melhor)):
-			usos[str(melhor)] = []
-		usos[str(melhor)].append(o)
+		if not _usos.has(str(melhor)):
+			_usos[str(melhor)] = []
+		_usos[str(melhor)].append(o)
 		_placas.append({"t": l.t, "l": l.l, "a": l.l / 4.0, "celula": melhor, "aceso": 0.75 if l.ramo == "loja" else 0.0})
 
 
@@ -409,10 +410,12 @@ func _bordas() -> void:
 			var fora := _rng.randf_range(254, 275)
 			var ao := -246.0 + i * 11.0
 			_kit.por("arvore_b", Vector3(-fora, 0.1, ao) if lado == 0 else Vector3(ao, 0.1, -fora - 16.0), Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU), Color.WHITE, _rng.randf(), Vector3(e, e, e))
+	var ja_postos := _quadras.letreiros.size()
 	_quadras.frente_externa("jardim_palmeiras", -borda, 0.0, borda, Vector3(0, 0, -1))
 	_quadras.frente_externa("vila_operaria", 0.0, borda, borda, Vector3(0, 0, -1))
 	_quadras.frente_externa("vila_operaria", 0.0, borda, borda, Vector3(-1, 0, 0))
 	_quadras.frente_externa("vila_aurora", -borda, 0.0, borda, Vector3(-1, 0, 0))
+	_letreiros(ja_postos)
 	for i in 12:
 		for l: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
 			var ao := l.cross(Vector3.UP) * (-330.0 + i * 60.0)

@@ -95,8 +95,8 @@ class Peca:
                     idx = [i, j, k]
                     s.face([P(idx, 0), P(idx, 1), P(idx, 2)], cor, tipo, (1 if i else -1, 1 if j else -1, 1 if k else -1))
 
-    def tubo(s, pts, raio, lados=8, cor=CINZA, tipo=OWN, tampa=True, raios=None, liso=True):
-        """Tubo por pontos locais. raios: um por ponto."""
+    def tubo(s, pts, raio, lados=8, cor=CINZA, tipo=OWN, tampa=True, raios=None, liso=True, giro=0.0):
+        """Tubo por pontos locais. raios: um por ponto. giro: fração de lado que o contorno roda."""
         P = [Vector(s.p(*q)) for q in pts]
         aneis, ref = [], None
         for i, q in enumerate(P):
@@ -106,7 +106,7 @@ class Peca:
             a = d.cross(ref).normalized(); b = d.cross(a).normalized()
             r = raios[i] if raios else raio
             aneis.append(len(s.v))
-            s.v += [tuple(q + a * math.cos(t * math.tau / lados) * r + b * math.sin(t * math.tau / lados) * r) for t in range(lados)]
+            s.v += [tuple(q + a * math.cos((t + giro) * math.tau / lados) * r + b * math.sin((t + giro) * math.tau / lados) * r) for t in range(lados)]
         for a, b in zip(aneis, aneis[1:]):
             for t in range(lados):
                 n = (t + 1) % lados
