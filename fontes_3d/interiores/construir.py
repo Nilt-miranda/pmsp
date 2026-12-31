@@ -182,7 +182,7 @@ def sombra(o, raios=28, alcance=1.3):
                     dv = t * d[0] + bt * d[1] + nv * d[2]
                     h = arv.ray_cast(org, dv, alcance)
                     luz += 1.0 if h[0] is None else 0.65 * (h[3] / alcance)
-                k = memo[chave] = 0.38 + 0.62 * min(1.0, luz / raios * 1.12)
+                k = memo[chave] = (0.38 + 0.62 * min(1.0, luz / raios * 1.12)) ** 0.6  # a cor está em sRGB
             c = s.c[i]
             s.c[i] = (c[0] * k, c[1] * k, c[2] * k)
 

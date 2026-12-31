@@ -37,7 +37,7 @@ PLANTAS["academia"] = dict(
     salas=dict(salao=dict(r=(-7.0, -6.0, 7.0, 6.0), piso=("borracha", "#4A4C4E"), parede="#C9C4B4", barra=(1.3, "#5F6E66"))),
     vaos=[("h", 6.0, 4.6, 1.2, 0, 2.2, "saida"), ("h", 6.0, 0.6, 2.6, 1.5, 2.8, "janela"), ("h", 6.0, -3.6, 2.6, 1.5, 2.8, "janela"),
           ("h", -6.0, 5.9, 0.9, 0, 2.1, "porta_fechada", dict(placa="banheiro"))],
-    pontos=dict(supino=(-4.0, -1.35, N), esteira=(-0.1, 3.0, S), agachamento=(-4.6, 1.7, O), saco=(5.4, -0.4, N),
+    pontos=dict(supino=(-4.0, -1.35, N), esteira=(-0.1, 3.3, S), agachamento=(-4.6, 1.7, O), saco=(5.4, -0.4, N),
                 tatame=(1.5, -0.7, N), recepcao=(4.3, 2.6, L)),
     extras=dict(recepcionista=(6.35, 2.6, O), instrutor=(1.5, -4.2, S)),
 )

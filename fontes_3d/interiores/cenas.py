@@ -121,7 +121,11 @@ SUB = "{\n\"materials\": {\n" + ",\n".join(
 
 def importar_modelo(id):
     alvo = J / "modelos" / f"{id}.glb.import"
-    uid = re.search(r'uid="[^"]+"', alvo.read_text("utf8")) if alvo.exists() else None
+    atual = alvo.read_text("utf8") if alvo.exists() else ""
+    # Já importado com todos os materiais: não mexe (sem a linha path= a cena só abre depois de reimportar).
+    if "\npath=" in atual and all(f'"use_external/path": "{m}"' in atual for m in re.findall(r'"use_external/path": "([^"]+)"', SUB)):
+        return
+    uid = re.search(r'uid="[^"]+"', atual)
     gravar(alvo, f"""[remap]
 
 importer="scene"
@@ -197,7 +201,7 @@ def cena(id):
     no("Luzes", "Node3D", ".")
     for i, (s, modelo, x, z, c, en, al, so, g) in enumerate(LUZES[id]):
         no(f"Lampada{i}", "OmniLight3D", "Luzes", transform=trans(x, alt - QUEDA[modelo] - .16, z), light_color=rgb(c), light_energy=f(en),
-           light_specular="0.4", light_cull_mask=1 | 1 << (camada[s] - 1), shadow_enabled="true" if so else "false", shadow_bias="0.04",
+           light_specular="0.4", light_cull_mask=1 | 1 << (camada[s] - 1), shadow_enabled="true" if so else "false", shadow_bias="0.07", shadow_normal_bias="2.5",
            shadow_blur="1.6", omni_range=f(al), omni_attenuation="0.9", omni_shadow_mode="0", **{"metadata/sala": f'"{s}"'})
     k = 0
     for v in p["vaos"]:

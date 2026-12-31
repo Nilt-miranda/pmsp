@@ -44,7 +44,7 @@ func _lugar(raiz: Node, id: String, vistas: Array, cam: Camera3D, a: Dictionary)
 		var v: PackedFloat64Array = vistas[i]
 		cam.global_position = Vector3(v[0], v[1], v[2])
 		cam.look_at(Vector3(v[3], v[4], v[5]))
-		for q in (30 if i == 0 else 8):
+		for q in (120 if i == 0 else 8):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var im := get_viewport().get_texture().get_image()
