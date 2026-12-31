@@ -123,7 +123,8 @@ func funcao_no_turno(posto: String = "patrulha") -> String:
 
 ## Assento do jogador na viatura deste turno: "motorista","passageiro","tras_esq","tras_dir".
 func assento_do_jogador() -> String:
-	return Patrulha.ASSENTO[funcao_no_turno(turno_atual.get("posto", "patrulha"))]
+	# Promoção no meio do turno só vale no próximo: o banco é o de quando a equipe saiu.
+	return Patrulha.ASSENTO[turno_atual.get("funcao", funcao_no_turno(turno_atual.get("posto", "patrulha")))]
 
 
 ## NPCs da equipe em condição de agir (sentados na viatura ou a pé). npc.ficha.colega = id.
@@ -217,7 +218,7 @@ func iniciar_servico() -> void:
 	if equipe.is_empty() or not pronto:
 		equipe = Convivio.montar_equipe(t, funcao_no_turno(t.posto))
 	t.merge({"viatura": "M-57204", "atraso": 0, "area": "", "placas": [], "metas": [], "meta": 0, "refeicoes": 0,
-		"pausa_ate": 0, "saiu": false, "devolvida": false, "extra_min": 0, "ocioso_min": 0, "ultima_oc": -1,
+		"pausa_ate": 0, "funcao": funcao_no_turno(t.posto), "saiu": false, "devolvida": false, "extra_min": 0, "ocioso_min": 0, "ultima_oc": -1,
 		"queixas_antes": _queixas(), "ocorrencias": 0, "exitos": 0, "detidos": 0, "abordagens": 0, "excessos": 0, "metas_feitas": 0,
 		"pontos_antes": int(Carreira.pontos), "avisadas": [], "operacao": ""})
 	t.erase("dispensado")
@@ -464,7 +465,7 @@ func _ao_encerrar_operacao(tipo: String, _resumo: Dictionary) -> void:
 	turno_atual.operacao = tipo
 	if tipo == "blitz" and turno_atual.motivo != "voluntario":
 		turno_atual.posto = "patrulha"
-	patrulha.replanejar.call_deferred()
+	patrulha.depois_da_operacao.call_deferred()
 	atualizar_objetivo.call_deferred()
 
 
