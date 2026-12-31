@@ -376,6 +376,11 @@ func legenda(quem: String, texto: String, segundos: float = 4.0) -> void:
 	_hud.legenda(quem, texto, segundos, false)
 
 
+## Pixels lógicos da borda de baixo da tela ao topo das falas de agora (com a dica de tecla). 0 = nada ali.
+func altura_das_falas() -> float:
+	return _hud.altura_das_falas()
+
+
 func _ao_radio(quem: String, texto: String) -> void:
 	if radio_na_tela():
 		return
@@ -411,12 +416,13 @@ func ponto_objetivo() -> Variant:
 	return _hud.ponto_destino()
 
 
-## Marca feita pelo jogador no mapa: {"nome", "pos"} ou {}. Aparece no HUD quando não há objetivo.
+## Marca feita pelo jogador no mapa: {"nome", "pos", "chegada"} ou {}. Fica no HUD e no minimapa, com ou sem objetivo, até ele chegar.
+## "chegada" é a calçada mais próxima: quem marca o meio de um quarteirão também consegue chegar.
 var marca := {}
 
 
 func marcar(nome: String, pos: Variant) -> void:
-	marca = {} if nome == "" else {"nome": nome, "pos": pos}
+	marca = {} if nome == "" else {"nome": nome, "pos": pos, "chegada": Mundo.calcada_perto(pos)}
 
 
 func apps() -> Dictionary:

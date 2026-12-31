@@ -19,7 +19,8 @@ var i := await Interface.escolher("Dona Neide", "“Ele quebrou tudo e saiu.”"
 - Quem prende o jogador com `Jogo.travar` impede salvar pela pausa até destravar.
 - `notificar(texto, tipo)`: "info", "bom", "ruim", "radio". Uma frase curta. Repetido não duplica.
 - `legenda(quem, texto, segundos)`: fala de gente. Rádio sai sozinho por `Eventos.radio_transmitido`.
-- `definir_objetivo(texto, destino)`: destino é Vector3 ou Node3D; aparece no HUD (seta) e no mapa.
+- `definir_objetivo(texto, destino)`: destino é Vector3 ou Node3D; aparece no HUD (seta), no minimapa (com o caminho) e no guia de ruas.
+- `altura_das_falas()`: pixels da borda de baixo até o topo das falas de agora, para quem desenha embaixo no centro. 0 = nada ali.
 - `mostrar_dica("Entrar: Padaria")` / `mostrar_dica("")`: tecla E, quem usa é o `jogador`.
 - `await transicao(func(): ..., "8 horas depois")`: em teste não demora.
 
@@ -48,9 +49,20 @@ Atalhos: `Estilo.texto, botao, campo, etiqueta, carimbo, moldura, linha, coluna,
 
 ## Regras da casa
 - Amarelo só no que se pode fazer agora (foco, tecla). Um carimbo por folha, no máximo.
-- Nada de cartão arredondado, sombra difusa, ícone genérico, emoji, porcentagem solta, barra decorativa.
+- Nada de cartão arredondado, sombra difusa, ícone genérico, emoji, porcentagem solta.
+- Barra só para informação que o jogador usa: as quatro do corpo, sempre à vista a pedido do diretor (31/12), fôlego da luta, risco da perseguição. Barra de enfeite continua proibida.
 - Rótulo de gente: "Assinar", "Voltar", "Pagar R$ 12". Evite "Confirmar", "OK", "Bem-vindo".
 - Mínimo 20 px. Sem caixa-alta corrida.
+
+## Quem fica onde no HUD (tela base 1920 × 1080; com texto grande, 1477 × 831)
+- Em cima, à esquerda: hora, objetivo e, em azul de caneta, a marca do jogador. Os dois aparecem juntos.
+- Embaixo, à esquerda: minimapa (320 × 200) e, colado nele, as barras. Nada entra por cima. Zona `inf_esq` empilha acima dele (painel de operações).
+- Embaixo, à direita: rádio (faixa de 440 px) e munição; a munição some com o rádio aberto. Embaixo, no centro: falas, dica de tecla e luta. Em cima, à direita: avisos.
+
+## Minimapa, marca e barras
+- Minimapa (`minimapa.gd`): gira com a câmera. Seta = você; carro claro com faixa vermelha = viatura; argola vermelha = objetivo; X azul = marca. Fora da área, o sinal fica na beirada. O caminho vai até a marca; sem marca, até o objetivo (`Veiculos.rota` dirigindo, `Mundo.rota_a_pe` a pé), refeito no máximo a cada 0,4 s e só se alguém andou.
+- `marcar(nome, pos)` / `marcar("", null)`; `Interface.marca` = {nome, pos, chegada} ou {}. No guia (M), clicar em qualquer ponto marca; clicar na marca apaga. Ao chegar, some sozinha com aviso.
+- Barras (`barras.gd`): alimentação, energia, estresse e saúde da `Vida`. Apagadas quando está tudo bem; com `Vida.alertas()`, o nome vira o texto do aviso e a barra acende, vermelha se for grave.
 
 ## Registros
 - `registrar_app(id, nome, criar)`: área 440 × 700, rola na vertical. `registrar_aba_ficha(id, nome, criar)`: 1020 × 640. `criar` roda a cada abertura e devolve um Control novo.

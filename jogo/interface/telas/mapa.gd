@@ -1,14 +1,17 @@
 extends Control
-## Guia de ruas de papel: desenha dados/mapa.json, com índice de lugares para marcar o caminho.
+## Guia de ruas de papel: desenha dados/mapa.json. Clicar em qualquer ponto, ou num lugar da lista, marca o caminho;
+## clicar em cima da marca apaga.
 
 const Estilo := preload("res://interface/estilo.gd")
 const RUA := Color("#F7F3E8")
+const CANETA := preload("res://interface/minimapa.gd").CANETA
 const COLUNAS := "ABCDEF"
 
 var _folha: PanelContainer
 var _mapa: Control
 var _mapa_dados: Dictionary
 var _limite := 262.0
+var _marcado: PanelContainer
 
 
 func _init() -> void:
@@ -27,6 +30,8 @@ func _ready() -> void:
 	_mapa.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_mapa.draw.connect(_desenhar)
 	_mapa.clip_contents = true
+	_mapa.mouse_default_cursor_shape = Control.CURSOR_CROSS
+	_mapa.gui_input.connect(_ao_mexer_no_mapa)
 	h.add_child(_mapa)
 	var lado := Estilo.coluna(8)
 	lado.custom_minimum_size.x = 370
@@ -40,6 +45,11 @@ func _ready() -> void:
 	var onde := Estilo.texto(_onde(), "Forte", true)
 	onde.custom_minimum_size.x = 360
 	lado.add_child(onde)
+	_marcado = Estilo.campo("Sua marca", "")
+	lado.add_child(_marcado)
+	var ajuda := Estilo.texto("Clique no mapa ou num lugar da lista para marcar.", "Nota", true)
+	ajuda.custom_minimum_size.x = 360
+	lado.add_child(ajuda)
 	var r := ScrollContainer.new()
 	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -59,8 +69,8 @@ func _ready() -> void:
 	pe.add_child(Estilo.botao("Apagar marca", _apagar))
 	pe.add_child(Estilo.botao("Fechar", Interface.fechar_painel))
 	pe.get_child(0).name = "apagar"
-	pe.get_child(0).visible = not Interface.marca.is_empty()
 	lado.add_child(pe)
+	_mostrar_marca()
 	_folha.minimum_size_changed.connect(_acomodar, CONNECT_DEFERRED)
 	_acomodar()
 
@@ -82,14 +92,47 @@ func _process(_delta: float) -> void:
 
 func _marcar(id: String) -> void:
 	var l: Dictionary = _mapa_dados.lugares[id]
-	Interface.marcar(l.nome, Dados.vetor(l.porta))
+	_por_marca(l.nome, Dados.vetor(l.porta))
+
+
+func _por_marca(nome: String, pos: Vector3) -> void:
+	Interface.marcar(nome, pos)
 	Interface.som("ui_carimbo")
-	find_child("apagar", true, false).visible = true
+	_mostrar_marca()
+
+
+func _mostrar_marca() -> void:
+	var tem: bool = not Interface.marca.is_empty()
+	_folha.find_child("apagar", true, false).visible = tem
+	_marcado.visible = tem
+	_marcado.get_meta("valor").text = Interface.marca.get("nome", "")
 
 
 func _apagar() -> void:
 	Interface.marcar("", null)
-	Interface.fechar_painel()
+	_mostrar_marca()
+	Interface.focar_primeiro(self)
+
+
+func _ao_mexer_no_mapa(ev: InputEvent) -> void:
+	var b := ev as InputEventMouseButton
+	if b == null or not b.pressed or b.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var m := (b.position - Vector2(MARGEM, MARGEM)) / _escala() - Vector2(_limite, _limite)
+	if absf(m.x) > _limite or absf(m.y) > _limite:
+		return
+	if not Interface.marca.is_empty() and b.position.distance_to(_p(Interface.marca.pos.x, Interface.marca.pos.z)) < 14.0:
+		_apagar()
+		return
+	# Em cima de um prédio conhecido, vale a porta dele.
+	for id: String in _mapa_dados.lugares:
+		var t: Dictionary = _mapa_dados.lugares[id].terreno
+		if _mapa_dados.lugares[id].interior and m.x >= t.x[0] and m.x <= t.x[1] and m.y >= t.z[0] and m.y <= t.z[1]:
+			_marcar(id)
+			return
+	var pos := Vector3(m.x, 0, m.y)
+	pos.y = Mundo.altura_piso(pos)
+	_por_marca(Mundo.endereco_em(pos), pos)
 
 
 func _posicao() -> Vector3:
@@ -204,11 +247,13 @@ func _desenhar() -> void:
 	# Destino circulado à caneta e marca feita pelo jogador
 	var alvo: Variant = Interface.ponto_objetivo()
 	if alvo != null:
+		if alvo.y < -100.0: # dentro do prédio em que você está
+			alvo = _posicao()
 		_circular(_p(alvo.x, alvo.z), Estilo.VERMELHO)
 	if not Interface.marca.is_empty():
 		var q := _p(Interface.marca.pos.x, Interface.marca.pos.z)
 		for s in [-1.0, 1.0]:
-			m.draw_line(q + Vector2(-11, -11 * s), q + Vector2(11, 11 * s), Color("#24477A"), 4.0, true)
+			m.draw_line(q + Vector2(-11, -11 * s), q + Vector2(11, 11 * s), CANETA, 4.0, true)
 	# Você
 	var eu := _posicao()
 	var c := _p(clampf(eu.x, -_limite, _limite), clampf(eu.z, -_limite, _limite))

@@ -192,3 +192,62 @@ func _folha() -> void:
 	f.rodape.add_child(E.botao("Assinar", Interface.fechar_painel))
 	f.rodape.add_child(E.botao("Voltar", Interface.fechar_painel))
 	Interface.abrir_painel(f)
+
+
+# ---------- Com partida=1: telas=pe,pe_objetivo,dirigindo,dirigindo_marca,operacao ----------
+
+func _na_rua(onde: Vector3, olhar: Vector3) -> void:
+	if Mundo.interior_atual != "":
+		Mundo.sair_interior()
+	Relogio.correndo = false
+	Jogo.jogador.teleportar(Transform3D(Basis.looking_at(olhar), onde))
+	Jogo.jogador.virar_para(onde + olhar * 10.0)
+	for i in 60:
+		await get_tree().process_frame
+
+
+func _pe() -> void:
+	await _na_rua(Vector3(-40, 0.15, 11), Vector3.RIGHT)
+
+
+func _pe_objetivo() -> void:
+	await _pe()
+	Vida.fome = 12.0
+	Vida.estresse = 90.0
+	_objetivo()
+	Interface.marcar("Bar do Tonhão", Vector3(60, 0.15, 128))
+	Quartel.patrulha.viatura = Veiculos.criar("viatura_sw4", Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-15, 0.1, 6)))
+	Interface.legenda("Cb Moreira", "Vai devagar que essa esquina é ruim de noite. Semana passada um motoqueiro caiu bem ali na frente do mercado e ficou meia hora esperando.", 30)
+	for i in 40:
+		await get_tree().process_frame
+
+
+func _dirigindo() -> void:
+	await _pe()
+	Vida.fome = 70.0
+	Vida.estresse = 20.0
+	Quartel.patrulha.viatura = Veiculos.criar("viatura_sw4", Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-60, 0.1, 4)))
+	Quartel.viatura.entrar(Jogo.jogador, "motorista")
+	_objetivo()
+	for i in 90:
+		await get_tree().process_frame
+
+
+func _dirigindo_marca() -> void:
+	await _dirigindo()
+	Interface.marcar("Rua Sabará, nº 80", Vector3(-120, 0, -170))
+	for i in 40:
+		await get_tree().process_frame
+
+
+func _mapa_partida() -> void:
+	await _pe()
+	_objetivo()
+	Interface.abrir_proprio("mapa")
+	for i in 5:
+		await get_tree().process_frame
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = Interface._painel._p(-60, -170)
+	Interface._painel._mapa.gui_input.emit(e)

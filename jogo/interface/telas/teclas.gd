@@ -8,7 +8,7 @@ const GRUPOS := {
 	"Serviço": [["radio", "Rádio"], ["abordar", "Abordar"], ["equipe", "Falar com a equipe"], ["arma_1", "Pistola"], ["arma_2", "Fuzil"],
 		["guardar_arma", "Guardar a arma"], ["recarregar", "Recarregar"], ["mirar", "Mirar"], ["atirar", "Atirar"]],
 	"Viatura": [["sirene", "Sirene e giroflex"], ["farol", "Farol"], ["buzina", "Buzina"]],
-	"Papéis": [["celular", "Celular"], ["mapa", "Guia de ruas"], ["ficha", "Pasta funcional"], ["pausar", "Pausa"]]}
+	"Papéis": [["celular", "Celular"], ["mapa", "Guia de ruas. Clique nele para marcar o caminho"], ["ficha", "Pasta funcional"], ["pausar", "Pausa"]]}
 
 
 static func montar(corpo: VBoxContainer) -> void:

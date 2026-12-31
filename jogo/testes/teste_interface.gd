@@ -176,3 +176,170 @@ func teste_fim_de_jogo_e_menu() -> void:
 	await Interface.comecar_jogo("LIMA")
 	igual(Jogo.nome_guerra, "LIMA", "nome")
 	conferir(Interface._tela == null and Jogo.estado == Jogo.Estado.JOGANDO, "partida")
+
+
+## Partida na rua, a pé, parado e com o relógio parado, longe da calçada do batalhão.
+func _na_rua(onde: Vector3) -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	Mundo.sair_interior()
+	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, onde))
+	await quadros(3)
+
+
+func teste_barras_sempre_visiveis() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	var b: Control = Interface._hud._barras
+	Vida.energia = 90.0
+	Vida.fome = 80.0
+	Vida.estresse = 10.0
+	Vida.saude = 100.0
+	await quadros(2)
+	conferir(b.is_visible_in_tree(), "à vista mesmo com tudo bem")
+	igual(b.estado.keys(), ["fome", "energia", "estresse", "saude"], "as quatro")
+	igual(b.estado.fome, {"valor": 80, "texto": "Alimentação", "nivel": 0}, "alimentado")
+	Vida.fome = 5.0
+	Vida.estresse = 70.0
+	Vida.saude = 30.0
+	await quadros(2)
+	igual(b.estado.fome, {"valor": 5, "texto": "Faminto", "nivel": 2}, "faminto")
+	igual(b.estado.estresse.nivel, 1, "estressado é aviso")
+	igual(b.estado.saude.nivel, 2, "saúde baixa")
+	igual(b.estado.energia.nivel, 0, "energia continua bem")
+
+
+func teste_canto_esquerdo_empilha_sem_cobrir_minimapa() -> void:
+	await iniciar_partida()
+	var outro := Control.new()
+	outro.custom_minimum_size = Vector2(300, 120)
+	Interface.registrar_hud("teste", outro, "inf_esq")
+	await quadros(3)
+	var mapa: Control = Interface._hud._minimapa
+	conferir(not outro.get_global_rect().intersects(mapa.get_global_rect()), "painel de operação não cobre o minimapa")
+	conferir(outro.get_global_rect().end.y <= mapa.get_global_rect().position.y, "painel fica em cima")
+	var tela := mapa.get_viewport_rect()
+	conferir(tela.encloses(mapa.get_global_rect()) and tela.encloses(Interface._hud._barras.get_global_rect()), "cabe na tela")
+	Jogo.travar("teste") # sem a dica de tecla do que estiver por perto
+	for quem: String in ["", "Cb Moreira"]:
+		Interface.legenda(quem, "Fala muito comprida de quem não para de falar. ".repeat(8), 30.0)
+	await quadros(3)
+	conferir(not Interface._hud._legendas.get_global_rect().intersects(mapa.get_global_rect()), "fala comprida não cobre o minimapa")
+	conferir(Interface._hud._legendas.get_global_rect().end.x <= 1435.0, "nem a faixa do rádio")
+	conferir(absf(tela.size.y - Interface.altura_das_falas() - Interface._hud._legendas.get_global_rect().position.y) < 2.0, "altura_das_falas bate com a tela")
+	Interface.remover_hud("teste")
+	Interface._hud.limpar()
+	Interface.mostrar_dica("")
+	await quadros(3)
+	igual(Interface.altura_das_falas(), 0.0, "sem falas")
+	Jogo.destravar("teste")
+
+
+func teste_marca_e_objetivo_juntos() -> void:
+	await _na_rua(Vector3(-60, 0.15, 11))
+	Interface.definir_objetivo("Atender furto", Vector3(120, 0, 60))
+	Interface.marcar("Bar do Tonhão", Vector3(60, 0.15, 128))
+	await quadros(40)
+	var h: Control = Interface._hud
+	var m: Control = h._minimapa
+	igual(h._objetivo.texto, "Atender furto", "objetivo continua")
+	igual(h._marca.texto, "Bar do Tonhão", "marca aparece junto")
+	conferir(h._objetivo.is_visible_in_tree() and h._marca.is_visible_in_tree(), "as duas tiras à vista")
+	conferir(h._marca._distancia.text.begins_with("Sua marca, ") and h._marca._distancia.text.ends_with(" m"), "distância da marca")
+	conferir(m._marca.visible and m._objetivo.visible, "os dois sinais no minimapa")
+	var area := Rect2(Vector2.ZERO, m.TAMANHO)
+	conferir(not area.has_point(m.na_tela(Interface.marca.pos)), "marca está fora do recorte")
+	conferir(area.has_point(m._marca.position) and area.has_point(m._objetivo.position), "sinais presos na beirada")
+	conferir(m.caminho.size() > 2 and m.caminho[-1].distance_to(Vector2(60, 128)) < 0.5, "caminho a pé vai até a marca")
+	Interface.marcar("", null)
+	await quadros(40)
+	conferir(not h._marca.visible and not m._marca.visible, "marca some")
+	conferir(m.caminho.size() > 2 and m.caminho[-1].distance_to(Vector2(120, 60)) < 0.5, "sem marca, caminho até o objetivo")
+	Interface.definir_objetivo("")
+	await quadros(40)
+	conferir(m.caminho.is_empty(), "sem destino, sem caminho")
+
+
+func teste_minimapa_barato_e_gira() -> void:
+	await _na_rua(Vector3(-60, 0.15, 11))
+	Interface.marcar("Bar do Tonhão", Vector3(60, 0.15, 128))
+	await quadros(40)
+	var m: Control = Interface._hud._minimapa
+	var antes: int = m.recalculos
+	await quadros(120)
+	igual(m.recalculos, antes, "parado não recalcula")
+	for i in 60:
+		Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, Vector3(-60 + i, 0.15, 11)))
+		await quadros(1)
+	conferir(m.recalculos > antes and m.recalculos - antes <= 4, "andando, poucas vezes por segundo (%d)" % (m.recalculos - antes))
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.global_position = Vector3(0, 5, 0)
+	cam.make_current()
+	for olhar: Vector3 in [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK]:
+		cam.look_at(cam.global_position + olhar)
+		await quadros(3)
+		var d: Vector2 = m.na_tela(Jogo.jogador.global_position + olhar * 30.0) - m.CENTRO
+		conferir(absf(d.x) < 1.0 and d.y < -20.0, "o que está à frente da câmera fica para cima (%s)" % olhar)
+
+
+func teste_minimapa_dirigindo_e_viatura() -> void:
+	await _na_rua(Vector3(-60, 0.15, 11))
+	var m: Control = Interface._hud._minimapa
+	var v: Node3D = Veiculos.criar("hatch", Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-60, 0.1, 4)))
+	await quadros(5)
+	conferir(v.entrar(Jogo.jogador, "motorista"), "entrou no carro")
+	Interface.marcar("Bar do Tonhão", Vector3(60, 0.15, 128))
+	await quadros(60)
+	conferir(m.caminho.size() > 2, "caminho pelas ruas")
+	igual(m._calculado[0], true, "rota de veículo")
+	conferir(m.caminho[-1].distance_to(Vector2(60, 128)) < 0.5, "termina na marca")
+	conferir(absf(m._escala - m.PIXELS_DIRIGINDO) < 0.1, "de carro mostra mais longe")
+	v.sair(Jogo.jogador)
+	Quartel.patrulha.viatura = v
+	await quadros(3)
+	conferir(m._viatura.visible, "viatura no minimapa com o jogador a pé")
+	Quartel.patrulha.viatura = null
+
+
+func teste_chegar_apaga_a_marca() -> void:
+	await _na_rua(Vector3(-60, 0.15, 11))
+	# Meio de um quarteirão: não dá para pisar lá, mas a calçada mais perto conta.
+	Interface.marcar("Meio do quarteirão", Vector3(60, 0, 60))
+	var calcada: Vector3 = Interface.marca.chegada
+	await quadros(5)
+	conferir(not Interface.marca.is_empty(), "longe, continua")
+	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, calcada))
+	await quadros(3)
+	conferir(Interface.marca.is_empty(), "chegou, sumiu")
+	igual(Interface.ultimo_aviso, "Você chegou: Meio do quarteirão", "avisa")
+
+
+func _clicar_no_mapa(x: float, z: float) -> void:
+	var tela: Control = Interface._painel
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = tela._p(x, z)
+	tela._mapa.gui_input.emit(e)
+
+
+func teste_clicar_no_mapa_marca() -> void:
+	await _na_rua(Vector3(-60, 0.15, 11))
+	Interface.definir_objetivo("Atender furto", Vector3(120, 0, 60))
+	Interface.abrir_proprio("mapa")
+	await quadros(3)
+	_clicar_no_mapa(120.0, -60.0)
+	conferir(not Interface.marca.is_empty() and Interface.marca.pos.distance_to(Vector3(120, 0, -60)) < 1.0, "ponto qualquer")
+	conferir(Interface.marca.get("nome", "").begins_with("Rua Itapuã"), "nome da rua: %s" % Interface.marca.get("nome", ""))
+	conferir(Interface._painel._marcado.visible, "o guia mostra a marca")
+	_clicar_no_mapa(60.0, 138.0)
+	igual(Interface.marca.get("nome", ""), "Bar do Tonhão", "clique no prédio vale a porta")
+	_clicar_no_mapa(60.0, 128.0)
+	conferir(Interface.marca.is_empty(), "clicar na marca apaga")
+	_clicar_no_mapa(-300.0, 0.0)
+	conferir(Interface.marca.is_empty(), "fora do mapa não marca")
+	_clicar_no_mapa(-180.0, 60.0)
+	Interface.fechar_painel()
+	await quadros(3)
+	conferir(Interface._hud._marca.is_visible_in_tree() and Interface._hud._objetivo.is_visible_in_tree(), "de volta à rua, objetivo e marca")

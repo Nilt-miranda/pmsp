@@ -1,24 +1,29 @@
 extends Control
-## Tela de jogo quase vazia: hora, objetivo, avisos e, só quando importam, as necessidades.
+## Tela de jogo: hora, objetivo e marca em cima; minimapa e condição do policial embaixo, à esquerda; avisos à direita.
 
 const Estilo := preload("res://interface/estilo.gd")
+const Faixa := preload("res://interface/faixa.gd")
+const Minimapa := preload("res://interface/minimapa.gd")
+const Barras := preload("res://interface/barras.gd")
 const MAX_AVISOS := 4
+## Distância em que a marca do mapa se dá por alcançada (de carro, para-se na rua, longe da porta).
+const CHEGOU_A_PE := 6.0
+const CHEGOU_DE_CARRO := 18.0
+const PE_DAS_FALAS := 48.0
 
 var _hora: Label
 var _data: Label
-var _objetivo: PanelContainer
-var _objetivo_texto: Label
-var _objetivo_atual := ""
-var _distancia: Label
-var _seta: Control
-var _angulo := 0.0
+var _objetivo: Faixa
+var _marca: Faixa
+var _canto: VBoxContainer ## minimapa e barras
+var _minimapa := Minimapa.new()
+var _barras := Barras.new()
 var _avisos: VBoxContainer
 var _fila: Array[Dictionary] = []
 var _legendas: VBoxContainer
 var _dica: HBoxContainer
 var _dica_texto: Label
 var _dica_tecla: Label
-var _necessidades: VBoxContainer
 var _placa: PanelContainer
 var _placa_texto: Label
 var _placa_mov: Tween
@@ -52,29 +57,19 @@ func _init() -> void:
 	rel.add_child(fr)
 	esq.add_child(rel)
 
-	_objetivo = Estilo.moldura("Papel")
-	_objetivo.add_theme_stylebox_override("panel", _papel_pequeno(14, 9))
-	_objetivo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_objetivo.visible = false
-	var ob := Estilo.fileira(12)
-	_seta = Control.new()
-	_seta.custom_minimum_size = Vector2(44, 44)
-	_seta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_seta.draw.connect(_desenhar_seta)
-	ob.add_child(_seta)
-	var ot := Estilo.coluna(0)
-	_objetivo_texto = Estilo.texto("", "Forte", true)
-	_distancia = Estilo.texto("", "Nota")
-	ot.add_child(_objetivo_texto)
-	ot.add_child(_distancia)
-	ob.add_child(ot)
-	_objetivo.add_child(ob)
+	_objetivo = Faixa.new(Estilo.TINTA)
 	esq.add_child(_objetivo)
+	_marca = Faixa.new(Minimapa.CANETA, "Sua marca")
+	esq.add_child(_marca)
 
 	_zona("sup_dir", Control.PRESET_TOP_RIGHT)
-	_necessidades = VBoxContainer.new()
-	_necessidades.add_theme_constant_override("separation", 6)
-	_zona("inf_esq", Control.PRESET_BOTTOM_LEFT).add_child(_necessidades)
+	_canto = VBoxContainer.new()
+	_canto.add_theme_constant_override("separation", 0)
+	_canto.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_canto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canto.add_child(_minimapa)
+	_canto.add_child(_barras)
+	_zona("inf_esq", Control.PRESET_BOTTOM_LEFT).add_child(_canto)
 	_zona("inf_dir", Control.PRESET_BOTTOM_RIGHT)
 	var centro := CenterContainer.new()
 	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -87,8 +82,8 @@ func _init() -> void:
 	baixo.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	baixo.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	baixo.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	baixo.offset_top = -48
-	baixo.offset_bottom = -48
+	baixo.offset_top = -PE_DAS_FALAS
+	baixo.offset_bottom = -PE_DAS_FALAS
 	baixo.add_theme_constant_override("separation", 14)
 	baixo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(baixo)
@@ -181,6 +176,8 @@ func registrar(id: String, controle: Control, zona: String) -> void:
 		alvo.add_child(controle)
 	if zona.ends_with("dir"):
 		controle.size_flags_horizontal = Control.SIZE_SHRINK_END
+	if zona == "inf_esq":
+		alvo.move_child(_canto, -1) # o minimapa não sai do lugar: o resto empilha em cima
 	_hud[id] = controle
 
 
@@ -200,23 +197,11 @@ func mostrar_dica(texto: String, tecla: String) -> void:
 
 func objetivo(texto: String, para: Variant) -> void:
 	destino = para
-	_objetivo_atual = texto
-	_escrever_objetivo(texto)
-
-
-func _escrever_objetivo(texto: String) -> void:
-	var novo := texto != "" and texto != _objetivo_texto.text
-	_objetivo_texto.text = texto
-	_objetivo.visible = texto != ""
-	_objetivo_texto.custom_minimum_size.x = _largura(texto, 380.0)
-	_objetivo.reset_size()
-	if novo and is_inside_tree():
-		_objetivo.modulate.a = 0.0
-		create_tween().tween_property(_objetivo, "modulate:a", 1.0, 0.4)
+	_objetivo.escrever(texto)
 
 
 func texto_objetivo() -> String:
-	return _objetivo_atual
+	return _objetivo.texto
 
 
 func bairro(nome: String) -> void:
@@ -274,11 +259,22 @@ func legenda(quem: String, texto: String, segundos: float, radio: bool) -> void:
 		q.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		f.add_child(q)
 	var t := Estilo.texto(texto, "Visor" if radio else "Claro", true)
-	t.custom_minimum_size.x = _largura(texto, 820.0, 500, radio)
+	# Fala comprida não entra por cima do minimapa (esquerda) nem do rádio (direita), nem com o texto grande.
+	var livre := minf(get_viewport_rect().size.x - 2.0 * (Minimapa.TAMANHO.x + 60.0), 940.0)
+	livre -= 50.0 + (_largura(quem, 400.0, 700, radio) if quem != "" else 0.0)
+	t.custom_minimum_size.x = _largura(texto, maxf(livre, 300.0), 500, radio)
 	f.add_child(t)
 	p.add_child(f)
 	p.set_meta("resta", segundos)
 	_legendas.add_child(p)
+
+
+## Da borda de baixo da tela ao topo das falas (e da dica de tecla, se houver). 0 = nada ali.
+func altura_das_falas() -> float:
+	var h := _legendas.get_combined_minimum_size().y
+	if _dica.visible:
+		h += _dica.get_combined_minimum_size().y + 14.0
+	return h + PE_DAS_FALAS if h > 0.0 else 0.0
 
 
 func _largura(texto: String, maxima: float, peso: int = 700, mono: bool = false) -> float:
@@ -331,29 +327,7 @@ func _process(delta: float) -> void:
 	_hora.text = Relogio.texto_hora()
 	_data.text = Relogio.texto_data()
 	_zonas.inf_dir.visible = not Interface.radio_na_tela()
-	_atualizar_necessidades()
-	_atualizar_seta()
-
-
-## Só o que está ruim agora, com o texto que a Vida manda.
-func _atualizar_necessidades() -> void:
-	var vida := get_node_or_null("/root/Vida")
-	var lista: Array = vida.alertas() if vida and vida.has_method("alertas") else []
-	if _necessidades.get_meta("lista", []) == lista:
-		return
-	_necessidades.set_meta("lista", lista.duplicate(true))
-	Estilo.limpar(_necessidades)
-	for a in lista:
-		var p := Estilo.moldura("Asfalto")
-		p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		if a.get("grave", false):
-			var c: StyleBox = Estilo.tema().get_stylebox("panel", "Asfalto").duplicate()
-			c.tarja = 8.0
-			c.cor_tarja = Estilo.VERMELHO
-			c.content_margin_left = 24
-			p.add_theme_stylebox_override("panel", c)
-		p.add_child(Estilo.texto(a.texto, "ClaroForte" if a.get("grave", false) else "Claro"))
-		_necessidades.add_child(p)
+	_apontar_faixas()
 
 
 ## Posição atual do destino: Vector3 ou null.
@@ -363,35 +337,24 @@ func ponto_destino() -> Variant:
 	return destino if destino is Vector3 else null
 
 
-func _atualizar_seta() -> void:
-	var p: Variant = ponto_destino()
-	# Sem objetivo, vale a marca que o jogador fez no mapa.
-	if _objetivo_atual == "":
-		var m: Dictionary = Interface.marca
-		if _objetivo_texto.text != m.get("nome", ""):
-			_escrever_objetivo(m.get("nome", ""))
-		p = m.get("pos")
+func _apontar_faixas() -> void:
+	var m: Dictionary = Interface.marca
+	_marca.escrever(m.get("nome", ""))
+	var alvo: Variant = ponto_destino()
 	var cam := get_viewport().get_camera_3d()
-	var tem: bool = p != null and is_instance_valid(Jogo.jogador) and cam != null and Mundo.interior_atual == ""
-	_seta.visible = tem
-	_distancia.visible = tem
-	if not tem:
+	if not is_instance_valid(Jogo.jogador) or cam == null or Mundo.interior_atual != "":
+		_objetivo.apontar(null)
+		_marca.apontar(null)
 		return
-	var d: Vector3 = p - Jogo.jogador.global_position
-	d.y = 0.0
+	var eu: Vector3 = Jogo.jogador.global_position
 	var frente := -cam.global_basis.z
-	_angulo = Vector2(d.x, d.z).angle() - Vector2(frente.x, frente.z).angle()
-	_seta.queue_redraw()
-	var metros := d.length()
-	_distancia.text = "No local" if metros < 8.0 else "%d m" % (int(metros / 5.0) * 5)
-	if _objetivo_atual == "" and metros < 6.0:
-		Interface.marcar("", null)
-
-
-func _desenhar_seta() -> void:
-	var c := _seta.size / 2.0
-	_seta.draw_arc(c, 20.0, 0, TAU, 32, Estilo.TINTA, 2.0, true)
-	var pts := PackedVector2Array()
-	for v in [Vector2(0, -15), Vector2(9, 9), Vector2(0, 4), Vector2(-9, 9)]:
-		pts.append(c + v.rotated(_angulo))
-	_seta.draw_colored_polygon(pts, Estilo.TINTA)
+	_objetivo.apontar(alvo - eu if alvo != null else null, frente)
+	if m.is_empty():
+		return
+	_marca.apontar(m.pos - eu, frente)
+	var perto := CHEGOU_DE_CARRO if is_instance_valid(Jogo.jogador.get("veiculo")) else CHEGOU_A_PE
+	for p: Vector3 in [m.pos, m.chegada]:
+		if Vector2(p.x - eu.x, p.z - eu.z).length() < perto:
+			Interface.notificar("Você chegou: " + m.nome)
+			Interface.marcar("", null)
+			return
