@@ -170,6 +170,28 @@ func teste_fim_da_busca_tira_a_placa() -> void:
 	conferir(not Copom._tira_camera.visible, "câmera terminou: some")
 
 
+func teste_flagrante_que_acabou_tira_o_convite() -> void:
+	await _servico()
+	var saida := _chamar(Copom.comunicar.bind(_oc()))
+	await quadros(3)
+	Ocorrencias.rua.terminou.emit({"tipo": "flagrante"}, "resolvido")
+	await quadros(3)
+	igual(saida, [false], "soltou")
+	conferir(not Copom._tira_comunicar.visible, "convite sumiu")
+
+
+## De ponta a ponta com o gerador de verdade: flagrante à vista, um toque em Q, vira ocorrência do jogador.
+func teste_flagrante_real_com_um_toque() -> void:
+	await _servico()
+	conferir(Ocorrencias.rua.forcar("flagrante", {"ja": true}), "começou um flagrante")
+	conferir(await ate(func() -> bool: return Copom._tira_comunicar.visible, 25.0), "convite na tela")
+	await _q()
+	conferir(await ate(func() -> bool: return not Ocorrencias.ativa.is_empty(), 10.0), "virou ocorrência dele")
+	conferir(Ocorrencias.ativa.get("dados", {}).get("comunicada", false), "o COPOM sabe")
+	conferir(Copom.historico.any(func(h: Dictionary) -> bool: return h.texto.contains("Ocorrência aberta") or h.texto.contains("Aberta às")), "COPOM abriu")
+	Ocorrencias.abandonar()
+
+
 func teste_camera_no_completo() -> void:
 	await _servico(true)
 	Interface.respostas_teste.assign([0])

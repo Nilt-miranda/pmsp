@@ -576,6 +576,7 @@ func _conversa_despacho(oc: Dictionary, g: int) -> bool:
 
 ## Convite na tela. true se o jogador apertou Q a tempo.
 func _convidar(oc: Dictionary, g: int) -> bool:
+	_ouvir_rua()
 	_a_comunicar = oc
 	_apertou_comunicar = false
 	var era_ativa := _e_ativa(oc)
@@ -677,6 +678,10 @@ func _ligar_camera(ficha: Dictionary, endereco: String, sentido: String) -> void
 	_camera = {"placa": str(ficha.placa).to_upper().replace("-", ""), "ate": Relogio.minutos + MINUTOS_CAMERA}
 	_tira_camera.mostrar(_placa_escrita(ficha), "%s, %s. %s, sentido %s." % [descrever(ficha), _queixa(ficha), endereco, sentido])
 	_radio.lembrete = "Câmera: " + _placa_escrita(ficha)
+	_ouvir_rua()
+
+
+func _ouvir_rua() -> void:
 	var rua: Variant = Ocorrencias.get("rua")
 	if rua is Object and rua.has_signal("terminou") and not rua.is_connected("terminou", _ao_terminar_rua):
 		rua.connect("terminou", _ao_terminar_rua)
@@ -685,6 +690,10 @@ func _ligar_camera(ficha: Dictionary, endereco: String, sentido: String) -> void
 func _ao_terminar_rua(evento: Dictionary, _como: String) -> void:
 	if evento.get("tipo") == "camera":
 		encerrar_camera()
+	elif not _a_comunicar.is_empty() and not _e_ativa(_a_comunicar):
+		# O flagrante acabou sem virar ocorrência: não há mais o que comunicar.
+		_a_comunicar = {}
+		_tira_comunicar.visible = false
 
 
 func _conferir_camera(_minuto: int) -> void:
