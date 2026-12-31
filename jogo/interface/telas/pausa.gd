@@ -26,6 +26,7 @@ func _ready() -> void:
 	c.add_child(Estilo.botao("Opções", _opcoes, "BotaoLinha"))
 	c.add_child(Estilo.botao("Teclas", _teclas, "BotaoLinha"))
 	c.add_child(Estilo.botao("Sair para o menu", _sair, "BotaoLinha"))
+	por_versao(p)
 	ir(p)
 
 

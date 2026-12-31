@@ -76,6 +76,11 @@ func rodape_de(p: Control) -> HBoxContainer:
 	return p.get_meta("rodape")
 
 
+## Número da versão no rodapé: o mesmo do project.godot, no menu e na pausa.
+func por_versao(p: Control) -> void:
+	rodape_de(p).add_child(Estilo.texto("Versão %s" % ProjectSettings.get_setting("application/config/version"), "Nota"))
+
+
 func ir(p: Control) -> void:
 	if not _pilha.is_empty():
 		_pilha[-1].visible = false

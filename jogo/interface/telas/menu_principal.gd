@@ -45,7 +45,7 @@ func _ready() -> void:
 		c.add_child(Estilo.botao("Carregar", _carregar, "BotaoLinha"))
 	c.add_child(Estilo.botao("Opções", _opcoes, "BotaoLinha"))
 	c.add_child(Estilo.botao("Sair", Interface.encerrar, "BotaoLinha"))
-	rodape_de(p).add_child(Estilo.texto("Versão %s" % ProjectSettings.get_setting("application/config/version"), "Nota"))
+	por_versao(p)
 	ir(p)
 
 
