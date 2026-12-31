@@ -9,6 +9,7 @@ extends RefCounted
 ##   verbalizou: bool ; terceiro_atras: bool ; ferido: jogador com pouca saúde
 ## Saída: {"classe": "legitimo"|"dubio"|"indevido", "legitimo": bool, "motivo": String, "risco": bool, "indefeso": bool}
 
+const FEMININO := {"Ele": "Ela", "ele": "ela", "armado": "armada", "desarmado": "desarmada", "nervoso": "nervosa", "Imobilizado": "Imobilizada"}
 const LEGITIMO := "legitimo"
 const DUBIO := "dubio"
 const INDEVIDO := "indevido"
@@ -63,9 +64,21 @@ static func avaliar_desvio(do_alvo: Dictionary) -> Dictionary:
 		"motivo": "O tiro acertou alguém que não ameaçava ninguém."}
 
 
+## Frases escritas no masculino, ditas de uma mulher.
+static func no_genero(texto: String, genero: String) -> String:
+	if genero != "f":
+		return texto
+	var palavras := texto.split(" ")
+	for i in palavras.size():
+		var nua := palavras[i].trim_suffix(".").trim_suffix(",")
+		if FEMININO.has(nua):
+			palavras[i] = FEMININO[nua] + palavras[i].substr(nua.length())
+	return " ".join(palavras)
+
+
 static func _r(classe: String, motivo: String, c: Dictionary) -> Dictionary:
 	var risco: bool = c.get("terceiro_atras", false)
 	if risco and classe == LEGITIMO:
-		motivo += " Mas havia gente atrás dele."
-	return {"classe": classe, "legitimo": classe == LEGITIMO, "motivo": motivo, "risco": risco,
+		motivo += " Mas havia gente atrás."
+	return {"classe": classe, "legitimo": classe == LEGITIMO, "motivo": no_genero(motivo, c.get("genero", "m")), "risco": risco,
 		"indefeso": classe == INDEVIDO and (c.get("algemado", false) or c.get("caido", false) or c.get("rendido", false))}

@@ -5,7 +5,7 @@ const N_CAPSULAS := 14
 const N_MARCAS := 28
 const N_POEIRAS := 4
 
-var _acesos: Array[Array] = [] ## [clarão da arma, segundos que faltam]
+var _acesos: Array[Array] = [] ## [clarão da arma, segundos que faltam, já desenhado]
 var _ejetar: Array[Array] = [] ## [nó da janela, embalo] esperando o esqueleto terminar o quadro
 var _capsulas: Array[MeshInstance3D] = []
 var _voo: Array[Dictionary] = []
@@ -107,7 +107,7 @@ func clarao(arma: Node3D) -> void:
 	c.rotation.z = randf() * TAU
 	c.scale = Vector3.ONE * randf_range(0.8, 1.25)
 	c.show()
-	_acesos.append([c, 0.045])
+	_acesos.append([c, 0.045, false])
 
 
 func capsula(janela: Node3D, embalo: Vector3) -> void:
@@ -166,6 +166,9 @@ func limpar() -> void:
 
 func _process(delta: float) -> void:
 	for i in range(_acesos.size() - 1, -1, -1):
+		if not _acesos[i][2]: # aparece ao menos em um quadro, mesmo com o jogo lento
+			_acesos[i][2] = true
+			continue
 		_acesos[i][1] -= delta
 		if _acesos[i][1] <= 0.0:
 			if is_instance_valid(_acesos[i][0]):

@@ -2,6 +2,7 @@ extends Node
 ## Cena de refém: sequestrador escondido atrás da vítima, conversa que acalma ou irrita, linha de tiro real.
 ## `calma` 0..100: perto de 100 ele solta; em 0 ele se desespera e há poucos segundos para agir.
 
+const Forca := preload("res://combate/forca.gd")
 const ALCANCE_VOZ := 22.0
 const PERTO_DEMAIS := 5.0
 const DESESPERO := 5.0
@@ -90,7 +91,7 @@ func _quadro(delta: float) -> void:
 	if calma <= 0.0:
 		_t_desespero = DESESPERO
 		sequestrador.falar("Acabou! Vocês que pediram!", 4.0)
-		Interface.notificar("Ele se desesperou. Fale com ele agora ou prepare-se.", "ruim")
+		Interface.notificar(_dele("Ele se desesperou. Fale com ele agora ou prepare-se."), "ruim")
 	elif calma >= CEDEU:
 		preso = false
 		_resultado = "rendido"
@@ -152,11 +153,11 @@ func negociar() -> void:
 		return
 	var j := Jogo.jogador
 	if j.global_position.distance_to(sequestrador.global_position) > ALCANCE_VOZ:
-		Interface.notificar("Longe demais para ele ouvir.")
+		Interface.notificar(_dele("Longe demais para ele ouvir."))
 		return
 	_conversando = true
 	var ops := _opcoes()
-	var r: int = await Interface.escolher(_humor(), "O que você diz?", ops, 12.0, true)
+	var r: int = await Interface.escolher(_dele(_humor()), "O que você diz?", ops, 12.0, true)
 	_conversando = false
 	_t_espera = 1.2
 	if _cancelada or Jogo.jogador != j or not is_instance_valid(sequestrador) or sequestrador.estado in ["caido", "morto"]:
@@ -165,6 +166,10 @@ func negociar() -> void:
 		calma -= 3.0
 		return
 	_dizer(ops[r].id)
+
+
+func _dele(texto: String) -> String:
+	return Forca.no_genero(texto, sequestrador.ficha.get("genero", "m"))
 
 
 func _humor() -> String:

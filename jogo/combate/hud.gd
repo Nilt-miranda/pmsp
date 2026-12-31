@@ -87,6 +87,7 @@ class Luta extends Control:
 	var resta := 0.0
 	var seu := 1.0
 	var dele := 1.0
+	var nome_dele := "Ele"
 	var escolhida := ""
 	var certa := ""
 	var retorno := false
@@ -115,7 +116,7 @@ class Luta extends Control:
 			if retorno and t[0] == certa and not foi:
 				draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(l, 4)), PAPEL)
 		_barra(f, Vector2(24, 174), "Você", seu, l * 2 + 12)
-		_barra(f, Vector2(24 + (l + 12) * 2, 174), "Ele", dele, l * 2 + 12)
+		_barra(f, Vector2(24 + (l + 12) * 2, 174), nome_dele, dele, l * 2 + 12)
 
 	func _barra(f: Font, p: Vector2, nome: String, v: float, larg: float) -> void:
 		draw_string(f, p + Vector2(0, 10), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPEL)

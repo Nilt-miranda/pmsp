@@ -84,6 +84,17 @@ func teste_luta_no_mundo() -> void:
 		igual(n.estado, "rendido", "imobilizado fica entregue")
 
 
+func teste_partida_nova_no_meio_da_luta() -> void:
+	await _na_rua()
+	var n: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -1.4), {"temperamento": "agressivo"})
+	Combate.lutar(n)
+	await quadros(60)
+	conferir(Combate.em_luta(), "a luta começou")
+	await iniciar_partida()
+	await quadros(60)
+	conferir(not Combate.em_luta() and Jogo.controle_livre(), "a partida nova começa sem luta e com o controle solto")
+
+
 func teste_pronto_socorro() -> void:
 	await _na_rua()
 	Vida.dinheiro = 200.0

@@ -28,6 +28,7 @@ func teste_avaliacao_cada_caso() -> void:
 		igual(r.classe, c[2], c[0])
 		conferir(r.motivo != "" and r.legitimo == (c[2] == "legitimo"), c[0] + ": motivo e campo legitimo")
 	conferir(Forca.avaliar({"arma": "pistola", "ameaca": "jogador", "ameaca_ha": 0.0, "terceiro_atras": true}).risco, "terceiro atrás fica anotado")
+	igual(Forca.avaliar({"arma": "", "fugindo": true, "genero": "f"}).motivo, "Ela fugia desarmada. Fuga não autoriza tiro.", "frase no feminino")
 	igual(Forca.avaliar_desvio({"classe": "legitimo"}).classe, "dubio", "bala perdida em agressão real")
 	igual(Forca.avaliar_desvio({}).classe, "indevido", "acertou inocente sem agressão")
 

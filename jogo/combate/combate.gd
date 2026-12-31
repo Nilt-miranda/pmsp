@@ -89,7 +89,7 @@ func _ready() -> void:
 	camada.add_child(_dor)
 	# A luta fica numa faixa inferior própria: a zona "centro" do HUD é da mira.
 	camada.add_child(_hud_luta)
-	_hud_luta.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 56)
+	_hud_luta.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 216) # acima das falas: três linhas a partir de 48
 	Interface.registrar_hud("municao", _hud_municao, "inf_dir")
 	Interface.registrar_hud("mira", _hud_mira, "centro")
 	Eventos.jogador_pronto.connect(_ao_montar)
@@ -527,7 +527,7 @@ func _papel_de(quem: Node) -> String:
 func _contexto(npc: Node3D) -> Dictionary:
 	var id := npc.get_instance_id()
 	var ultima: Dictionary = _ameacas.get(id, {})
-	var c := {"arma": arma_na_mao(npc), "ameaca": "", "ameaca_ha": INF, "dist": 5.0,
+	var c := {"arma": arma_na_mao(npc), "genero": npc.ficha.get("genero", "m"), "ameaca": "", "ameaca_ha": INF, "dist": 5.0,
 		"rendido": npc.estado == "rendido" or npc.estado == "abordado", "algemado": npc.algemado,
 		"caido": npc.estado in FORA_DE_ACAO, "fugindo": npc.estado == "fugindo",
 		"verbalizou": _tempo - float(_ordens.get(id, -1000.0)) < 30.0, "ferido": Vida.saude <= 30.0, "terceiro_atras": false}
@@ -981,11 +981,12 @@ func lutar(npc: Node3D) -> String:
 	luta.jogador = j
 	luta.tela = _hud_luta
 	luta.regras = regras
+	var id := j.get_instance_id() # a partida pode recomeçar no meio da luta: a função não segura o nó
 	luta.ao_acabar = func(r: String):
 		if _luta == luta:
 			_luta = null
-		if j == Jogo.jogador and Jogo.estado != Jogo.Estado.MENU and regras.trocas > 0:
-			_depois_da_luta(regras, r, j)
+		if Jogo.jogador and Jogo.jogador.get_instance_id() == id and Jogo.estado != Jogo.Estado.MENU and regras.trocas > 0:
+			_depois_da_luta(regras, r, Jogo.jogador)
 	add_child(luta)
 	for c: Node3D in colegas.slice(0, 2):
 		c.ir_para(npc.global_position + npc.global_position.direction_to(c.global_position) * 1.1, true)

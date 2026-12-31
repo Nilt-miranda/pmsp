@@ -4,6 +4,7 @@ extends Node
 signal terminou(resultado: String)
 
 const Regras := preload("res://combate/luta_regras.gd")
+const Forca := preload("res://combate/forca.gd")
 const AVISOS := {"soco": "Ele armou um soco", "agarrao": "Ele te agarrou", "aberto": "Ele abriu a guarda",
 	"cansado": "Ele cansou", "rendido": "Ele levantou as mãos"}
 const POSE_DELE := {"soco": "soco", "agarrao": "algemar", "aberto": "bloquear", "cansado": "nervoso", "rendido": "rendido"}
@@ -46,6 +47,7 @@ func _lutar() -> String:
 	while _vale() and npc.estado not in ["caido", "morto"] and Vida.saude > 0.0:
 		var intencao := regras.nova_intencao()
 		npc.animar(POSE_DELE[intencao])
+		jogador.animar("bloquear") # guarda alta enquanto lê o outro
 		var janela := regras.janela()
 		_mostrar(AVISOS[intencao], "", false)
 		var acao := Regras.NADA
@@ -153,7 +155,7 @@ func _folga(lado: float) -> float:
 func _process(delta: float) -> void:
 	if _camera == null or not _vale():
 		return
-	var olhar := _meio() + Vector3.DOWN * 0.18 # sobra espaço para a faixa de baixo
+	var olhar := _meio() + Vector3.DOWN * 0.48 # sobra espaço para o painel e as falas embaixo
 	var quer := Transform3D(Basis.IDENTITY, _meio() + _para_o_lado(_lado) * _folga(_lado)).looking_at(olhar)
 	_camera.global_transform = _camera.global_transform.interpolate_with(quer, 1.0 - exp(-delta * 7.0))
 
@@ -186,7 +188,8 @@ func _ler(andamento: float) -> String:
 
 
 func _mostrar(aviso: String, acao: String, retorno: bool) -> void:
-	tela.aviso = aviso
+	tela.aviso = Forca.no_genero(aviso, npc.ficha.get("genero", "m"))
+	tela.nome_dele = Forca.no_genero("Ele", npc.ficha.get("genero", "m"))
 	tela.escolhida = acao
 	tela.certa = Regras.RESPOSTA[regras.intencao]
 	tela.retorno = retorno
