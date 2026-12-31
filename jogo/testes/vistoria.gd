@@ -61,10 +61,12 @@ func _bairro(id: String, quando: String) -> void:
 func _interior(id: String, quando: String) -> void:
 	Relogio.reiniciar(HORAS[quando], 0)
 	Mundo.entrar_interior(id)
+	for i in 20:
+		await get_tree().process_frame # os atendentes entram depois do interior
 	var entrada: Node3D = Jogo.principal.interior.find_child("Entrada", true, false)
 	var longe := entrada.global_position
 	for p in Jogo.principal.interior.find_child("Pontos", true, false).get_children():
-		if p is Node3D and p.global_position.distance_to(entrada.global_position) > longe.distance_to(entrada.global_position):
+		if p is Node3D and Populacao.perto(p.global_position, 1.8).is_empty() and p.global_position.distance_to(entrada.global_position) > longe.distance_to(entrada.global_position):
 			longe = p.global_position
 	Jogo.jogador.visible = false
 	var olho := Vector3.UP * 1.65

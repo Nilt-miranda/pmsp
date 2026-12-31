@@ -1,22 +1,35 @@
 # Andamento — versão 0.1
-Mantido pelo `pm`. Só entra como "funciona" o que rodou. Última rodada: 28/12, sobre o commit 18090de.
+Mantido pelo `pm`. "Funciona" é o que o `pm` viu rodar só com o que está em commit. Última rodada: 31/12, 01h40.
+
+**Para jogar:** dois cliques em `D:\pmsp\Jogar.bat`. O `pm` abriu o jogo até o menu, sem erro; do menu em diante, quem cobre é o teste da `interface`. Ninguém jogou ainda do começo ao fim com teclado e mouse.
 
 | Área | Funciona (verificado) | Falta | Defeitos abertos |
 |---|---|---|---|
-| núcleo (`pm`) | Partida nova, entrar e sair de interior, salvar e carregar, voltar a uma fotografia da partida (4 testes) | — | — |
-| mundo | Ruas, calçadas, semáforo, malha de pedestres, portas, bairros (6 testes) | Prédios de verdade (hoje são volumes provisórios) | — |
-| interiores | Porta de entrada e de saída da casa e do batalhão, usadas no ciclo completo | Mobília; conferir os 8 por foto | — |
-| npcs | O dono relata os métodos do contrato prontos; o `pm` ainda não rodou o teste | Corpos civis próprios, pedestres andando sozinhos | Passagem para interiores em investigação pelo dono |
-| carreira / áudio | Sons no commit | Carreira; **ninguém ouviu os sons ainda, falta ouvido humano** | — |
-| rotina, interface, combate, jogador, veiculos, quartel, copom, abordagem, ocorrencias, operacoes | — | Em trabalho, sem versão verificada pelo `pm` | — |
+| núcleo (`pm`) | Partida, interiores, salvar e carregar, volta no tempo, saves ao lado do jogo | Testar a pasta de saves no jogo exportado | — |
+| mundo | 4 bairros distintos, praça, comunidade, postes, fiação e noite legível, vistos por foto (6 testes) | — | — |
+| interiores | 8 lugares mobiliados, vistos por foto de dia e de noite | Acabamento, em trabalho | Ponto da esteira longe do aparelho: corrigido pelo dono em b6fbe33, falta repetir |
+| veiculos | Direção, assentos, placas, roubados, trânsito, encostar e fugir | Modelos definitivos em commit (já há fotos da viatura e das motos) | — |
+| npcs | Corpos civis próprios, pedestres nas calçadas, reações, colega fardado | — | — |
+| jogador | A pé, 1ª e 3ª pessoa, gestos, roupas, veículo (13 testes) | — | — |
+| rotina | Casa, academia, mercado, contas, simulação de 14 dias | — | — |
+| quartel | Turno do começo ao fim, 4 escalas por 60 dias, faltas, hora extra (o dono relata 20 de 20) | Teste da ROCAM além do embarque | — |
+| copom | Rádio, códigos Q, placa, despacho, apoio (19 testes) | — | — |
+| abordagem | Conversa, busca, documentos, algema, decisão (22 de 24) | — | 2 testes falham por causa do boneco falso do próprio teste, que não tem `seguir()` |
+| ocorrencias | Perturbação de sossego do despacho ao BO, no ciclo completo | Varredura dos 9 tipos, rodando com o dono | — |
+| combate | Tiro, luta, refém, avaliação da força, pronto-socorro | — | — |
+| carreira / áudio | Pontos, cursos, disciplina, padaria, bar (20 testes) e sons (6 testes) | — | **Ninguém ouviu os sons: falta ouvido humano** |
+| interface | Menu, pausa, opções, salvar, mapa, celular, ficha, fim de jogo (9 testes) | — | — |
+| operacoes | Blitz, perseguição e ROCAM (15 testes) | Fotos em conferência pelo dono | — |
 
 ## Ciclo completo (`testar --gravado rotina`)
-Passa nas 5 etapas já exigidas: acordar, sair de casa, entrar no batalhão, voltar para casa, salvar e carregar.
-Pendentes, à espera dos donos: comer, dormir (`rotina`); farda, armaria, preleção, saída com viatura, fim de turno (`quartel`); embarcar, roubados do dia (`veiculos`); ocorrência (`ocorrencias`, `copom`); resposta de menu pelo texto (`interface`).
+Passa inteiro e todas as etapas são obrigatórias: acordar, comer, sair, batalhão, farda, armaria, preleção, viatura, ocorrência com conversa e BO, placa pelo rádio, encerrar o turno, tirar a farda, casa, dormir, salvar e carregar.
+Atalhos do teste: o jogador é levado de um lugar a outro sem andar, a viatura volta ao pátio sem dirigir e o despacho da ocorrência é aceito sem passar pelas perguntas do rádio.
 
 ## Desempenho (GTX 1650, 1920x1080, alvo 60 médio e 45 no pior 1%)
-| Quando | O que havia na cena | Dia | Noite |
+| Quando | O que havia na cena | Dia (médio / pior 1%) | Noite |
 |---|---|---|---|
-| 28/12 | Só o distrito provisório, **sem trânsito nem pedestres** | 292 / 57 | 280 / 149 |
+| 28/12 | Só o distrito provisório | 292 / 57 | 280 / 149 |
+| 30/12 | Prédios, trânsito e pedestres | 219 / 124 | 210 / 124 |
+| 31/12 | Distrito completo, sombra melhor, 21 pedestres e 15 carros provisórios | 170 / 84 | 146 / 94 |
 
-Ainda não vale como resultado: falta a carga de verdade. Houve um engasgo de 117 ms no começo do trajeto de dia; causa não investigada.
+Alvo atingido com folga, ainda sem os modelos definitivos dos carros. Um engasgo de 75 ms de dia, num passo de física de 69 ms, na Rua das Palmeiras; causa a descobrir.
