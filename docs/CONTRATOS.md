@@ -56,6 +56,13 @@ Marcador no chão, onde se fica em pé, −Z olhando para o objeto (0,5–0,9 m 
 - **Sirene** (31/12): é do jogador (tecla G, em qualquer banco). Bots ligam só o giroflex.
 - **Turno nos testes** (31/12): `Ocorrencias._proxima = 1 << 40` desliga o chamado sorteado (`Ocorrencias.criar` continua valendo); `novo_jogo` religa. Saltar dias com `Relogio.avancar` conta falta e pode terminar em expulsão: quem simula muitos dias sem trabalhar chama também `Carreira.novo_jogo()` a cada turno.
 - **O que o diretor joga** (31/12): `Jogar.bat` abre a última versão fechada (etiqueta `v*` do git), numa cópia própria, com os saves de `D:/pmsp/saves`. Fechar versão: subir `config/version`, criar a etiqueta e rodar `jogo.py preparar`. A pasta de trabalho abre com `jogo.py jogar --atual`.
+- **Rua viva** (31/12, `ocorrencias`): assinaturas e regras em `TAREFAS_03.md`. `Ocorrencias.rua` cuida do ritmo; o fluxo depois é o de qualquer ocorrência, com `oc.dados.origem` dizendo de onde veio. Quem descobre um roubado parado passa na frente do que estiver acontecendo.
+- **Rua viva, acréscimos** (31/12):
+  - `await Ocorrencias.comunicar(direto := false)` conta ao COPOM o que está aberto ou à vista e, no flagrante, assume a ocorrência. Chama `await Copom.comunicar(oc, direto := false)`: sem `direto`, aparece só o convite da tecla Q; com `direto`, o jogador já escolheu comunicar.
+  - `oc.dados.repassar = true` antes de `Copom.comunicar`: o jogador não vai atender e o COPOM manda outra viatura.
+  - `Populacao.alertar(pos, segundos := 60.0)`: quem está perto se afasta, quem está longe olha. `Populacao.acalmar(pos)` termina; sem `pos`, termina todas.
+  - `Veiculos.parados.tem(placa)`: a placa é de um roubado parado do dia? Não conte ao jogador: a descoberta é dele.
+- **Rua viva nos testes** (31/12): `Ocorrencias.rua._proximo = 1 << 40` desliga o sorteio e `forcar` continua valendo. `Copom.automatico = true` comunica sozinho, e o flagrante vira ocorrência na hora. Bases prontas: `testes/rua_ponta_base.gd` (viatura, equipe, rádio e DP de verdade) e `testes/turno_vivo_base.gd` (patrulha no relógio normal, com diário).
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.

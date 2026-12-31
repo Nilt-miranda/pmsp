@@ -28,6 +28,15 @@ P3 (banco de trás) → P2 → motorista (após 5–10 ocorrências) → encarre
 Perturbação de sossego, briga de bar, furto em comércio, roubo a pedestre em andamento, violência doméstica (conversa e proteção da vítima), veículo roubado localizado, pessoa em atitude suspeita, acidente de trânsito, roubo com refém (rara).
 Cada dia começa com **3 a 10 veículos roubados ou furtados** circulando. De serviço ou à paisana, dá para reparar na placa, consultar e mandar encostar.
 
+## Rua viva
+Patrulhando, a cidade acontece sem o rádio chamar. Um acontecimento por vez, em geral com 60 a 120 min de jogo ou mais entre eles, dividindo o tempo com os chamados do COPOM:
+- **Denúncia na rua**: alguém acena da calçada. O jogador atende, passa ao COPOM ou orienta. Pelo menos 1 em cada 3 não é crime.
+- **Roubado parado**: 1 ou 2 dos roubados do dia ficam estacionados perto de um lugar conhecido. Ninguém avisa: descobre quem lê a placa e consulta.
+- **Flagrante**: roubo, furto ou briga começa à vista. O COPOM só sabe se o jogador comunicar.
+- **Câmera**: o COPOM passa placa, rua e sentido de um roubado que está rodando ali perto. O jogador procura ou recusa.
+
+Ignorar nunca pune. Largar um flagrante visto de perto rende só uma fala do colega.
+
 ## Abordagem
 Verbalizar → posicionar → busca pessoal → documento/consulta → justificar → liberar, autuar ou deter. Falta de motivo, demora, humilhação ou força demais contam como excesso. Conduzir ao DP e registrar o BO.
 
