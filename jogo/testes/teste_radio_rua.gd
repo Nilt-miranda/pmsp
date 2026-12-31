@@ -53,6 +53,9 @@ func teste_comunicar_e_um_toque() -> void:
 	var saida := _chamar(Copom.comunicar.bind(oc))
 	await quadros(3)
 	conferir(Copom._tira_comunicar.visible, "convite na tela")
+	var chamado := _chamar(Copom._pegar_canal.bind(0.1, true))
+	await quadros(12)
+	igual(chamado, [false], "COPOM não despacha por cima do convite")
 	conferir(not Copom.radio_aberto(), "rádio guardado: 1, 2 e 3 seguem sendo das armas")
 	await _q()
 	conferir(not Copom._tira_comunicar.visible, "convite some")
@@ -80,10 +83,10 @@ func teste_ignorar_nao_custa_e_fica_no_menu() -> void:
 	igual(Copom.contatos, 0, "não conta como contato")
 	Copom.abrir_radio()
 	conferir(await ate(func() -> bool: return Copom._radio._perguntando, 5.0), "menu")
-	igual(Copom._radio._opcoes[0], "Comunicar a ocorrência", "primeira linha do menu")
+	igual(Copom._radio._opcoes[0], "Comunicar o que encontrei", "primeira linha do menu")
 	Copom._radio._escolher(0)
-	conferir(await ate(func() -> bool: return not Copom.radio_aberto(), 15.0), "guardou")
-	conferir(oc.dados.get("comunicada", false), "comunicada pelo menu")
+	conferir(await ate(func() -> bool: return oc.dados.get("comunicada", false) and not Copom.em_conversa(), 15.0), "comunicada pelo menu")
+	conferir(not Copom.radio_aberto() and not Copom._tira_comunicar.visible, "sem pedir o segundo toque")
 	Ocorrencias.ativa = {}
 
 
@@ -102,7 +105,9 @@ func teste_copom_nao_adivinha() -> void:
 
 func teste_comunicar_repassa_quando_nao_e_dele() -> void:
 	await _servico()
-	conferir(await Copom.comunicar(_oc("denuncia"), true), "direto, sem convite")
+	var oc := _oc("denuncia")
+	oc.dados.repassar = true
+	conferir(await Copom.comunicar(oc, true), "direto, sem convite")
 	var fim: String = Copom.historico[-1].texto
 	conferir(fim.contains("assume") or fim.contains("Mando"), "outra viatura: " + fim)
 
@@ -154,6 +159,15 @@ func teste_camera_recusar_ou_ignorar_nao_custa() -> void:
 	igual(Copom.nota, 100, "sem desconto")
 	igual(Copom.recusadas + Copom.perdidas, 0, "não conta como chamado perdido")
 	conferir(not Copom._tira_camera.visible, "sem placa na tela")
+
+
+func teste_fim_da_busca_tira_a_placa() -> void:
+	await _servico()
+	Copom._ligar_camera(_ficha(), "Rua Taquari", "norte")
+	Copom._ao_terminar_rua({"tipo": "denuncia"}, "cancelado")
+	conferir(Copom._tira_camera.visible, "outro acontecimento não mexe")
+	Copom._ao_terminar_rua({"tipo": "camera"}, "perdido")
+	conferir(not Copom._tira_camera.visible, "câmera terminou: some")
 
 
 func teste_camera_no_completo() -> void:

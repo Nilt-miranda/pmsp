@@ -65,6 +65,8 @@ var _oc_despacho := {}
 ## Ocorrência com o convite "Q comunica" na tela. Vazio = nenhum.
 var _a_comunicar := {}
 var _apertou_comunicar := false
+## O jogador já escolheu comunicar no menu do Q: o próximo comunicar() não convida de novo.
+var _escolheu_comunicar := false
 var _tira_comunicar := Tira.new("Q")
 ## Aviso de câmera que o jogador aceitou procurar: {"placa", "ate"}.
 var _camera := {}
@@ -209,7 +211,7 @@ func consultar_placa(placa: String) -> Dictionary:
 ## as teclas das armas. No modo simples, Q resolve tudo; no completo, abre a escolha da fala.
 ## true: o COPOM ficou sabendo (oc.dados.comunicada). false: não quis ou não deu tempo; não custa nada e o assunto fica no menu do Q.
 ## direto = true pula o convite: use quando o jogador já escolheu comunicar numa conversa.
-## Ocorrência que não é a ativa do jogador é repassada a outra viatura.
+## oc.dados.repassar = true: não é o jogador que vai atender, o COPOM manda outra viatura.
 func comunicar(oc: Dictionary, direto: bool = false) -> bool:
 	if oc.is_empty() or not Quartel.em_servico or Jogo.jogador == null:
 		return false
@@ -221,6 +223,8 @@ func comunicar(oc: Dictionary, direto: bool = false) -> bool:
 		dados.get_or_add("nota_radio", 100)
 		return true
 	var g := _geracao
+	direto = direto or _escolheu_comunicar
+	_escolheu_comunicar = false
 	if not direto and not _testando() and not await _convidar(oc, g):
 		return g == _geracao and dados.get("comunicada", false)
 	if simples():
@@ -596,6 +600,8 @@ func _comunicar_sem_tela(oc: Dictionary, g: int) -> bool:
 		await get_tree().process_frame
 		if g != _geracao:
 			return false
+	if oc.dados.get("comunicada", false):
+		return true
 	_ocupado = true
 	var foi := await _conversa_comunicar(oc, g)
 	if g != _geracao:
@@ -609,10 +615,10 @@ func _comunicar_sem_tela(oc: Dictionary, g: int) -> bool:
 func _conversa_comunicar(oc: Dictionary, g: int) -> bool:
 	var dados: Dictionary = oc.dados
 	var natureza := _maiuscula(str(oc.get("natureza", "Averiguação")))
-	var ctx := {"origem": _d().origens.get(dados.get("origem", ""), _d().origens.patrulha), "natureza": natureza,
+	var ctx := {"origem": _d().origens.get(dados.get("origem", ""), _d().origens.patrulha), "natureza": natureza.substr(0, 1).to_lower() + natureza.substr(1),
 		"endereco": str(oc.get("endereco", Mundo.endereco_em(oc.get("pos", posicao_jogador()))))}
 	var opc := {"ctx": ctx, "livre": true, "cancelavel": true}
-	if not _e_ativa(oc):
+	if dados.get("repassar", false):
 		opc["resposta"] = _d().copom.repassa
 	dados.get_or_add("nota_radio", 100)
 	_oc_despacho = oc
@@ -630,18 +636,31 @@ func _e_ativa(oc: Dictionary) -> bool:
 	return not Ocorrencias.ativa.is_empty() and Ocorrencias.ativa.get("id") == oc.get("id")
 
 
-## O COPOM já sabe desta ocorrência? O que nasce na rua só chega a ele pela boca do jogador.
+## O COPOM já sabe desta ocorrência? O que não veio do rádio só chega a ele pela boca do jogador.
 func _copom_sabe(oc: Dictionary) -> bool:
 	var dados: Dictionary = oc.get("dados", {})
-	return dados.get("comunicada", false) or not dados.get("origem", "radio") in ["flagrante", "denuncia"]
+	return dados.get("comunicada", false) or dados.get("origem", "radio") == "radio"
 
 
 func _falta_comunicar() -> bool:
+	if Ocorrencias.has_method("pode_comunicar"):
+		return Ocorrencias.call("pode_comunicar")
 	return not Ocorrencias.ativa.is_empty() and not _copom_sabe(Ocorrencias.ativa)
 
 
+## Escolhido no menu: guarda o rádio e deixa `ocorrencias` conduzir (um flagrante à vista vira ocorrência do jogador).
+func _comunicar_pelo_menu() -> void:
+	_soltar_canal()
+	_escolheu_comunicar = true
+	if Ocorrencias.has_method("comunicar"):
+		await Ocorrencias.call("comunicar")
+	else:
+		await comunicar(Ocorrencias.ativa)
+	_escolheu_comunicar = false
+
+
 func _conversa_camera(ficha: Dictionary, endereco: String, sentido: String, g: int) -> bool:
-	var ctx := {"veiculo": descrever(ficha), "queixa": _queixa(ficha), "placa": _placa_escrita(ficha), "endereco": endereco, "sentido": sentido}
+	var ctx := {"veiculo": descrever(ficha), "queixa": _queixa(ficha), "queixa_inicio": _maiuscula(_queixa(ficha)), "placa": _placa_escrita(ficha), "endereco": endereco, "sentido": sentido}
 	await _copom("camera", ctx, g)
 	if g != _geracao:
 		return false
@@ -658,6 +677,14 @@ func _ligar_camera(ficha: Dictionary, endereco: String, sentido: String) -> void
 	_camera = {"placa": str(ficha.placa).to_upper().replace("-", ""), "ate": Relogio.minutos + MINUTOS_CAMERA}
 	_tira_camera.mostrar(_placa_escrita(ficha), "%s, %s. %s, sentido %s." % [descrever(ficha), _queixa(ficha), endereco, sentido])
 	_radio.lembrete = "Câmera: " + _placa_escrita(ficha)
+	var rua: Variant = Ocorrencias.get("rua")
+	if rua is Object and rua.has_signal("terminou") and not rua.is_connected("terminou", _ao_terminar_rua):
+		rua.connect("terminou", _ao_terminar_rua)
+
+
+func _ao_terminar_rua(evento: Dictionary, _como: String) -> void:
+	if evento.get("tipo") == "camera":
+		encerrar_camera()
 
 
 func _conferir_camera(_minuto: int) -> void:
@@ -744,6 +771,9 @@ func _menu(g: int) -> void:
 			break
 		var item: String = itens[i]
 		falou = true
+		if item == "comunicar":
+			await _comunicar_pelo_menu()
+			return
 		if item == "encerrar":
 			await _falar("encerrar", "Encerrar", g)
 			_contato = 0.0
@@ -768,7 +798,6 @@ func _menu(g: int) -> void:
 			"apoio": await _conversa_motivo_apoio(g)
 			"placa": await _conversa_escolher_placa(g)
 			"situacao": await _conversa_situacao(g)
-			"comunicar": await _conversa_comunicar(Ocorrencias.ativa, g)
 			"dispensar":
 				transmitir(vtr(), _formatar(str(_d().jogador.dispensar)))
 				var quem: String = apoio.dispensar()
@@ -873,7 +902,7 @@ func _conversa_apoio(motivo: String, prioridade: int, g: int) -> void:
 		pedindo += " " + str(_d().jogador.qth).format(qth_atual())
 	Audio.tocar("radio_abre")
 	transmitir(vtr(), pedindo)
-	if _falta_comunicar():
+	if not Ocorrencias.ativa.is_empty() and not _copom_sabe(Ocorrencias.ativa):
 		Ocorrencias.ativa.dados["comunicada"] = true # quem pede apoio já contou o que é
 	if apoio.a_caminho(motivo):
 		await _copom("apoio_a_caminho", {}, g)
@@ -1112,7 +1141,7 @@ func _pegar_canal(limite: float, espera_livre: bool) -> bool:
 		if _ocupado and _menu_ocioso and _radio.aberto:
 			_interrompido = true
 			_radio.cancelar()
-		if not _ocupado and (not espera_livre or (_silencio <= 0.0 and Jogo.controle_livre() and not Abordagem.em_andamento)):
+		if not _ocupado and (not espera_livre or (_silencio <= 0.0 and _a_comunicar.is_empty() and Jogo.controle_livre() and not Abordagem.em_andamento)):
 			_ocupado = true
 			_exige_livre = espera_livre
 			_interrompido = false
@@ -1172,6 +1201,7 @@ func _interromper() -> void:
 	_soltar_canal()
 	_silencio = 0.0
 	_a_comunicar = {}
+	_escolheu_comunicar = false
 	_tira_comunicar.visible = false
 	encerrar_camera()
 	_contato = 0.0

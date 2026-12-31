@@ -11,6 +11,7 @@ func preparar(_raiz: Node) -> void:
 	Quartel.em_servico = true
 	Quartel.turno_atual = {"inicio": 0, "fim": 100000, "posto": "patrulha", "viatura": "M-57210"}
 	Mundo.sair_interior()
+	Ocorrencias._proxima = 1 << 30
 	await get_tree().create_timer(0.3).timeout
 	Interface.prefs.valores.radio_completo = "completo=1" in pede
 	if "grande=1" in pede:

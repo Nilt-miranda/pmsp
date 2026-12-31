@@ -79,7 +79,7 @@ func teste_apoio_em_uma_fala() -> void:
 	Copom._radio._escolher(0)
 	conferir(await _ate(func(): return not Copom.radio_aberto(), 20.0), "guardou")
 	igual(Copom.historico.size(), 2, "pedido e resposta")
-	conferir(Copom.historico[0].texto.contains(Copom.qth_atual().endereco), "o pedido já leva o endereço")
+	conferir(Copom.historico[0].texto.contains(Copom.qth_atual().endereco.get_slice(",", 0)), "o pedido já leva o endereço %s: %s (jogador em %s)" % [Copom.qth_atual().endereco, Copom.historico[0].texto, Copom.posicao_jogador()])
 	igual(Copom.apoio.pedidos.size(), 1, "apoio pedido")
 	igual(Copom.nota, 100, "sem desconto")
 

@@ -2,7 +2,7 @@
   "cola": [["QAP", "na escuta"], ["QSL", "entendido"], ["QTH", "local"], ["QRV", "à disposição"], ["QRX", "aguarde"], ["QRU", "sem novidade"], ["QTR", "hora"], ["TKS", "obrigado"]],
   "menu": {
     "chamar": "Chamar o COPOM", "encerrar": "Encerrar o contato",
-    "qth": "Informar QTH", "apoio": "Pedir apoio", "placa": "Consultar placa", "situacao": "Informar situação", "comunicar": "Comunicar a ocorrência", "dispensar": "Dispensar o apoio"
+    "qth": "Informar QTH", "apoio": "Pedir apoio", "placa": "Consultar placa", "situacao": "Informar situação", "comunicar": "Comunicar o que encontrei", "dispensar": "Dispensar o apoio"
   },
   "falas": {
     "chamada": {
@@ -46,7 +46,7 @@
       "certas": ["COPOM, {vtr}. {origem}: {natureza}. QTH {endereco}."],
       "erradas": [
         {"t": "COPOM, {vtr}. {origem}: {natureza}. QTR {endereco}.", "n": 0, "c": "QTR é hora, {vtr}. Entendi: {endereco}. Ocorrência aberta."},
-        {"t": "COPOM, deu ruim aqui. {natureza}, {endereco}.", "n": 0, "c": "Identifique-se e passe o QTH, {vtr}. Ocorrência aberta."},
+        {"t": "COPOM, deu ruim aqui: {natureza}, {endereco}.", "n": 0, "c": "Identifique-se e passe o QTH, {vtr}. Ocorrência aberta."},
         {"t": "COPOM, {vtr}. {origem}: {natureza}. QRU {endereco}.", "n": 1, "c": "Se tem ocorrência, não é QRU, {vtr}. Aberta em {endereco}."}
       ],
       "resposta": ["QSL, {vtr}. Ocorrência aberta. Precisando, peça apoio.", "QSL. Aberta às {hora}, {vtr}. COPOM na escuta."]
@@ -171,7 +171,7 @@
     "placa_roubado": ["Positivo, {vtr}! {modelo} {cor}, ano {ano}. Produto de roubo. Cautela na abordagem."],
     "placa_furtado": ["Positivo, {vtr}! {modelo} {cor}, ano {ano}. Queixa de furto. Cautela na abordagem."],
     "placa_camera": ["Positivo, {vtr}! É o da câmera: {modelo} {cor}, com queixa. Cautela na abordagem."],
-    "camera": ["Atenção, {vtr}. Câmera pegou {veiculo}, {queixa}, placa {placa}. {endereco}, sentido {sentido}."],
+    "camera": ["Atenção, {vtr}. {queixa_inicio} na câmera: {veiculo}, placa {placa}. {endereco}, sentido {sentido}."],
     "camera_recusada": ["QSL, {vtr}. O aviso segue na rede.", "Ciente, {vtr}. Passo para a {outra}."],
     "camera_sem_resposta": ["O aviso segue na rede. {outra}, atenção à placa."],
     "repassa": ["QSL, {vtr}. {outra} assume.", "QSL. Mando a {outra}, {vtr}."],
