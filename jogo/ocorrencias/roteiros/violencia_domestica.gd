@@ -83,12 +83,13 @@ func opcoes(quem: String) -> Array:
 
 func _op_discussao(quem: String) -> Array:
 	var sep: bool = nota.has("separados")
-	var ouvidos := feito("vitima", "ouvir") and feito("autor", "ouvir")
+	# Se ele foi embora no meio, basta ter ouvido a moradora.
+	var ouvidos := feito("vitima", "ouvir") and (feito("autor", "ouvir") or not existe("autor"))
 	if quem == "vitima":
 		return [op(quem, "afastar", "Convidar para conversar ali do lado, sem ele por perto", not sep),
 			op(quem, "ouvir", "Perguntar o que houve e se ela se sente segura", sep),
 			op(quem, "direitos", "Deixar os contatos da rede de apoio, sem insistir", feito(quem, "ouvir")),
-			op(quem, "fim", "Orientar os dois e encerrar", ouvidos)]
+			op(quem, "fim", "Orientar os dois e encerrar" if existe("autor") else "Orientar e encerrar", ouvidos)]
 	return [op(quem, "separar", "Pedir que ele acompanhe o colega até a viatura", not sep),
 		op(quem, "ouvir", "Ouvir a versão dele", sep),
 		op(quem, "folego", "Sugerir uma volta no quarteirão e o centro de apoio ao trabalhador", feito(quem, "ouvir")),
@@ -203,13 +204,19 @@ func ao_abordado(quem: String, r: Dictionary) -> void:
 
 
 func ao_escapar(_quem: String) -> void:
+	if variacao() == "discussao":
+		objetivo("Ele foi embora assustado. Ouça a moradora.", atores.vitima.pos)
+		return
 	marcar("comunicacao", 4, "Irradiou as características do fugitivo")
 	Copom.transmitir("Viatura", "COPOM, autor de violência doméstica em fuga, região de %s." % oc.endereco)
 	objetivo("Ele fugiu. Ela precisa de proteção agora.", atores.vitima.pos)
 
 
 func _encerrar() -> void:
-	if variacao() == "discussao":
+	if variacao() == "discussao" and not existe("autor"):
+		concluir(45, "Discussão sem agressão. O companheiro foi embora antes de a equipe terminar. Moradora ouvida e orientada.",
+			"orientado", _extra())
+	elif variacao() == "discussao":
 		concluir(94 if feito("vitima", "direitos") else 84, "Discussão sem agressão. Os dois foram ouvidos em separado e orientados.",
 			"orientado", _extra())
 	elif detido("autor"):

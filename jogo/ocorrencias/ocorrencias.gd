@@ -763,7 +763,7 @@ func _garantir_campos() -> void:
 
 
 func _disparos() -> int:
-	return Combate.disparos_da_ocorrencia().size() if Combate.has_method("disparos_da_ocorrencia") else 0
+	return Combate.disparos_da_ocorrencia().size()
 
 
 func abrir_bo() -> void:
@@ -934,7 +934,7 @@ func _abandonar(motivo: String, punir := true) -> void:
 
 func _limpar_cena() -> void:
 	if roteiro != null:
-		if roteiro.ocupado and Interface.has_method("cancelar_escolha"):
+		if roteiro.ocupado:
 			Interface.cancelar_escolha()
 		roteiro.limpar(false)
 		guardar_carros(roteiro.carros)

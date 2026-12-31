@@ -515,7 +515,7 @@ func convence(quem: String, base: float) -> bool:
 
 ## Quanto a equipe ajuda na contenção, de 0 a 1.
 func equipe() -> float:
-	var n: float = Quartel.apoio_da_equipe() if Quartel.has_method("apoio_da_equipe") else 0.5
+	var n: float = Quartel.apoio_da_equipe()
 	return minf(1.0, n + (0.4 if apoio else 0.0))
 
 
