@@ -461,10 +461,10 @@ func _pegar_ia() -> Condutor:
 
 
 ## Segue as ruas até o destino e encosta na guia. opcoes: "urgente" (corre, fura cruzamento com cuidado),
-## "sirene" (liga e implica urgente), "vel" (km/h), "encostar" (false = para na própria faixa).
+## "sirene" (liga só o giroflex e implica urgente; o som é sempre decisão do jogador), "vel" (km/h), "encostar" (false = para na própria faixa).
 func dirigir_ate(destino: Vector3, opcoes := {}) -> void:
 	if opcoes.get("sirene", false):
-		ligar_sirene(true)
+		ligar_giroflex(true)
 	var urgente: bool = opcoes.get("urgente", opcoes.get("sirene", false))
 	var s := frente() if Veiculos.na_rua(global_position) else Vector3.ZERO
 	_pegar_ia().seguir(Veiculos.rota(global_position, destino, s), float(opcoes.get("vel", 75.0 if urgente else 42.0)),
@@ -514,7 +514,14 @@ func parar_ia() -> void:
 ## Ordem de parada. Devolve "obedeceu", "fugiu" ou "ignorou". A decisão de cada condutor não muda se repetir a ordem.
 func mandar_encostar() -> String:
 	if em_fuga:
-		return "fugiu"
+		if not sem_saida():
+			return "fugiu"
+		# Fechado no trânsito com a polícia do lado: acabou a fuga.
+		parar_ia()
+		entregar_se()
+		fuga_encerrada.emit("desistiu")
+		encostou.emit()
+		return "obedeceu"
 	if (motorista == null and not tem_condutor) or (motorista != null and motorista == Jogo.jogador):
 		return "obedeceu"
 	if _resposta == "" or _resposta == "ignorou":
@@ -526,6 +533,27 @@ func mandar_encostar() -> String:
 		"fugiu":
 			fugir_de(_autoridade())
 	return _resposta
+
+
+## Quem se entregou não foge de novo na ordem seguinte.
+func entregar_se() -> void:
+	_resposta = "obedeceu"
+	_abordado = true
+	freio_mao = true
+	pisca_alerta = true
+
+
+## True quando está quase parado e outro veículo fecha a frente: não há fuga possível.
+func sem_saida() -> bool:
+	if velocidade_kmh() > 9.0:
+		return false
+	for o: Node3D in Veiculos.perto(global_position, 11.0):
+		if o == self or o.velocidade_kmh() > 9.0:
+			continue
+		var l := to_local(o.global_position)
+		if l.z < 0.0 and -l.z < comprimento / 2.0 + float(o.comprimento) / 2.0 + 3.0 and absf(l.x) < largura / 2.0 + float(o.largura) / 2.0:
+			return true
+	return false
 
 
 func _autoridade() -> Node3D:
@@ -562,6 +590,8 @@ func _decidir_ordem() -> String:
 		foge *= 1.3
 	if dano > 60.0:
 		foge *= 0.3
+	if sem_saida():
+		foge = 0.0
 	# Muita polícia por perto desanima a fuga.
 	var viaturas := 0
 	for v: Node3D in Veiculos.perto(global_position, 45.0):
@@ -602,6 +632,12 @@ func ligar_sirene(sim: bool) -> void:
 		_sirene_som = Audio.anexar("sirene_wail", self)
 	elif is_instance_valid(_sirene_som):
 		_sirene_som.stream_paused = not sim
+
+
+## Desliga som e luz de emergência.
+func apagar_emergencia() -> void:
+	ligar_sirene(false)
+	ligar_giroflex(false)
 
 
 ## Só a luz do giroflex, sem som.
@@ -677,6 +713,8 @@ func _physics_process(delta: float) -> void:
 	if j != null and _assentos.values().has(j):
 		if motorista == j:
 			_ler_jogador(delta)
+		if Jogo.controle_livre() and Input.is_action_just_pressed("sirene"):
+			ligar_sirene(not sirene) # qualquer um na viatura alcança o botão
 		if _troca <= 0.0 and Jogo.controle_livre() and Input.is_action_just_pressed("interagir"):
 			if velocidade_kmh() > 12.0:
 				Interface.notificar("Pare o veículo para descer.")
@@ -716,8 +754,6 @@ func _ler_jogador(delta: float) -> void:
 	freio_mao = Input.is_action_pressed("pular")
 	if gas > 0.0 or freio > 0.0 or alvo != 0.0:
 		acordar()
-	if Input.is_action_just_pressed("sirene"):
-		ligar_sirene(not sirene)
 	if Input.is_action_just_pressed("farol"):
 		ligar_farol(not farol)
 	if Input.is_action_just_pressed("buzina"):

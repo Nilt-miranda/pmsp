@@ -210,7 +210,7 @@ class Carro:
             f.material_index = 0
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == 2], context="FACES")
         s.vidros = objeto("Vidros", bv, ["Vidro"], suave=60)
-        s.forro = objeto("forro", forro, ["Painel"], suave=60)
+        s.forro = objeto("forro", forro, ["Forro"], suave=60)
         s.molde_cab = objeto("molde", molde, ["Preto"])
         return objeto("cabine", bm, [s.tinta, "Preto"], suave=50)
 
@@ -544,8 +544,8 @@ class Carro:
             h, n = c.raio((l * 3, s.yd + .02, s.R * 2 + .20), (-l, 0, 0))
             o = vazio(nome, h + n * .004)
             o.rotation_euler = (0, 0, l * math.pi / 2)
-        h, n = c.raio((s.W * .40, -5, s.piso + .40), (0, 1, 0))
-        vazio("PrefixoT", h + n * .006)
+        h, n = c.raio((s.W * .50, -5, s.zplaca_t), (0, 1, 0))  # ao lado da placa, longe do POLÍCIA MILITAR
+        vazio("PrefixoT", h + n * .012)
         # textos do capô e da tampa
         bm = bmesh.new()
         C2 = s.C / 2

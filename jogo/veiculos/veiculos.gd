@@ -10,7 +10,7 @@ extends Node
 ##     ficha.resposta fixa a decisão; em_fuga: bool; liberar_abordagem() devolve ao trânsito
 ##   fazer_descer() -> NPC do condutor em pé na porta ; ficha_condutor() -> ficha de Populacao (fica em ficha.condutor)
 ##   parado() ; velocidade_kmh() ; frente() ; eh_viatura() ; eh_moto() ; roubado()
-##   ligar_sirene(sim) (som e luz) ; ligar_giroflex(sim) (só luz) ; ligar_farol(sim) ; buzinar() ; tombar() (moto no chão)
+##   ligar_sirene(sim) (som e luz; só o jogador liga) ; ligar_giroflex(sim) (só luz) ; apagar_emergencia() ; ligar_farol(sim) ; buzinar() ; tombar() (moto no chão)
 ##   definir_dano(v) ; consertar() ; teleportar(t) ; pegas() / pedais() -> [esquerda, direita] de quem dirige
 ## Condução por IA (com NPC no volante ou com o boneco simples):
 ##   dirigir_ate(destino, {"urgente", "sirene", "vel", "encostar"})  segue as ruas e encosta; sinal chegou()
@@ -190,7 +190,7 @@ func _esvaziar(v: Node3D) -> void:
 func dispensar(v: Node3D) -> void:
 	if not is_instance_valid(v):
 		return
-	v.ligar_sirene(false)
+	v.apagar_emergencia()
 	v.reciclavel = true
 	v.circular(45.0)
 
@@ -229,7 +229,8 @@ func _atualizar_listas() -> void:
 		return
 	_quadro_lista = q
 	_lista = get_tree().get_nodes_in_group("veiculo").filter(func(v): return not v.is_queued_for_deletion())
-	_sirenes = _lista.filter(func(v): return v.sirene)
+	# Viatura correndo só com o giroflex também pede passagem.
+	_sirenes = _lista.filter(func(v): return v.sirene or (v.giroflex and v.ia != null and v.ia.modo != "" and v.ia.urgente()))
 	_pessoas = get_tree().get_nodes_in_group("npc").filter(func(n): return n.get("veiculo") == null)
 	if Jogo.jogador and Jogo.jogador.veiculo == null:
 		_pessoas.append(Jogo.jogador)
@@ -351,8 +352,7 @@ func devolver_viatura(v: Node3D) -> void:
 	if not is_instance_valid(v):
 		return
 	_esvaziar(v)
-	v.ligar_sirene(false)
-	v.ligar_giroflex(false)
+	v.apagar_emergencia()
 	v.ligar_farol(false)
 	v.parar_ia()
 	v.tem_condutor = false

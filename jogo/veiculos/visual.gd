@@ -11,6 +11,7 @@ const MARCHAS := [18.0, 36.0, 60.0, 90.0, 130.0] ## km/h em que cada marcha acab
 
 static var _pinturas := {}
 static var _luzes := {}
+static var _vidro_claro: StandardMaterial3D
 static var _placas_base := {} ## moto? -> material
 
 var v: RigidBody3D
@@ -29,6 +30,7 @@ var _motor: AudioStreamPlayer3D
 var _placas: Array[Label3D] = []
 var _prefixos: Array[Label3D] = []
 var _giro_ligado := false
+var _por_dentro := false
 var _tempo := randf()
 var _devagar := 0.0
 var _estado := ""
@@ -143,7 +145,7 @@ func _montar_placas() -> void:
 		_placas.append(t)
 	for nome: String in _pecas:
 		if nome.begins_with("Prefixo"):
-			var t := _letreiro(_pecas[nome], "", 0.11 if not v.eh_moto() else 0.05, Color("15171a"))
+			var t := _letreiro(_pecas[nome], "", 0.05 if v.eh_moto() else (0.06 if nome == "PrefixoT" else 0.11), Color("15171a"))
 			t.position.z = 0.004
 			_prefixos.append(t)
 	atualizar_prefixo()
@@ -348,6 +350,7 @@ func passo(delta: float) -> void:
 	_aplicar_luzes(ligado and v.re, ligado and v.freio > 0.08, v.pisca_alerta and fmod(_tempo, 0.8) < 0.4)
 	if _giro_ligado:
 		_piscar_giroflex()
+	_clarear_vidros()
 	if v.sleeping:
 		return
 	for r in _rodas:
@@ -374,13 +377,32 @@ func passo(delta: float) -> void:
 		Audio.rotacao(_motor, _rpm, v.gas)
 
 
+## Por fora o vidro é escuro; com a câmera dentro do carro ele fica quase transparente.
+func _clarear_vidros() -> void:
+	var dentro := false
+	if v.ocupantes.has(Jogo.jogador):
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var p := to_local(cam.global_position)
+			dentro = absf(p.x) < v.largura / 2.0 and absf(p.z) < v.comprimento / 2.0 and p.y < v.altura
+	if dentro == _por_dentro:
+		return
+	_por_dentro = dentro
+	if _vidro_claro == null:
+		_vidro_claro = StandardMaterial3D.new()
+		_vidro_claro.albedo_color = Color(0.2, 0.25, 0.26, 0.1)
+		_vidro_claro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_vidro_claro.roughness = 0.1
+	_pintar("Vidros", _vidro_claro if dentro else null)
+
+
 func _piscar_giroflex() -> void:
 	# Dois lampejos de cada lado, alternando.
 	var fase := int(_tempo * 14.0) % 12
 	var e := fase in [0, 1, 3, 4]
 	var d := fase in [6, 7, 9, 10]
-	_pintar("GiroE", _luz("rubi", Color("ff1c18"), 9.0) if e else _luz("rubi", Color("8e0f16"), 0.0))
-	_pintar("GiroD", _luz("rubi", Color("ff1c18"), 9.0) if d else _luz("rubi", Color("8e0f16"), 0.0))
+	_pintar("GiroE", _luz("rubi", Color("ff1c18"), 3.2) if e else _luz("rubi", Color("8e0f16"), 0.0))
+	_pintar("GiroD", _luz("rubi", Color("ff1c18"), 3.2) if d else _luz("rubi", Color("8e0f16"), 0.0))
 	if _luz_giro:
 		_luz_giro.light_energy = 3.5 if e or d else 0.0
 		_luz_giro.position.x = -0.5 if e else 0.5

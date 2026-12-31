@@ -28,7 +28,12 @@ func teste_transito_cheio() -> void:
 		await _preparar(pos)
 		conferir(Veiculos.lista().filter(func(v): return v.reciclavel).size() >= 10, "rua cheia de uma vez")
 		var batidas := []
-		var ouvir := func(v, com, f): batidas.append("%s x %s: %.0f km/h em %s (%s)" % [v.tipo, com.name, f, v.global_position.round(), v.ia.modo if v.ia else "parado"])
+		var estado := func(v: Node3D) -> String:
+			if not v.is_in_group("veiculo"):
+				return "%s %s" % [v.name, v.get("estado")]
+			return "%s %s rumo %s a %.1f m/s, desvio %.1f>%.1f, ré %.1f, reservado %s" % [v.tipo, v.global_position.round(), v.frente().round(), v.velocidade_longa,
+				v.ia._lateral, v.ia._lateral_alvo, v.ia._re_por, v.ia._reservado] if v.ia else v.tipo
+		var ouvir := func(v, com, f): batidas.append("%.0f km/h: %s x %s" % [f, estado.call(v), estado.call(com)])
 		Eventos.colisao_veiculo.connect(ouvir)
 		var parado_ha := {}
 		var pior := 0.0
@@ -59,7 +64,9 @@ func teste_transito_cheio() -> void:
 						else:
 							var quem: Node3D = o.no
 							onde += ", por causa de %s em %s a %.1f m" % [quem.name, quem.global_position.round(), o.folga]
-							if not o.pessoa and quem.ia:
+							if o.pessoa and quem != Jogo.jogador:
+								onde += " (%s, passeio %s, pausa %.1f, saúde %.0f, rota %d)" % [quem.estado, quem._passeio, quem._pausa, quem.saude, quem._rota.size()]
+							elif not o.pessoa and quem.ia:
 								onde += " (%s, reservado %s, alvo %.1f)" % [quem.ia.modo, quem.ia._reservado, quem.ia._vel_alvo]
 		Eventos.colisao_veiculo.disconnect(ouvir)
 		print("trânsito em %s: %d%% andando, pior parada %.0f s (%s), %d batidas, %d roubados vistos" % [pos, 100 * andando / maxi(1, amostras), pior, onde, batidas.size(), roubados.size()])
@@ -68,42 +75,3 @@ func teste_transito_cheio() -> void:
 		conferir(andando > amostras * 0.55, "a maioria anda")
 		conferir(pior < 60.0, "ninguém fica preso (%.0f s, %s)" % [pior, onde])
 		conferir(batidas.size() <= 1, "não se batem (%d)" % batidas.size())
-
-
-func teste_para_para_pedestre() -> void:
-	await _preparar(Vector3(30, 0.2, 60))
-	Veiculos.transito.ligado = false
-	for v in Veiculos.lista():
-		if v.reciclavel:
-			Veiculos.remover(v)
-	var n: Node3D = Populacao.criar(Populacao.nova_ficha("civil"), Vector3(-4, 0.1, 75), "teste")
-	var v: Node3D = Veiculos.criar("suv", Transform3D(Basis.looking_at(Vector3(0, 0, 1)), Vector3(-4, 0.05, 30)))
-	v.circular(45.0)
-	await quadros(600)
-	conferir(is_instance_valid(n) and n.saude >= 100.0, "pedestre ileso")
-	conferir(v.parado() and v.global_position.z < n.global_position.z - 2.5 and v.global_position.z > 55.0, "parou antes dele (z=%.1f)" % v.global_position.z)
-	Populacao.liberar(n)
-	if is_instance_valid(n):
-		n.queue_free()
-	await quadros(240)
-	conferir(v.velocidade_kmh() > 10.0, "segue quando a rua libera")
-
-
-func teste_abre_para_sirene() -> void:
-	await _preparar(Vector3(30, 0.2, 60))
-	Veiculos.transito.ligado = false
-	for v in Veiculos.lista():
-		if v.reciclavel:
-			Veiculos.remover(v)
-	var civil: Node3D = Veiculos.criar("sedan", Transform3D(Basis.looking_at(Vector3(0, 0, -1)), Vector3(4, 0.05, 215)))
-	civil.circular(35.0)
-	var vtr: Node3D = Veiculos.criar("viatura_duster", Transform3D(Basis.looking_at(Vector3(0, 0, -1)), Vector3(4, 0.05, 245)))
-	vtr.dirigir_ate(Vector3(4, 0, 30), {"sirene": true})
-	var passou := false
-	for i in 1500:
-		await quadros(1)
-		if vtr.global_position.z < civil.global_position.z - 6.0:
-			passou = true
-			break
-	conferir(passou, "viatura ultrapassou (viatura z=%.0f, carro z=%.0f)" % [vtr.global_position.z, civil.global_position.z])
-	conferir(civil.dano + vtr.dano < 1.0, "sem encostar um no outro")

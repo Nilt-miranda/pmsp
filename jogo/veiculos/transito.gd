@@ -53,7 +53,8 @@ func _retirar() -> void:
 			continue
 		var d := v.global_position.distance_to(foco)
 		var preso: bool = v.ia != null and v.ia.preso_de_vez()
-		if d > SUMIR or v.global_position.y < -5.0 or ((d > LONGE or (preso and d > 25.0)) and not _a_vista(v.global_position)):
+		if d > SUMIR or v.global_position.y < -5.0 or ((d > LONGE or (preso and d > 14.0)) and not _a_vista(v.global_position)) \
+				or (preso and v.ia.parado_ha > 40.0 and d > 30.0):
 			Veiculos.remover(v)
 
 
@@ -169,7 +170,10 @@ func _saida_cheia(no: Vector2i, para: int, v: Node3D) -> bool:
 	var m := malha.meias(no)
 	var p := malha.centro(no) + malha.faixa(no, para) + malha.RUMOS[para] * ((m.x if para % 2 == 0 else m.y) + 5.0)
 	for o: Node3D in Veiculos.lista():
-		if is_instance_valid(o) and o != v and o.global_position.distance_squared_to(p) < 20.0 and o.linear_velocity.length_squared() < 2.0:
+		if not is_instance_valid(o) or o == v or o.linear_velocity.length_squared() >= 2.0 or o.global_position.distance_squared_to(p) >= 20.0:
+			continue
+		# Carro largado ali não vai sair: esperar por ele fecharia a rua para sempre. Passa e contorna.
+		if o.ia != null and o.ia.modo != "":
 			return true
 	return false
 

@@ -11,6 +11,10 @@ var v: RigidBody3D
 ## True quando está parado por causa de cruzamento, fila ou pedestre.
 var esperando := false
 var travado_ha := 0.0
+## Há quantos segundos quer andar e não sai do lugar.
+var parado_ha := 0.0
+## True só quando espera o semáforo ou a vez no cruzamento: fila assim anda sozinha.
+var espera_a_vez := false
 
 var _pontos := PackedVector3Array()
 var _limites := PackedFloat32Array()
@@ -40,6 +44,10 @@ var _perto_ha := 0.0
 var _tempo_fuga := 0.0
 var _relogio := 0.0
 var _tique := randi() % 6
+var _parado_na_ordem := 0.0
+var _saindo_de_tras := 0.0 ## segundos que restam da manobra de sair de trás de algo parado
+var _buzina_em := 0.0
+var _encurralado_ha := 0.0
 
 
 func _mudar_modo(m: String) -> void:
@@ -49,7 +57,9 @@ func _mudar_modo(m: String) -> void:
 	if m == "":
 		_soltar_cruzamento()
 		esperando = false
+		espera_a_vez = false
 		travado_ha = 0.0
+		parado_ha = 0.0
 		if v:
 			v.angulo_ia = INF
 
@@ -120,6 +130,7 @@ func fugir(alvo: Node3D) -> void:
 	_ignora_sinal = true
 	_longe_ha = 0.0
 	_perto_ha = 0.0
+	_encurralado_ha = 0.0
 	_tempo_fuga = 0.0
 	_preparar()
 
@@ -139,10 +150,11 @@ func acompanhar(alvo: Node3D, distancia: float) -> void:
 func encostar() -> void:
 	if modo == "encostar":
 		return
+	# Parado no trânsito: fica onde está. Procurar a guia agora só arrastaria o carro para longe de quem mandou parar.
+	if v.velocidade_kmh() < 4.0:
+		_terminar_encostar()
+		return
 	if modo == "" or _no == NENHUM:
-		if v.parado():
-			_terminar_encostar()
-			return
 		circular(30.0)
 	modo = "encostar"
 	_urgente = false
@@ -286,15 +298,17 @@ func passo(delta: float) -> void:
 	var vel: float = v.velocidade_longa
 	if _re_por > 0.0:
 		_re_por -= delta
+		if _tique % 6 == 0 and not _livre_atras(1.8):
+			_re_por = 0.0
 		v.re = true
-		v.gas = 0.5 if vel > -3.0 else 0.0
+		v.gas = 0.45 if vel > -1.8 else 0.0
 		v.freio = 0.0
 		v.angulo_ia = -_angulo_para(pos, vel) * 0.8
 		if _re_por <= 0.0:
 			v.re = false
 		return
 	# Um condutor de verdade não muda de faixa de supetão.
-	_lateral = move_toward(_lateral, _lateral_alvo, delta * clampf(absf(vel) * 0.32, 0.0, 3.5))
+	_lateral = move_toward(_lateral, _lateral_alvo, delta * (clampf(absf(vel) * 0.32, 0.0, 3.5) if _saindo_de_tras <= 0.0 else 4.0))
 	v.angulo_ia = _angulo_para(pos, vel)
 	v.re = false
 	var erro := _vel_alvo - vel
@@ -347,6 +361,7 @@ func _perceber(delta: float) -> void:
 			return
 	var alvo := _vel
 	var livre := true
+	espera_a_vez = false
 	# Curvas e fim do caminho.
 	var dec := 4.5 if _urgente else 2.8
 	var s := 0.0
@@ -365,6 +380,20 @@ func _perceber(delta: float) -> void:
 			_chegar()
 			return
 	var o := _obstaculo(_lateral, minf(8.0 + vel * 2.4, 48.0))
+	_saindo_de_tras = maxf(0.0, _saindo_de_tras - delta)
+	var real := _lateral_real() if _saindo_de_tras > 0.0 else _lateral
+	if real - _lateral_alvo > 0.35:
+		# Vira devagar olhando a faixa para onde vai; o que está à frente só conta se for encostar nele.
+		alvo = minf(alvo, 2.1)
+		o = _obstaculo(real, 12.0)
+		if o.is_empty() or float(o.folga) > (1.6 if o.pessoa else 0.7):
+			o = _obstaculo(_lateral_alvo, 12.0)
+		elif _re_por <= 0.0:
+			_recuar()
+	else:
+		_saindo_de_tras = 0.0
+		if _lateral_alvo < -0.5 and not _urgente and modo != "fuga" and not _direita_livre(3.0):
+			alvo = minf(alvo, 2.1) # passa devagar ao lado de quem está parado
 	# Cruzamento.
 	var c := _proximo_cruzamento()
 	if _reservado != NENHUM and (c.is_empty() or c.no != _reservado):
@@ -380,6 +409,8 @@ func _perceber(delta: float) -> void:
 			_soltar_cruzamento()
 		elif ate < vel * vel / (2.0 * dec) + 9.0:
 			var pode := dentro or _urgente or _ignora_sinal or _sinal_aberto(c, ate, vel)
+			if not pode:
+				espera_a_vez = true
 			if pode and Veiculos.transito.pedir_cruzamento(c.no, v, c.de, c.para, dentro or _urgente):
 				_reservado = c.no
 			else:
@@ -390,6 +421,10 @@ func _perceber(delta: float) -> void:
 		_bloqueado_ha = 0.0
 	else:
 		var folga: float = o.folga - (2.2 if o.pessoa else 1.6)
+		# Atrás de quem não vai sair, para longe o bastante para conseguir virar.
+		if _desviar and modo in ["circular", "rota"] and _saindo_de_tras <= 0.0 and _largado(o) \
+				and (_fim_i < 0 or _comprimento_ate(_fim_i) > float(o.folga) + 8.0):
+			folga -= 3.4
 		var livre_ate := sqrt(2.0 * (6.0 if _urgente else 3.4) * maxf(0.0, folga)) + float(o.vel) * 0.95
 		if folga < 0.4 and float(o.vel) < 1.0:
 			livre_ate = 0.0
@@ -400,7 +435,7 @@ func _perceber(delta: float) -> void:
 			if _fim_i >= 0 and _comprimento_ate(_fim_i) < 14.0 and vel < 0.4 and _bloqueado_ha > 1.5:
 				_chegar()
 				return
-	if _lateral_alvo < 0.0 and _relogio > _desvio_ate and _obstaculo(0.0, 13.0).is_empty():
+	if _lateral_alvo < 0.0 and _relogio > _desvio_ate and _obstaculo(0.0, 13.0).is_empty() and _direita_livre():
 		_lateral_alvo = 0.0
 	if modo == "circular":
 		alvo = _ceder_a_sirene(alvo)
@@ -409,6 +444,21 @@ func _perceber(delta: float) -> void:
 		livre = false
 	_vel_alvo = maxf(0.0, alvo)
 	esperando = not livre and _vel_alvo < 1.0
+	if vel > 1.5 or espera_a_vez:
+		parado_ha = 0.0
+	elif vel < 0.6:
+		parado_ha += delta
+	# Mandaram encostar e a fila não deixa: vale parar aqui mesmo.
+	if modo == "encostar" and vel < 0.4:
+		_parado_na_ordem += delta
+		if _parado_na_ordem > 1.5:
+			_terminar_encostar()
+			return
+	else:
+		_parado_na_ordem = 0.0
+	if modo == "circular" and parado_ha > 9.0 and _relogio > _buzina_em and randf() < 0.3:
+		_buzina_em = _relogio + randf_range(12.0, 30.0)
+		v.buzinar()
 	# Preso em alguma coisa que não era para travar.
 	if _vel_alvo > 1.2 and vel < 0.35:
 		travado_ha += delta
@@ -421,8 +471,69 @@ func _perceber(delta: float) -> void:
 		_tentativas = 0
 
 
+## Pessoa quieta ou veículo sem ninguém conduzindo: não adianta esperar.
+func _largado(o: Dictionary) -> bool:
+	if o.pessoa:
+		return not (o.no is CharacterBody3D) or (o.no.velocity as Vector3).length_squared() < 0.1
+	return float(o.vel) < 0.5 and (o.no.ia == null or o.no.ia.modo == "")
+
+
+## Deslocamento para passar pela esquerda do obstáculo, com folga maior para gente.
+func _passar_por(o: Dictionary) -> float:
+	var meia: float = 1.0 if o.pessoa else o.no.largura / 2.0 + 0.65
+	return float(o.lado) - v.largura / 2.0 - meia
+
+
+## Dá ré para ganhar espaço de manobra, o quanto a rua atrás deixar.
+func _recuar() -> void:
+	if _livre_atras(7.0):
+		_re_por = 3.2
+	elif _livre_atras(3.0):
+		_re_por = 1.7
+
+
+## Quanto o veículo está de fato deslocado do eixo da faixa.
+func _lateral_real() -> float:
+	var d := _direcao_em(_i)
+	return (v.global_position - _pontos[_i]).dot(Vector3(-d.z, 0, d.x))
+
+
+## Nada ao lado direito: só volta para a faixa depois que a traseira passou pelo que contornou.
+func _direita_livre(adiante: float = 0.8) -> bool:
+	for o: Node3D in Veiculos.lista() + Veiculos.pessoas_a_pe():
+		if o == v or not is_instance_valid(o):
+			continue
+		var l := v.to_local(o.global_position)
+		var carro: bool = o.is_in_group("veiculo")
+		var meio: float = o.comprimento / 2.0 if carro else 0.4
+		var largo: float = o.largura / 2.0 if carro else 0.4
+		if l.x > 0.0 and l.x - largo < v.largura / 2.0 + 2.2 and l.z - meio < v.comprimento / 2.0 + 0.8 \
+				and -l.z - meio < v.comprimento / 2.0 + adiante and absf(l.y) < 3.0:
+			return false
+	return true
+
+
+func _livre_atras(metros: float) -> bool:
+	var limite: float = v.comprimento / 2.0 + metros
+	for o: Node3D in Veiculos.lista() + Veiculos.pessoas_a_pe():
+		if o == v or not is_instance_valid(o):
+			continue
+		var l := v.to_local(o.global_position)
+		var carro: bool = o.is_in_group("veiculo")
+		var meio: float = o.comprimento / 2.0 if carro else 0.4
+		if carro and o.linear_velocity.length_squared() > 1.0:
+			meio += 7.0 # vem chegando
+		if l.z > 0.0 and l.z - meio < limite and absf(l.x) < v.largura / 2.0 + 1.0 and absf(l.y) < 3.0:
+			return false
+	return true
+
+
 func preso_de_vez() -> bool:
-	return _tentativas >= 4
+	return _tentativas >= 4 or parado_ha > 14.0
+
+
+func urgente() -> bool:
+	return _urgente
 
 
 func _cruz_atual() -> Dictionary:
@@ -462,9 +573,10 @@ func _obstaculo(lateral: float, alcance: float) -> Dictionary:
 	for p: Node3D in Veiculos.pessoas_a_pe():
 		if not is_instance_valid(p) or p.global_position.distance_squared_to(pos) > r2 or absf(p.global_position.y - pos.y) > 3.0:
 			continue
-		var l: float = v.largura / 2.0 + (0.35 if modo == "fuga" else 0.75)
-		corpos.append([p.global_position, l, p, true])
 		var vp: Vector3 = p.velocity if p is CharacterBody3D else Vector3.ZERO
+		# De quem está quieto dá para passar mais perto do que de quem pode dar um passo.
+		var l: float = v.largura / 2.0 + (0.35 if modo == "fuga" or (lateral < -0.5 and vp.length_squared() < 0.1) else 0.75)
+		corpos.append([p.global_position, l, p, true])
 		if vp.length_squared() > 0.3 and modo != "fuga":
 			corpos.append([p.global_position + vp * 0.9, l, p, true])
 	if corpos.is_empty():
@@ -499,25 +611,50 @@ func _obstaculo(lateral: float, alcance: float) -> Dictionary:
 
 ## Carro parado na frente (acidente, abordagem, vaga dupla): passa pela esquerda se não vier ninguém.
 func _tentar_desvio(o: Dictionary, delta: float) -> void:
-	if o.pessoa or (float(o.vel) > 1.5 and not _urgente):
+	var outro: Node3D = o.no
+	var andando: bool = o.pessoa and outro is CharacterBody3D and (outro.velocity as Vector3).length_squared() > 0.1
+	if andando or (float(o.vel) > 1.5 and not _urgente):
 		_bloqueado_ha = 0.0
 		return
 	_bloqueado_ha += delta
 	if not _desviar or modo == "encostar":
 		return
-	var outro: Node3D = o.no
-	var na_fila: bool = outro.ia != null and outro.ia.modo != "" and outro.ia.esperando
-	var paciencia := 0.0 if _urgente else (14.0 if na_fila else 2.5)
-	if _bloqueado_ha < paciencia or float(o.folga) > 22.0 or not _cruz_atual().is_empty():
+	# No desvio e cara a cara com alguém: recua e volta para a faixa.
+	if _lateral < -1.0 and not o.pessoa and _bloqueado_ha > 2.0 and outro.frente().dot(v.frente()) < -0.5:
+		_recuar()
+		if _re_por > 0.0:
+			_lateral_alvo = 0.0
+			_saindo_de_tras = 0.0
+			_bloqueado_ha = 0.0
 		return
-	var desvio: float = float(o.lado) - (v.largura / 2.0 + outro.largura / 2.0 + 0.65)
-	if desvio < -5.2:
+	# Fila que espera o sinal anda sozinha; fila atrás de carro largado na rua, não.
+	var na_fila: bool = not o.pessoa and outro.ia != null and outro.ia.modo != "" and outro.ia.esperando
+	var paciencia := 4.0 if o.pessoa else 2.5
+	if _urgente:
+		paciencia = 0.0
+	elif na_fila:
+		paciencia = 30.0 if outro.ia.espera_a_vez else 14.0
+	# No meio do cruzamento só contorna o que está largado ali; com os outros, a vez resolve.
+	if _bloqueado_ha < paciencia or float(o.folga) > 22.0 or (not _cruz_atual().is_empty() and (_bloqueado_ha < 6.0 or not _largado(o))):
 		return
-	var la := _obstaculo(desvio, float(o.folga) + 26.0 + absf(v.velocidade_longa) * 1.5)
+	var olhar := float(o.folga) + 26.0 + absf(v.velocidade_longa) * 1.5
+	var desvio := _passar_por(o)
+	var la := _obstaculo(desvio, olhar)
+	# Alguém em pé ao lado do carro parado: passa por fora dos dois, se a rua deixar.
+	if not la.is_empty() and _largado(la) and float(la.folga) < float(o.folga) + 9.0:
+		desvio = minf(desvio, _passar_por(la))
+		la = _obstaculo(desvio, olhar)
+	var l := Veiculos.malha.localizar(v.global_position, v.frente())
+	if desvio < -(Veiculos.malha.largura(l.de, l.rumo) * 0.75 - v.largura / 2.0 - 0.25):
+		return
 	if la.is_empty() or float(la.folga) > float(o.folga) + 16.0:
 		_lateral_alvo = desvio
-		_desvio_ate = _relogio + 2.0
+		_desvio_ate = _relogio + 3.0
 		_bloqueado_ha = 0.0
+		if float(o.folga) < absf(desvio - _lateral) / 0.3 + 2.0:
+			_saindo_de_tras = 9.0
+			if float(o.folga) < 3.2 and absf(v.velocidade_longa) < 1.0:
+				_recuar()
 
 
 func _ceder_a_sirene(alvo: float) -> float:
@@ -562,8 +699,10 @@ func _atualizar_seguir() -> bool:
 
 func _conferir_fuga(delta: float) -> bool:
 	_tempo_fuga += delta
-	var quem := _alvo if is_instance_valid(_alvo) else Jogo.jogador
-	var d: float = 999.0 if quem == null else quem.global_position.distance_to(v.global_position)
+	var d := 999.0
+	for quem: Node3D in [_alvo if is_instance_valid(_alvo) else null, Jogo.jogador]:
+		if quem != null:
+			d = minf(d, quem.global_position.distance_to(v.global_position))
 	_longe_ha = _longe_ha + delta if d > 135.0 else 0.0
 	_perto_ha = _perto_ha + delta if d < 15.0 and v.velocidade_kmh() < 9.0 else 0.0
 	if _longe_ha > 7.0:
@@ -573,10 +712,12 @@ func _conferir_fuga(delta: float) -> bool:
 		return true
 	var bateu_feio: bool = v.dano >= 78.0 and v.velocidade_kmh() < 30.0
 	# Cansa: com a polícia colada por muito tempo, alguns desistem.
-	var desiste := _perto_ha > 2.5 or (_tempo_fuga > 35.0 and d < 18.0 and randf() < 0.02 * delta)
+	_encurralado_ha = _encurralado_ha + delta if v.sem_saida() else 0.0
+	var desiste := _perto_ha > 2.5 or (_encurralado_ha > 3.0 and d < 40.0) or (_tempo_fuga > 35.0 and d < 18.0 and randf() < 0.02 * delta)
 	if bateu_feio or desiste or preso_de_vez():
 		modo = ""
 		v.parar_ia()
+		v.entregar_se()
 		v.fuga_encerrada.emit("desistiu" if desiste and not bateu_feio else "bateu")
 		v.encostou.emit()
 		return true
