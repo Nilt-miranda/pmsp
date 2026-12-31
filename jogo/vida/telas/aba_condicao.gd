@@ -17,7 +17,7 @@ func _montar() -> void:
 	var corpo := Estilo.coluna(8)
 	add_child(corpo)
 	corpo.add_child(Estilo.texto("Corpo", "Subtitulo"))
-	corpo.add_child(Barra.new("Energia", Vida.energia, Vida.energia < 25.0))
+	corpo.add_child(Barra.new("Energia", Vida.energia, Vida.energia < 40.0))
 	corpo.add_child(Barra.new("Alimentação", Vida.fome, Vida.fome < 30.0))
 	corpo.add_child(Barra.new("Estresse", Vida.estresse, Vida.estresse > 60.0))
 	corpo.add_child(Barra.new("Saúde", Vida.saude, Vida.saude < 40.0))

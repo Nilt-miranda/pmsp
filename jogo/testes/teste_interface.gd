@@ -229,6 +229,14 @@ func teste_barras_sempre_visiveis() -> void:
 	igual(b.estado.estresse.nivel, 1, "estressado é aviso")
 	igual(b.estado.saude.nivel, 2, "saúde baixa")
 	igual(b.estado.energia.nivel, 0, "energia continua bem")
+	# Barra pequena em vermelho; no estresse é o contrário, vermelho é a barra grande.
+	for caso: Array in [["fome", 20.0, 80.0], ["energia", 15.0, 80.0], ["saude", 30.0, 90.0], ["estresse", 70.0, 10.0]]:
+		Vida.set(caso[0], caso[1])
+		await quadros(2)
+		igual(b.cor_da_barra(caso[0]), b.COR_RUIM, caso[0] + " ruim em vermelho")
+		Vida.set(caso[0], caso[2])
+		await quadros(2)
+		igual(b.cor_da_barra(caso[0]), b.COR_BEM, caso[0] + " bem sem vermelho")
 
 
 func teste_canto_esquerdo_empilha_sem_cobrir_minimapa() -> void:
