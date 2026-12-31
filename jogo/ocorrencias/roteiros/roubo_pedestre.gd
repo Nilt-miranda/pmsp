@@ -40,7 +40,30 @@ func montar() -> void:
 				"fala": "Roubo nada! Esse aparelho fui eu que paguei e ela nunca me pagou."})
 
 
+func antes_do_flagrante() -> void:
+	super()
+	if existe("autor"):
+		atores.autor.no.global_position = ponto(9.0)
+		animar("vitima", "celular")
+
+
+func comecar_flagrante() -> void:
+	super()
+	andar_ate("autor", ponto(1.6), true)
+	await dono.get_tree().create_timer(1.6, false).timeout
+	if not acabou and existe("vitima") and existe("autor") and atores.autor.situacao == "normal":
+		animar("vitima", "maos_ao_alto")
+
+
+func autor_vai_embora() -> void:
+	correr_daqui("autor", ponto(0.0))
+	animar("vitima", "chorar")
+
+
 func ao_chegar() -> void:
+	if nota.has("ninguem_veio"):
+		objetivo("O autor correu. Segure se ainda estiver à vista ou cuide da vítima.", ponto(0.0))
+		return
 	match _modo:
 		"flagrante":
 			objetivo("Roubo na sua frente. Mantenha distância e verbalize.", ponto(1.6))

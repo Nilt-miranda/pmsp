@@ -111,6 +111,40 @@ func motivo_abordagem(_quem: String) -> Dictionary:
 	return {"motivo": oc.natureza, "fundada": false, "autor": false, "infracao": ""}
 
 
+# --- Flagrante: a mesma cena, antes de ser do jogador (rua.gd) ---
+
+## Pessoas no lugar e ninguém fazendo nada ainda. Redefina para pôr cada um onde estava antes do fato.
+func antes_do_flagrante() -> void:
+	for id: String in atores:
+		atores[id].alca.ativo = false
+		animar(id, "parado")
+
+
+## O fato acontece à vista do jogador. Redefina e chame super().
+func comecar_flagrante() -> void:
+	for id: String in atores:
+		atores[id].alca.ativo = true
+
+
+## Ninguém interveio a tempo: o autor vai embora, uma vez só.
+func fim_do_flagrante() -> void:
+	if not acabou and not nota.has("ninguem_veio"):
+		nota.ninguem_veio = true
+		autor_vai_embora()
+
+
+func autor_vai_embora() -> void:
+	pass
+
+
+## Corre sem aviso nem objetivo: o jogador ainda pode nem ter visto.
+func correr_daqui(quem: String, de: Vector3) -> void:
+	if existe(quem) and atores[quem].situacao == "normal" and valido(atores[quem].no):
+		atores[quem].situacao = "fugindo"
+		atores[quem].alca.texto = "Segurar " + atores[quem].nome
+		atores[quem].no.fugir_de(de)
+
+
 # --- Montagem da cena ---
 
 ## Ponto da calçada a `ao_longo` metros do centro da ocorrência.
@@ -297,7 +331,7 @@ func proximo_passo() -> Array:
 			"reagindo":
 				return ["%s partiu para cima. Contenha." % a.nome, null]
 			"contido":
-				return ["Algeme %s." % a.nome, _onde(id)]
+				return ["Algeme %s." % a.nome, onde_esta(id)]
 		if a.procurado_na_rua and a.feitos.is_empty():
 			buscando = true
 			continue
@@ -314,11 +348,11 @@ func proximo_passo() -> Array:
 				if falta.is_empty() or peso < falta[0]:
 					falta = [peso, id, o.texto]
 	if not falta.is_empty():
-		return ["Próximo passo: %s." % _passo(falta[1], falta[2]), _onde(falta[1])]
+		return ["Próximo passo: %s." % _passo(falta[1], falta[2]), onde_esta(falta[1])]
 	if buscando and pista != "":
 		return [pista + ("" if fecho.is_empty() else " Se não achar, volte e encerre."), ponto(0.0)]
 	if not fecho.is_empty():
-		return ["Já dá para decidir: %s." % _passo(fecho[1], fecho[2]), _onde(fecho[1])]
+		return ["Já dá para decidir: %s." % _passo(fecho[1], fecho[2]), onde_esta(fecho[1])]
 	return []
 
 
@@ -334,7 +368,8 @@ func _urgencia(quem: String) -> int:
 	return {"vitima": 1, "suspeito": 3}.get(papel(quem), 2)
 
 
-func _onde(quem: String) -> Vector3:
+## Onde a pessoa ou a coisa está agora.
+func onde_esta(quem: String) -> Vector3:
 	var a: Dictionary = atores[quem]
 	return a.no.global_position if valido(a.no) else a.pos
 

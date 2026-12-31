@@ -69,7 +69,7 @@ static func montar(oc: Dictionary, disparos: int = 0) -> Array:
 static func caderneta(oc: Dictionary, disparos: int = 0) -> Array:
 	var f: Dictionary = oc.dados.fatos
 	var l: Array = []
-	_nota(l, "natureza", "Natureza", f.natureza + (", e não %s como o COPOM passou" % oc.natureza
+	_nota(l, "natureza", "Natureza", f.natureza + (", e não %s como %s" % [oc.natureza, "o COPOM passou" if oc.dados.get("origem", "radio") == "radio" else "parecia"]
 		if oc.natureza != f.natureza and Array(f.alternativas).has(oc.natureza) else ""))
 	_nota(l, "chegada", "Ao chegar", _minuscula(CHEGADAS[f.chegada]))
 	for i in f.envolvidos.size():

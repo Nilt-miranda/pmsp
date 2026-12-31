@@ -16,7 +16,7 @@ func montar() -> void:
 	var festa := variacao() == "festa"
 	pessoa("vizinha", "testemunha", ponto(2.0 if atraso == 2 else 15.0), {"genero": "f", "rotulo": "solicitante", "idade": 63,
 		"temperamento": "nervoso", "bo": ["Solicitante"],
-		"fala": "Até que enfim! Fui eu que liguei. Olha a altura desse som!"})
+		"fala": "Até que enfim! Fui eu que chamei. Olha a altura desse som!"})
 	pessoa("responsavel", "civil", ponto(0.0), {"genero": "m", "rotulo": "dono da festa" if festa else "dono do carro",
 		"temperamento": "folgado" if rng.randf() < 0.5 else "calmo", "embriaguez": 0.2 if festa else 0.5,
 		"bo": ["Autor", "Parte envolvida"], "animar": "conversar",
@@ -66,7 +66,7 @@ func opcoes(quem: String) -> Array:
 					"Para quando a conversa não resolveu."),
 				op(quem, "dirigir", "Perguntar quem vai levar o carro", variacao() == "paredao" and nota.get("baixou", false)),
 				risco(op(quem, "encerrar", "Conferir da calçada e encerrar", nota.get("baixou", false),
-					"" if feito("vizinha", "ouvir") else "Quem ligou ainda não foi ouvida."),
+					"" if feito("vizinha", "ouvir") else "Quem chamou ainda não foi ouvida."),
 					"ele bebeu e ninguém perguntou quem vai dirigir.", variacao() == "paredao" and not feito(quem, "dirigir"))]
 		"amiga":
 			return [op(quem, "chave", "Pedir que ela leve o carro", feito("responsavel", "dirigir"))]

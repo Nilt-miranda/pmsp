@@ -1,11 +1,12 @@
 extends "base.gd"
 ## Furto em comércio: autor contido pelo segurança, autor que correu, ou cliente acusado por engano.
 
-const VARIACOES := {"contido": 3.0, "fugiu": 3.0, "engano": 2.0}
+const VARIACOES := {"contido": 3.0, "fugiu": 3.0, "engano": 2.0, "flagrante": 0.0} ## o flagrante só nasce na rua (rua.gd)
 const DESPACHOS := {
 	"contido": "Segurança segurou uma pessoa que teria saído da loja sem pagar.",
 	"fugiu": "Furto em comércio, autor saiu correndo com mercadoria. Fato há poucos minutos.",
 	"engano": "Comerciante diz que pegou um cliente furtando e quer a polícia no local.",
+	"flagrante": "Furto em andamento em comércio. Autor saindo a pé com a mercadoria.",
 }
 
 
@@ -35,7 +36,42 @@ func montar() -> void:
 				"fala": "Eu paguei! Paguei e estão me tratando feito ladrão na frente de todo mundo!"})
 
 
+		"flagrante":
+			pessoa("autor", "suspeito", ponto(2.4), {"genero": "m", "rotulo": "homem com a sacola", "idade": 28, "temperamento": "nervoso",
+				"cooperacao": 55.0, "bo": ["Autor"], "itens": ["seis barras de chocolate furtadas", "documento"], "fala": "Que foi? Comprei, ué."})
+			atores.gerente.fala = "Foi ele! Saiu sem pagar, eu vi!"
+
+
+func antes_do_flagrante() -> void:
+	super()
+	atores.autor.no.global_position = ponto(3.5)
+	atores.autor.no.olhar_para(ponto(0.0))
+
+
+func comecar_flagrante() -> void:
+	super()
+	animar("gerente", "apontar")
+	andar_ate("autor", ponto(45.0))
+
+
+## Sumiu com a mercadoria: fica só o gerente na calçada.
+func autor_vai_embora() -> void:
+	sair("autor")
+	animar("gerente", "parado")
+
+
+func minuto(desde: int) -> void:
+	if variacao() == "flagrante" and desde == 8 and existe("autor") and atores.autor.situacao == "normal" and not nota.has("parou"):
+		fugir("autor")
+
+
 func ao_chegar() -> void:
+	if variacao() == "flagrante":
+		if existe("autor"):
+			objetivo("Mande parar o homem que saiu com a sacola.")
+		else:
+			objetivo("O autor sumiu. Fale com o gerente.", ponto(0.0))
+		return
 	objetivo({"contido": "Ouça o gerente e a pessoa retida.", "fugiu": "Pegue as características e procure por perto.",
 		"engano": "Ouça os dois lados antes de decidir."}[variacao()], ponto(0.0))
 	if nota.get("humilhado", false):
@@ -75,6 +111,18 @@ func opcoes(quem: String) -> Array:
 			return [op(quem, "conversar", "Cumprimentar e perguntar de onde vem"),
 				risco(op(quem, "mochila", "Pedir para ver a mochila"), "a pessoa pode se assustar. Converse antes.", not feito(quem, "conversar")),
 				risco(op(quem, "prender", "Dar voz de prisão por furto", true, "", true), "mochila parecida não prova nada. Pode ser a pessoa errada.")]
+		"flagrante:gerente":
+			var livre := not existe("autor")
+			return [op(quem, "ouvir", "Perguntar o que foi levado"),
+				op(quem, "conferir", "Conferir a mercadoria com ele", feito(quem, "ouvir") and detido("autor")),
+				op(quem, "fim", "Registrar e encerrar", feito(quem, "ouvir") and (livre or detido("autor")))]
+		"flagrante:autor":
+			var parou: bool = nota.has("parou")
+			return [op(quem, "parar", "Mandar parar: \"Polícia! Fica aí, por favor\"", not parou),
+				op(quem, "sacola", "Pedir para ver a sacola", parou),
+				op(quem, "abordar", "Fazer a abordagem completa", parou and valido(atores[quem].no)),
+				op(quem, "prender", "Dar voz de prisão por furto", parou, "Você viu ele sair sem pagar.", true),
+				risco(op(quem, "segurar", "Segurar pelo braço sem avisar", not parou), "ele se assusta e pode correr.")]
 		"engano:gerente":
 			return [op(quem, "ouvir", "Perguntar o que viu de fato"),
 				op(quem, "camera", "Pedir para conferir o caixa e a câmera", feito(quem, "ouvir")),
@@ -91,8 +139,8 @@ func opcoes(quem: String) -> Array:
 
 func motivo_abordagem(quem: String) -> Dictionary:
 	if quem == "autor":
-		return {"motivo": "Suspeita de furto na loja", "fundada": feito("gerente", "ouvir"),
-			"autor": variacao() == "contido", "infracao": "detido"}
+		return {"motivo": "Suspeita de furto na loja", "fundada": feito("gerente", "ouvir") or variacao() == "flagrante",
+			"autor": variacao() in ["contido", "flagrante"], "infracao": "detido"}
 	if quem == "parecido":
 		return {"motivo": "Mochila parecida com a descrita", "fundada": false, "autor": false, "infracao": ""}
 	return super(quem)
@@ -106,6 +154,8 @@ func escolheu(quem: String, o: String) -> void:
 			await _fugiu(quem, o)
 		"engano":
 			await _engano(quem, o)
+		"flagrante":
+			await _flagrante(quem, o)
 
 
 func _contido(quem: String, o: String) -> void:
@@ -194,6 +244,55 @@ func _fugiu(quem: String, o: String) -> void:
 			_pessoa_errada(quem)
 
 
+func _flagrante(quem: String, o: String) -> void:
+	match quem + ":" + o:
+		"gerente:ouvir":
+			falar(quem, "Seis barras de chocolate. Encheu a sacola e saiu pela porta, na minha cara.")
+			marcar("comunicacao", 10, "Ouviu o gerente")
+		"gerente:conferir":
+			falar(quem, "São essas mesmo, com a etiqueta da loja. Dá setenta e dois reais.")
+			marcar("tecnica", 10, "Conferiu a mercadoria com o dono")
+			_preso()
+		"gerente:fim":
+			if detido("autor"):
+				_preso()
+			else:
+				concluir(58, "O autor escapou com a mercadoria. Gerente ouvido e características anotadas.", "orientado", _extra_furto("andamento"))
+		"autor:parar":
+			marcar("comunicacao", 10, "Mandou parar com clareza")
+			if convence(quem, 74.0):
+				_parar(quem, "Tá, tá. Parei. Calma.")
+			else:
+				falar(quem, "Não fui eu, não!")
+				fugir(quem)
+		"autor:segurar":
+			marcar("tecnica", -8, "Segurou a pessoa sem avisar que era a polícia")
+			if rng.randf() < 0.5:
+				_parar(quem, "Ei! Que susto! Tá bom, tá bom!")
+			else:
+				fugir(quem)
+		"autor:sacola":
+			falar(quem, "É chocolate. Eu ia vender no sinal. Não paguei, não.")
+			marcar("tecnica", 10, "Conferiu a sacola antes da prisão")
+		"autor:abordar":
+			await abordar(quem)
+		"autor:prender":
+			if await voz_de_prisao(quem):
+				depois_de_deter(quem)
+
+
+func _parar(quem: String, texto: String) -> void:
+	nota.parou = true
+	if valido(atores[quem].no):
+		atores[quem].no.parar()
+	falar(quem, texto)
+	objetivo("Ele parou. Confira a sacola.", onde_esta(quem))
+
+
+func _preso() -> void:
+	concluir(96, "Autor do furto detido na saída da loja e mercadoria devolvida.", "conduzido", _extra_furto("andamento"))
+
+
 func _engano(quem: String, o: String) -> void:
 	match quem + ":" + o:
 		"gerente:ouvir":
@@ -245,6 +344,9 @@ func depois_de_deter(quem: String) -> void:
 			_extra_engano() if variacao() == "engano" else _extra_furto("fugiu"))
 		return
 	arrecadar(atores.autor.ficha.itens[0])
+	if variacao() == "flagrante":
+		objetivo("Autor detido. Volte ao gerente.", ponto(0.0))
+		return
 	concluir(84 if variacao() == "contido" else 95, "Autor do furto detido e mercadoria recuperada.", "conduzido",
 		_extra_furto("controlada" if variacao() == "contido" else "fugiu"))
 
@@ -252,7 +354,7 @@ func depois_de_deter(quem: String) -> void:
 func ao_abordado(quem: String, r: Dictionary) -> void:
 	if detido(quem):
 		depois_de_deter(quem)
-	elif quem == "autor" and variacao() == "fugiu" and r.decisao == "liberado":
+	elif quem == "autor" and variacao() in ["fugiu", "flagrante"] and r.decisao == "liberado":
 		marcar("tecnica", -14, "Liberou o autor do furto")
 		sair(quem)
 		objetivo("Volte ao gerente e registre.", ponto(0.0))

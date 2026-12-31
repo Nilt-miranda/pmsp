@@ -12,6 +12,9 @@ var _placa := ""
 
 
 func montar() -> void:
+	if d.get("achado", false):
+		_montar_achado()
+		return
 	var modelo: String = sortear(["hatch", "sedan", "suv"])
 	var f: Dictionary = Veiculos.nova_ficha(modelo)
 	f.situacao = "furtado" if variacao() == "sem_baixa" else "roubado"
@@ -24,7 +27,7 @@ func montar() -> void:
 	match variacao():
 		"abandonado":
 			pessoa("morador", "testemunha", ponto(7.0), {"rotulo": "morador", "bo": ["Solicitante", "Testemunha"],
-				"fala": "Fui eu que liguei. Esse carro não é daqui da rua."})
+				"fala": "Fui eu que chamei. Esse carro não é daqui da rua."})
 			if atraso == 2:
 				nota.depenado = true
 		"ocupado":
@@ -41,7 +44,32 @@ func montar() -> void:
 				"fala": "Furtado? Esse carro é meu! Foi furtado mesmo, mas eu achei!"})
 
 
+## O jogador leu a placa de um carro que já estava na rua: a cena é aquele carro.
+func _montar_achado() -> void:
+	_placa = d.placa
+	nota.placa = true
+	marcar("tecnica", 10, "Consultou a placa antes de agir")
+	var v: Node3D = Veiculos.por_placa(_placa)
+	if v == null:
+		var f: Dictionary = Veiculos.consultar_placa(_placa)
+		v = carro(f.get("modelo", "hatch"), vaga(0.0), f)
+	else:
+		carros.append(v)
+	coisa("carro", "Verificar o carro", v.global_position, v)
+	atores.carro.fala = "Placa %s: queixa de roubo." % _placa
+	# Um morador que passa por ali; nasce onde ninguém vê ou não aparece.
+	for lado: float in [14.0, -14.0, 24.0, -24.0, 34.0, -34.0]:
+		if dono.rua.escondido(ponto(lado)):
+			pessoa("morador", "testemunha", ponto(lado), {"rotulo": "morador", "bo": ["Testemunha"],
+				"fala": "Esse carro não é daqui da rua. Aconteceu alguma coisa?"})
+			andar_ate("morador", ponto(6.0 * signf(lado)))
+			break
+
+
 func ao_chegar() -> void:
+	if nota.has("placa"):
+		objetivo("O carro tem queixa. Confira o chassi e fale com quem mora por perto.", ponto(0.0))
+		return
 	objetivo("Verifique a placa e o carro antes de concluir qualquer coisa.", ponto(0.0))
 	if nota.has("depenado"):
 		aviso("O carro está sem rádio e sem estepe.", "ruim")
@@ -205,10 +233,7 @@ func opcoes_de(quem: String) -> Array:
 
 
 func _recuperado() -> void:
-	if Veiculos.has_method("marcar_recuperado"):
-		Veiculos.marcar_recuperado(_placa)
-	else:
-		Veiculos.registro[_placa].situacao = "regular"
+	Veiculos.marcar_recuperado(_placa)
 	var valor := 78
 	if feito("carro", "preservar"):
 		valor += 10

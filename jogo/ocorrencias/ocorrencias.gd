@@ -12,6 +12,10 @@ extends Node
 ##
 ## Para os outros:
 ##   criar(tipo, pos, variacao)       oferece pelo rádio assim que puder; tipos em TIPOS
+##   presenciar(tipo, pos, variacao, origem)   ocorrência que nasce na rua, já aceita; oc.dados.origem: "radio", "flagrante",
+##       "denuncia", "camera" ou "patrulha". Sem despacho, o tempo de resposta não entra na nota.
+##   comunicar() ; pode_comunicar()   contar ao COPOM o que se encontrou (vale também para o flagrante à vista)
+##   rua                              acontecimentos da patrulha: rua.gd
 ##   conduzir_ao_dp(npc, natureza, resumo, {"objetos", "procedimento", "placa"})   preso feito fora de ocorrência
 ##   envolvido(no) ; contexto_de(no)  quem é da cena e com que motivo pode ser abordado
 ##   fundo_ativas(bairro) ; indice_crime(bairro)
@@ -22,6 +26,7 @@ const Estilo := preload("res://interface/estilo.gd")
 const Bo := preload("res://ocorrencias/bo.gd")
 const TelaBo := preload("res://ocorrencias/tela_bo.gd")
 const Conducao := preload("res://ocorrencias/conducao.gd")
+const Rua := preload("res://ocorrencias/rua.gd")
 
 ## Pesos: horas = [madrugada, manhã, tarde, noite]; fds = multiplicador de sexta à noite a domingo.
 ## Violência doméstica e atitude suspeita não dependem de bairro: acontecem (e são denunciadas) em todos.
@@ -50,12 +55,13 @@ const INTERVALO := [120, 240] ## minutos de jogo entre uma oferta e a próxima
 const SOCORRIDO := "Você ficou fora de combate e outra equipe assumiu a ocorrência."
 const RESPIRO := 60 ## mínimo depois de encerrar
 const SEM_DESPACHO_NO_FIM := 40
-const MONTA_A := 95.0
+const MONTA_A := 135.0 ## quem está na ponta da cena, a 50 m do centro, ainda nasce longe dos olhos
 const CHEGA_A := 22.0
 const LONGE_DA_CENA := 180.0
 const DESISTE_LONGE := 20 ## minutos longe da cena até outra equipe assumir
 
 var ativa := {}
+var rua := Rua.new()
 var roteiro: RefCounted
 var conducao: Conducao
 ## Só para testes: não abre a folha com a nota no fim.
@@ -83,6 +89,8 @@ var _geracao := 0
 
 
 func _ready() -> void:
+	rua.name = "Rua"
+	add_child(rua)
 	Relogio.minuto_passou.connect(_ao_minuto)
 	Relogio.hora_passou.connect(_ao_passar_hora)
 	Eventos.jogo_iniciado.connect(_ao_iniciar)
@@ -134,7 +142,8 @@ func _nova(tipo: String, pos: Variant, variacao: String) -> Dictionary:
 	var t: Dictionary = TIPOS[tipo]
 	var oc := {"id": _proximo_id, "tipo": tipo, "natureza": t.natureza, "pos": pos, "endereco": Mundo.endereco_em(pos), "bairro": bairro,
 		"prioridade": t.prioridade, "criada": Relogio.minutos, "prazo": 0, "estado": "nova",
-		"dados": {"variacao": variacao, "semente": randi() % 1000000, "despacho": script.DESPACHOS[variacao], "fase": "caminho", "atraso": -1}}
+		"dados": {"variacao": variacao, "semente": randi() % 1000000, "despacho": script.DESPACHOS[variacao], "fase": "caminho", "atraso": -1,
+			"origem": "radio"}}
 	oc.prazo = Relogio.minutos + _prazo(oc)
 	_proximo_id += 1
 	return oc
@@ -220,14 +229,21 @@ func _sortear_local(tipo: String, bairro: String) -> Vector3:
 	return melhor
 
 
-func _livre_para_radio() -> bool:
+func _livre() -> bool:
 	return ativa.is_empty() and _oferecendo.is_empty() and Jogo.jogador != null and Jogo.estado == Jogo.Estado.JOGANDO \
 		and Quartel.em_servico and Operacoes.atual == "" and not Abordagem.em_andamento
+
+
+func _livre_para_radio() -> bool:
+	return _livre() and rua.atual().is_empty()
 
 
 func _atender_fila() -> void:
 	if _fila.is_empty() or not _oferecendo.is_empty():
 		return
+	# Chamado do rádio passa na frente do que o jogador ainda não atendeu na rua.
+	if rua.atual().get("fase", "") in ["preparo", "espera", "parado"]:
+		rua.encerrar("cancelado")
 	if not Quartel.em_servico:
 		for oc in _fila:
 			_passar_a_outra(oc)
@@ -256,9 +272,109 @@ func _aceitar(oc: Dictionary) -> void:
 	# O relógio do atendimento começa no QSL, não no toque do rádio.
 	oc.prazo = Relogio.minutos + _prazo(oc)
 	oc.dados.fase = "caminho"
+	oc.dados.aceita_em = Relogio.minutos
 	_marcar_proxima(randi_range(INTERVALO[0], INTERVALO[1]))
+	rua.ao_aceitar_ocorrencia()
 	Interface.definir_objetivo("%s em %s." % [_maiuscula(oc.natureza), oc.endereco], oc.pos)
 	Eventos.ocorrencia_aceita.emit(oc)
+
+
+# --- O que nasce na rua ---------------------------------------------------------
+
+## Abre a ocorrência já aceita, sem oferta do rádio. {} se já há outra em curso ou fora de serviço.
+func presenciar(tipo: String, pos: Vector3, variacao: String = "", origem: String = "flagrante", dados := {}) -> Dictionary:
+	if not ativa.is_empty() or Jogo.jogador == null or not Quartel.em_servico:
+		return {}
+	var oc := preparar(tipo, pos, variacao, origem)
+	if oc.is_empty():
+		return {}
+	oc.dados.merge(dados, true)
+	assumir(oc)
+	comunicar.call_deferred()
+	return oc
+
+
+## Monta a ocorrência da rua sem abri-la: rua.gd encena o flagrante antes de ele ser do jogador.
+func preparar(tipo: String, pos: Vector3, variacao: String, origem: String) -> Dictionary:
+	var oc := _nova(tipo, pos, variacao)
+	if not oc.is_empty():
+		oc.dados.origem = origem
+		oc.dados.atraso = 0
+		oc.dados.despacho = {"flagrante": "Você viu acontecer durante a patrulha.", "patrulha": "Encontrado por você durante a patrulha.",
+			"camera": "Localizado depois do aviso da câmera."}.get(origem, oc.dados.despacho)
+	return oc
+
+
+func montar_roteiro(oc: Dictionary) -> RefCounted:
+	var r: RefCounted = _script(oc.tipo).new()
+	r.preparar(self, oc)
+	r.montar()
+	return r
+
+
+## `cena`: roteiro que já está na rua, com as mesmas pessoas.
+func assumir(oc: Dictionary, cena: RefCounted = null) -> void:
+	if cena != null:
+		roteiro = cena
+		oc.dados.chegou = false
+	Eventos.ocorrencia_criada.emit(oc)
+	_aceitar(oc)
+
+
+func pode_comunicar() -> bool:
+	return Quartel.em_servico and not _por_comunicar().is_empty()
+
+
+## Conta ao COPOM o que se encontrou. Um flagrante à vista passa a ser do jogador. Não comunicar não custa nada.
+## `direto`: o jogador já escolheu comunicar; sem isso, aparece só o convite da tecla Q.
+func comunicar(direto := false) -> bool:
+	var oc := _por_comunicar()
+	if oc.is_empty() or not await Copom.comunicar(oc, direto):
+		return false
+	oc.dados.comunicada = true
+	if rua.flagrante_a_vista().get("id", -1) == oc.id:
+		rua.assumir_flagrante()
+	return true
+
+
+func _por_comunicar() -> Dictionary:
+	var oc: Dictionary = rua.flagrante_a_vista() if ativa.is_empty() else ativa
+	if oc.is_empty() or oc.dados.get("origem", "radio") == "radio" or oc.dados.get("comunicada", false):
+		return {}
+	return oc
+
+
+## O jogador soube do caso na rua e passou adiante: outra viatura atende.
+func passar_ao_copom(tipo: String, pos: Vector3, variacao: String) -> void:
+	var oc := preparar(tipo, pos, variacao, "denuncia")
+	oc.dados.repassar = true
+	_passar_a_outra(oc)
+	Copom.comunicar(oc, true)
+
+
+func adiar_radio(minutos: int) -> void:
+	_marcar_proxima(minutos)
+
+
+## A rua só começa algo novo com a patrulha livre e tempo de turno pela frente.
+func livre_para_rua() -> bool:
+	return _pode_gerar(true) and not Mundo.em_interior() and _fila.is_empty() and rua_calma()
+
+
+## Nada prendendo a atenção do jogador.
+func rua_calma() -> bool:
+	return _livre() and not Copom.em_conversa() and not Copom.radio_aberto() and not Operacoes.em_perseguicao() \
+		and not Combate.jogador_caido() and not Interface.escolhendo() and not Interface.painel_aberto()
+
+
+## O que já começou na rua continua valendo?
+func pode_seguir_na_rua(tipo: String) -> bool:
+	return Quartel.em_servico and ativa.is_empty() and Operacoes.atual == "" and not Mundo.em_interior() and not Combate.jogador_caido() \
+		and (tipo == "camera" or not Operacoes.em_perseguicao())
+
+
+func geracao() -> int:
+	return _geracao
 
 
 ## Preso feito fora de ocorrência (abordagem comum, blitz, ROCAM): abre a apresentação no DP. false se já há uma em curso.
@@ -270,6 +386,7 @@ func conduzir_ao_dp(npc: Node3D, natureza: String, resumo: String, opcoes := {})
 	ativa = {"id": _proximo_id, "tipo": "conducao", "natureza": natureza.to_lower(), "pos": pos, "endereco": Mundo.endereco_em(pos),
 		"bairro": Mundo.bairro_em(pos), "prioridade": 1, "criada": Relogio.minutos, "prazo": Relogio.minutos, "estado": "no_local",
 		"dados": {"variacao": "", "semente": randi() % 1000000, "atraso": 0, "fase": "conducao", "marcas": [], "excessos": 0,
+			"origem": "camera" if rua.veio_da_camera(str(opcoes.get("placa", ""))) else "patrulha",
 			"desfecho": 85, "texto_desfecho": historico, "detidos": [{"id": "preso", "nome": npc.ficha.nome, "ficha": npc.ficha, "estado": "comigo"}],
 			"fatos": {"forca": "algemas", "objetos": Array(opcoes.get("objetos", [])), "iscas": ["faca"], "natureza": natureza.to_lower(),
 				"alternativas": ["desobediência", "averiguação de pessoa"], "chegada": "controlada", "providencia": "conduzido",
@@ -287,11 +404,16 @@ func conduzir_ao_dp(npc: Node3D, natureza: String, resumo: String, opcoes := {})
 # --- Consultas dos outros sistemas ---------------------------------------------
 
 func envolvido(no: Node) -> bool:
-	return roteiro != null and not roteiro.acabou and roteiro.id_do_no(no) != ""
+	return roteiro != null and not roteiro.acabou and roteiro.id_do_no(no) != "" or rua.no_flagrante(no)
 
 
 func contexto_de(no: Node) -> Dictionary:
-	return roteiro.contexto(roteiro.id_do_no(no)) if envolvido(no) else {}
+	if not envolvido(no):
+		return {}
+	# Quem age no flagrante assume a ocorrência.
+	if roteiro == null:
+		rua.assumir_flagrante()
+	return roteiro.contexto(roteiro.id_do_no(no))
 
 
 ## Índice de crime recente do bairro (0–3); o COPOM usa para distribuir efetivo.
@@ -330,6 +452,7 @@ func _ao_minuto(_m: int) -> void:
 	_fundo = _fundo.filter(func(f: Dictionary) -> bool: return int(f.fim) > Relogio.minutos)
 	if Jogo.jogador == null or not Jogo.jogador.is_inside_tree():
 		return
+	rua.minuto()
 	if ativa.is_empty():
 		_atender_fila()
 		if _fila.is_empty() and _oferecendo.is_empty() and Relogio.minutos >= _proxima and _pode_gerar():
@@ -339,7 +462,9 @@ func _ao_minuto(_m: int) -> void:
 	match _fase():
 		"caminho":
 			if Relogio.minutos > int(ativa.prazo) + 90:
-				_abandonar("A viatura não chegou e outra equipe assumiu.")
+				_abandonar("A viatura não chegou e outra equipe assumiu.", _do_radio(d))
+			elif roteiro != null and d.get("origem", "") == "flagrante" and Relogio.minutos - int(d.aceita_em) > int(Rua.PRAZO.flagrante):
+				roteiro.fim_do_flagrante()
 		"cena":
 			if roteiro:
 				roteiro.bater(Relogio.minutos - int(d.chegada))
@@ -355,10 +480,10 @@ func _ao_minuto(_m: int) -> void:
 				_fechar({"situacao": "sem_bo", "erros": [], "avisos": ["O BO nunca foi entregue."]})
 
 
-func _pode_gerar() -> bool:
-	if not _livre_para_radio() or Mundo.interior_atual in ["batalhao", "delegacia"]:
+func _pode_gerar(para_a_rua := false) -> bool:
+	if not (_livre() if para_a_rua else _livre_para_radio()) or Mundo.interior_atual in ["batalhao", "delegacia"]:
 		return false
-	if Quartel.has_method("disponivel") and not Quartel.disponivel():
+	if not Quartel.disponivel():
 		return false
 	var fim: int = int(Quartel.turno_atual.get("fim", 0))
 	return Relogio.minutos < fim - SEM_DESPACHO_NO_FIM
@@ -412,7 +537,7 @@ func _process(delta: float) -> void:
 	if _fase() == "" or Jogo.estado != Jogo.Estado.JOGANDO or Mundo.em_interior() or not Jogo.jogador.is_inside_tree():
 		return
 	var d: Dictionary = ativa.dados
-	var dist: float = Jogo.jogador.global_position.distance_to(ativa.pos)
+	var dist: float = _distancia_da_cena()
 	if d.fase in ["caminho", "cena"] and roteiro == null and dist < MONTA_A:
 		_montar_cena()
 	if d.fase == "caminho" and roteiro != null and dist < CHEGA_A:
@@ -429,9 +554,18 @@ func _montar_cena() -> void:
 		var passou: int = Relogio.minutos - int(ativa.prazo)
 		d.atraso = 0 if passou <= 0 else 1 if passou <= 25 else 2
 	d.chegou = false
-	roteiro = _script(ativa.tipo).new()
-	roteiro.preparar(self, ativa)
-	roteiro.montar()
+	roteiro = montar_roteiro(ativa)
+
+
+## No flagrante as pessoas andam enquanto o jogador chega: vale a mais próxima.
+func _distancia_da_cena() -> float:
+	var j: Vector3 = Jogo.jogador.global_position
+	var dist := j.distance_to(ativa.pos)
+	if roteiro != null and ativa.dados.get("origem", "") == "flagrante":
+		for id: String in roteiro.atores:
+			if roteiro.existe(id):
+				dist = minf(dist, j.distance_to(roteiro.onde_esta(id)))
+	return dist
 
 
 func _chegar() -> void:
@@ -464,7 +598,7 @@ func _vigiar_distancia() -> void:
 ## O roteiro chegou a um desfecho. Chamado por roteiros/base.gd.
 func cena_concluida() -> void:
 	var presos: Dictionary = roteiro.limpar(true)
-	_guardar_carros(roteiro.carros)
+	guardar_carros(roteiro.carros)
 	roteiro = null
 	if ativa.dados.detidos.is_empty():
 		_ir_para_bo()
@@ -472,7 +606,8 @@ func cena_concluida() -> void:
 		_iniciar_conducao(presos)
 
 
-func _guardar_carros(carros: Array) -> void:
+## Carros da cena que terminou: saem quando ninguém estiver perto.
+func guardar_carros(carros: Array) -> void:
 	for c in carros:
 		if is_instance_valid(c):
 			_sobras.append({"no": c, "ate": Relogio.minutos + 60})
@@ -705,6 +840,8 @@ func _fechar(bo: Dictionary) -> void:
 		d.desfecho = int(int(d.desfecho) * 0.55)
 		_marca("desfecho", -30, "O flagrante foi relaxado por causa do BO")
 		_somar_crime(ativa.bairro, 0.15)
+	if d.get("comunicada", false) and not _do_radio(d):
+		_marca("tecnica", 6, "Avisou o COPOM do que encontrou")
 	var r := avaliar(d, bo)
 	r.detidos = presos
 	var oc := ativa
@@ -716,7 +853,12 @@ func _fechar(bo: Dictionary) -> void:
 	_apresentar_nota(oc, r)
 
 
+static func _do_radio(d: Dictionary) -> bool:
+	return d.get("origem", "radio") == "radio"
+
+
 ## Nota a partir do que ficou anotado: tempo 15%, comunicação 20%, técnica 25%, desfecho 40%, menos os excessos e o BO.
+## Sem despacho não há tempo de resposta: os outros três dividem o peso dele.
 func avaliar(d: Dictionary, bo: Dictionary) -> Dictionary:
 	var itens := {"tempo": [100, 65, 30][clampi(int(d.atraso), 0, 2)], "comunicacao": 60, "tecnica": 55, "desfecho": int(d.desfecho)}
 	var melhor := {"delta": 0, "texto": ""}
@@ -731,14 +873,16 @@ func avaliar(d: Dictionary, bo: Dictionary) -> Dictionary:
 	if d.has("nota_radio"):
 		itens.comunicacao = roundi(itens.comunicacao * 0.7 + float(d.nota_radio) * 0.3)
 	itens.excessos = int(d.excessos)
-	var nota: float = itens.tempo * 0.15 + itens.comunicacao * 0.2 + itens.tecnica * 0.25 + itens.desfecho * 0.4 - itens.excessos * 12.0
+	var nota: float = itens.comunicacao * 0.2 + itens.tecnica * 0.25 + itens.desfecho * 0.4
+	nota = nota + itens.tempo * 0.15 if _do_radio(d) else nota / 0.85
+	nota -= itens.excessos * 12.0
 	nota -= {"ok": 0.0, "incoerente": 3.0 * bo.erros.size(), "falso": 30.0, "sem_bo": 20.0}[bo.situacao]
 	var frases: Array[String] = [d.texto_desfecho]
 	if melhor.texto != "":
 		frases.append("Bom: %s." % _minuscula(melhor.texto))
 	if pior.texto != "":
 		frases.append("Pesou contra: %s." % _minuscula(pior.texto))
-	elif int(d.atraso) > 0:
+	elif int(d.atraso) > 0 and _do_radio(d):
 		frases.append("Pesou contra: a demora para chegar.")
 	if bo.situacao != "ok" and not bo.avisos.is_empty():
 		frases.append("BO: " + bo.avisos[0])
@@ -756,6 +900,7 @@ func encerrar(resultado: Dictionary) -> void:
 	ativa = {}
 	_geracao += 1
 	_marcar_proxima(RESPIRO)
+	rua.ao_encerrar_ocorrencia()
 	if oc.tipo != "conducao":
 		_ultimos.append(oc.tipo)
 		if _ultimos.size() > 2:
@@ -790,7 +935,7 @@ func _limpar_cena() -> void:
 		if roteiro.ocupado and Interface.has_method("cancelar_escolha"):
 			Interface.cancelar_escolha()
 		roteiro.limpar(false)
-		_guardar_carros(roteiro.carros)
+		guardar_carros(roteiro.carros)
 		roteiro = null
 	if conducao != null:
 		conducao.limpar()
@@ -817,7 +962,8 @@ func _apresentar_nota(oc: Dictionary, r: Dictionary) -> void:
 	var topo := Estilo.fileira(24)
 	topo.add_child(Estilo.campo("Nota", str(r.nota), true))
 	for par in [["Tempo", "tempo"], ["Comunicação", "comunicacao"], ["Técnica", "tecnica"], ["Desfecho", "desfecho"], ["Excessos", "excessos"]]:
-		topo.add_child(Estilo.campo(par[0], str(r.itens[par[1]]), true))
+		if par[1] != "tempo" or _do_radio(oc.dados):
+			topo.add_child(Estilo.campo(par[0], str(r.itens[par[1]]), true))
 	f.corpo.add_child(topo)
 	f.corpo.add_child(Estilo.texto(r.explicacao, "", true))
 	if r.detidos > 0:
@@ -836,9 +982,13 @@ func _ao_encerrar_abordagem(alvo: Node3D, r: Dictionary) -> void:
 func _ao_consultar_placa(placa: String, r: Dictionary) -> void:
 	if roteiro != null and roteiro.has_method("placa_consultada"):
 		roteiro.placa_consultada(placa, r)
+	elif ativa.is_empty() and r.get("situacao", "") in ["roubado", "furtado"]:
+		rua.placa_confirmada(placa)
 
 
 func _ao_ferir(npc: Node3D, autor: Node, ctx: Dictionary) -> void:
+	if autor != null and autor == Jogo.jogador and rua.no_flagrante(npc):
+		rua.assumir_flagrante()
 	if roteiro != null:
 		roteiro.pessoa_ferida(npc, autor, ctx)
 	elif conducao != null and conducao.nos.values().has(npc) and autor != null and autor == Jogo.jogador:
@@ -849,6 +999,8 @@ func _ao_ferir(npc: Node3D, autor: Node, ctx: Dictionary) -> void:
 
 
 func _ao_matar(npc: Node3D, autor: Node, ctx: Dictionary) -> void:
+	if autor != null and autor == Jogo.jogador and rua.no_flagrante(npc):
+		rua.assumir_flagrante()
 	if roteiro != null:
 		roteiro.pessoa_morta(npc, autor, ctx)
 
@@ -867,14 +1019,17 @@ func _ao_negar_apoio(pedido: Dictionary) -> void:
 
 
 func _ao_cair_jogador(_motivo: String) -> void:
+	rua.encerrar("cancelado")
 	_abandonar(SOCORRIDO, false)
 
 
 func _ao_iniciar_servico(_turno: Dictionary) -> void:
 	_proxima = Relogio.minutos + randi_range(35, 90)
+	rua.ao_iniciar_servico()
 
 
 func _ao_encerrar_servico(resumo: Dictionary) -> void:
+	rua.encerrar("cancelado")
 	for oc in _fila:
 		_passar_a_outra(oc)
 	_fila.clear()
@@ -903,6 +1058,8 @@ func _criar_app() -> Control:
 				v.add_child(Estilo.botao("Preencher o BO", _abrir_bo_do_app, "BotaoCelular"))
 		else:
 			v.add_child(Estilo.texto(ativa.dados.get("despacho", ativa.dados.get("texto_desfecho", "")), "Claro", true))
+			if pode_comunicar():
+				v.add_child(Estilo.botao("Avisar o COPOM", _comunicar_do_app, "BotaoCelular"))
 			v.add_child(Estilo.botao("Passar para outra equipe", _confirmar_abandono, "BotaoCelular"))
 	if not _historico.is_empty():
 		v.add_child(Estilo.linha())
@@ -916,6 +1073,11 @@ func _criar_app() -> Control:
 func _abrir_bo_do_app() -> void:
 	Interface.fechar_painel()
 	abrir_bo()
+
+
+func _comunicar_do_app() -> void:
+	Interface.fechar_painel()
+	comunicar(true)
 
 
 func _confirmar_abandono() -> void:
@@ -940,6 +1102,7 @@ static func _minuscula(t: String) -> String:
 ## Some com tudo sem contar como abandono (fim de jogo, volta ao menu, antes de carregar).
 func _descartar() -> void:
 	_geracao += 1
+	rua.descartar()
 	_limpar_cena()
 	ativa = {}
 	_oferecendo = {}
@@ -952,6 +1115,7 @@ func _descartar() -> void:
 
 func novo_jogo() -> void:
 	_descartar()
+	rua.novo_jogo()
 	_proximo_id = 1
 	_proxima = 0
 	_recente = {}
@@ -967,7 +1131,7 @@ func exportar() -> Dictionary:
 	if a.has("pos"):
 		a.pos = [a.pos.x, a.pos.y, a.pos.z]
 	return {"ativa": a, "proximo_id": _proximo_id, "proxima": _proxima, "recente": _recente, "fundo": _fundo,
-		"historico": _historico, "ultimos": _ultimos, "rascunho": _rascunho}
+		"historico": _historico, "ultimos": _ultimos, "rascunho": _rascunho, "rua": rua.exportar()}
 
 
 func importar(d: Dictionary) -> void:
@@ -976,6 +1140,7 @@ func importar(d: Dictionary) -> void:
 	_proxima = int(d.get("proxima", 0))
 	_recente = d.get("recente", {})
 	_historico = d.get("historico", [])
+	rua.importar(d.get("rua", {}))
 	_ultimos = d.get("ultimos", [])
 	for f in d.get("fundo", []):
 		f.inicio = int(f.inicio)
@@ -987,7 +1152,7 @@ func importar(d: Dictionary) -> void:
 	a.pos = Dados.vetor(a.pos)
 	for k in ["id", "prioridade", "criada", "prazo"]:
 		a[k] = int(a[k])
-	for k in ["semente", "atraso", "chegada", "desfecho", "excessos", "bo_desde"]:
+	for k in ["semente", "atraso", "chegada", "desfecho", "excessos", "bo_desde", "aceita_em"]:
 		if a.dados.has(k):
 			a.dados[k] = int(a.dados[k])
 	ativa = a

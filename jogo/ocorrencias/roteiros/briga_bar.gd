@@ -11,7 +11,7 @@ const DESPACHOS := {
 
 func montar() -> void:
 	pessoa("atendente", "comerciante", ponto(-7.0), {"rotulo": "atendente do bar", "bo": ["Testemunha"],
-		"fala": "Ainda bem. Já estava com o telefone na mão para ligar de novo."})
+		"fala": "Ainda bem. Eu já estava com o telefone na mão."})
 	match variacao():
 		"amigos":
 			pessoa("a", "civil", ponto(0.0), {"genero": "m", "rotulo": "camisa do time", "temperamento": "nervoso", "embriaguez": 0.6,
@@ -31,7 +31,22 @@ func montar() -> void:
 					"rotulo": "homem exaltado", "fala": "Ele que começou! Mexeu com a minha irmã!"})
 
 
+func comecar_flagrante() -> void:
+	super()
+	animar("a", "discutir")
+	animar("b", "discutir")
+
+
+func autor_vai_embora() -> void:
+	nota.separados = true
+	animar("a", "parado")
+	andar_ate("b", ponto(12.0))
+
+
 func ao_chegar() -> void:
+	if nota.has("ninguem_veio"):
+		objetivo("Os dois já se separaram. Ouça cada um.", ponto(0.0))
+		return
 	match variacao():
 		"amigos":
 			objetivo("Separe os dois e ouça cada um.", ponto(0.0))

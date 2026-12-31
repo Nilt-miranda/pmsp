@@ -21,8 +21,8 @@ func montar() -> void:
 			if atraso < 2:
 				pessoa("pessoa", "civil", ponto(0.0), {"rotulo": "pessoa parada", "genero": "f" if oficio[0] == "corretora" else "m",
 					"itens": oficio[2], "animar": "telefone", "bo": ["Parte envolvida"], "fala": "Oi. Aconteceu alguma coisa?"})
-			pessoa("solicitante", "testemunha", ponto(-10.0), {"rotulo": "quem ligou", "temperamento": "nervoso", "bo": ["Solicitante"],
-				"fala": "Fui eu que liguei. Nunca vi essa pessoa aqui."})
+			pessoa("solicitante", "testemunha", ponto(-10.0), {"rotulo": "quem chamou", "temperamento": "nervoso", "bo": ["Solicitante"],
+				"fala": "Fui eu que chamei. Nunca vi essa pessoa aqui."})
 		"macanetas":
 			if atraso < 2:
 				pessoa("pessoa", "suspeito", ponto(0.0 if atraso == 0 else 30.0), {"genero": "m", "rotulo": "homem junto aos carros",
@@ -31,20 +31,20 @@ func montar() -> void:
 			var t := vaga(3.0)
 			var v := carro("sedan", t, Veiculos.nova_ficha("sedan"))
 			coisa("carro", "Olhar o carro", Vector3(t.origin.x, 0.2, t.origin.z), v)
-			pessoa("solicitante", "testemunha", ponto(-10.0), {"rotulo": "quem ligou", "bo": ["Solicitante", "Testemunha"],
+			pessoa("solicitante", "testemunha", ponto(-10.0), {"rotulo": "quem chamou", "bo": ["Solicitante", "Testemunha"],
 				"fala": "Eu vi da janela. Foi em três carros, um por um."})
 		"perdido":
 			pessoa("pessoa", "civil", ponto(0.0 if atraso < 2 else 32.0), {"rotulo": "pessoa idosa", "idade": 78, "temperamento": "assustado",
 				"itens": ["papel dobrado"], "bo": ["Parte envolvida"], "fala": "Minha chave não entra. Trocaram a fechadura da minha casa."})
-			pessoa("solicitante", "testemunha", ponto(-10.0), {"rotulo": "quem ligou", "bo": ["Solicitante"],
-				"fala": "Essa casa é minha! Fiquei com medo e liguei."})
+			pessoa("solicitante", "testemunha", ponto(-10.0), {"rotulo": "quem chamou", "bo": ["Solicitante"],
+				"fala": "Essa casa é minha! Fiquei com medo e chamei."})
 
 
 func ao_chegar() -> void:
 	if existe("pessoa"):
 		objetivo("Observe e converse. Pergunte o que a pessoa fez, não como ela parece.", ponto(0.0))
 	else:
-		objetivo("Não há mais ninguém. Fale com quem ligou.", ponto(-10.0))
+		objetivo("Não há mais ninguém. Fale com quem chamou.", ponto(-10.0))
 
 
 func opcoes(quem: String) -> Array:
@@ -100,7 +100,7 @@ func escolheu(quem: String, o: String) -> void:
 			marcar("tecnica", 12, "Procurou o fato por trás da denúncia")
 			falar(quem, "Fazer? Nada. Está parada ali, no celular. Mas olhou para cá duas vezes!")
 		"espera:solicitante:orientar":
-			marcar("comunicacao", 10, "Orientou quem ligou sem dar bronca")
+			marcar("comunicacao", 10, "Orientou quem chamou sem dar bronca")
 			falar(quem, "Entendi. O que a pessoa faz, não a cara dela. Desculpa o trabalho.")
 		"espera:solicitante:fim":
 			concluir(84, "A pessoa já tinha ido embora. Nenhum fato concreto relatado.", "nada", _extra())
@@ -145,7 +145,7 @@ func escolheu(quem: String, o: String) -> void:
 			marcar("tecnica", -6 if feito("solicitante", "ouvir") else -10, "Liberou sem verificar o que a testemunha contou")
 			falar(quem, "Falou. Boa sorte aí.")
 			sair(quem)
-			objetivo("Fale com quem ligou e registre.", ponto(-10.0))
+			objetivo("Fale com quem chamou e registre.", ponto(-10.0))
 		"macanetas:pessoa:prender":
 			if await voz_de_prisao(quem):
 				depois_de_deter(quem)
@@ -194,7 +194,7 @@ func ao_abordado(quem: String, r: Dictionary) -> void:
 		nota.advertido = true
 		marcar("tecnica", -8, "Liberou quem forçava os carros")
 		sair(quem)
-		objetivo("Fale com quem ligou e registre.", ponto(-10.0))
+		objetivo("Fale com quem chamou e registre.", ponto(-10.0))
 	elif quem == "pessoa" and variacao() == "espera":
 		atores[quem].feitos["conversar"] = true
 	else:
@@ -202,7 +202,7 @@ func ao_abordado(quem: String, r: Dictionary) -> void:
 
 
 func ao_escapar(_quem: String) -> void:
-	objetivo("Ele fugiu. Fale com quem ligou e registre.", ponto(-10.0))
+	objetivo("Ele fugiu. Fale com quem chamou e registre.", ponto(-10.0))
 
 
 func _extra() -> Dictionary:
