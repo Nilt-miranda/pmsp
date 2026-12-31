@@ -81,6 +81,8 @@ func teste_viatura_largada_nao_entope() -> void:
 		var pior := 0.0
 		var onde := ""
 		var passaram := {}
+		var diario := {} # carro perto da viatura -> o que ele fez, para explicar a falha
+		var pior_id := 0
 		for t in 90:
 			await quadros(60)
 			for v in Veiculos.lista():
@@ -88,9 +90,15 @@ func teste_viatura_largada_nao_entope() -> void:
 					continue
 				if v.global_position.distance_to(pos) < 12.0:
 					passaram[v.ficha.placa] = true
+					var o: Dictionary = v.ia._obstaculo(v.ia._lateral, 20.0)
+					diario.get_or_add(v.get_instance_id(), []).append("%ds x%.1f z%.1f v%.1f alvo%.1f lat%.1f>%.1f real%.1f sai%.1f re%.1f bloq%.1f parado%.0f o%s" % [t, v.global_position.x, v.global_position.z, v.velocidade_longa, v.ia._vel_alvo,
+						v.ia._lateral, v.ia._lateral_alvo, v.ia._lateral_real(), v.ia._saindo_de_tras, v.ia._re_por, v.ia._bloqueado_ha, v.ia.parado_ha, "-" if o.is_empty() else "%.1f %s lado%.1f" % [o.folga, o.no.name, o.lado]])
 				if v.ia.parado_ha > pior:
 					pior = v.ia.parado_ha
+					pior_id = v.get_instance_id()
 					onde = "%s em %s%s" % [v.tipo, v.global_position.round(), _por_que_espera(v)]
+		if pior >= 45.0:
+			print("\n".join(diario.get(pior_id, [])))
 		print("viatura largada em %s: pior espera %.0f s (%s), %d carros passaram" % [pos, pior, onde, passaram.size()])
 		conferir(pior < 45.0, "ninguém fica atrás da viatura (%.0f s, %s)" % [pior, onde])
 		conferir(vtr.dano < 1.0, "ninguém bate na viatura")

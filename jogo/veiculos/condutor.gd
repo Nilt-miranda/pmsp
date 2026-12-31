@@ -425,7 +425,13 @@ func _perceber(delta: float) -> void:
 		if _desviar and modo in ["circular", "rota"] and _saindo_de_tras <= 0.0 and _largado(o) \
 				and (_fim_i < 0 or _comprimento_ate(_fim_i) > float(o.folga) + 8.0):
 			folga -= 3.4
+		# Atrás de quem está manobrando para sair: deixa espaço para a ré dele.
+		if not o.pessoa and o.no.ia != null and o.no.ia._saindo_de_tras > 0.0:
+			folga -= 8.0
 		var livre_ate := sqrt(2.0 * (6.0 if _urgente else 3.4) * maxf(0.0, folga)) + float(o.vel) * 0.95
+		if not o.pessoa and not _urgente and not _largado(o):
+			# Se o da frente frear, tem que dar para frear também: meio segundo de distância mais o espaço da freada dele.
+			livre_ate = minf(livre_ate, sqrt(6.8 * maxf(0.0, folga - vel * 0.5) + pow(float(o.vel) * 0.95, 2.0)))
 		if folga < 0.4 and float(o.vel) < 1.0:
 			livre_ate = 0.0
 		if livre_ate < alvo:
@@ -486,7 +492,10 @@ func _passar_por(o: Dictionary) -> float:
 
 ## Dá ré para ganhar espaço de manobra, o quanto a rua atrás deixar.
 func _recuar() -> void:
-	if _livre_atras(7.0):
+	# Desvio largo (carro largado e alguém em pé ao lado) precisa de mais pista para virar.
+	if _lateral_real() - _lateral_alvo > 2.0 and _livre_atras(9.0):
+		_re_por = 5.5
+	elif _livre_atras(7.0):
 		_re_por = 3.2
 	elif _livre_atras(3.0):
 		_re_por = 1.7

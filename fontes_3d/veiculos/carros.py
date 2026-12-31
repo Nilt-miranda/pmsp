@@ -672,7 +672,7 @@ class Carro:
             h, n = c.raio((l * 3, s.yt - .20, s.p["base"] - .085), (-l, 0, 0))
             o = vazio(nome, h + n * .004)
             o.rotation_euler = (0, 0, l * math.pi / 2)
-        h, n = c.raio((.405, -5, s.zplaca_t + .045), (0, 1, 0))
+        h, n = c.raio((.39, -5, s.zplaca_t - .065), (0, 1, 0))  # abaixo da linha da lanterna, que é saltada e esconderia o fim
         vazio("PrefixoT", h + n * .012)
         h, n = s.casca.raio((0, mistura(s.p["y1"], s.p["y2"], .55), 5), (0, 0, -1))
         o = vazio("PrefixoC", h + n * .006)
