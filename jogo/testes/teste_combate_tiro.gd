@@ -103,3 +103,24 @@ func teste_npc_armado_erra_e_acerta() -> void:
 	print("       NPC a 12 m: %d tiros, %d acertos" % [tiros[0], ferido[0]])
 	conferir(tiros[0] >= 12, "atira")
 	conferir(ferido[0] >= 1 and ferido[0] < tiros[0] * 0.6, "acerta parte, erra a maioria")
+
+
+func _na_fila(trecho: String) -> int:
+	return Interface._hud._fila.filter(func(a: Dictionary) -> bool: return String(a.texto).contains(trecho)).size()
+
+
+func teste_atropelar_avisa_na_hora() -> void:
+	var j: Node3D = await _na_rua()
+	var a: Node3D = await _pessoa("civil", LUGAR + Vector3(3, 0, -4))
+	var b: Node3D = await _pessoa("civil", LUGAR + Vector3(-3, 0, -4))
+	Interface._hud.limpar()
+	a.levar_dano(20.0, "atropelamento", j)
+	igual(_na_fila("Você atropelou uma pessoa. Ela está ferida."), 1, "diz o que aconteceu, uma vez")
+	igual(_na_fila("que ficou ferida"), 1, "e o que vem depois, uma vez")
+	igual(Carreira.disciplina.processos.size(), 1, "uma comunicação")
+	b.levar_dano(20.0, "atropelamento", j)
+	igual(Combate._atropelados, 2, "duas pessoas")
+	a.levar_dano(500.0, "atropelamento", j)
+	igual(_na_fila("Você atropelou uma pessoa. Ela morreu."), 1, "a morte é avisada")
+	igual(Combate._atropelados, 2, "ferida e depois morta é uma pessoa só")
+	conferir(Jogo.estado == Jogo.Estado.JOGANDO, "a partida continua")

@@ -1,7 +1,7 @@
 extends Node
 ## Fotos do combate, várias numa rodada só:
 ##   jogo.py foto capturas/combate_ultima.png partida=1 hora=14 codigo=res://testes/foto_combate.gd modo=pistola,tiro,luta
-## Modos: pistola, fuzil, baixa, tiro, tiro_perto, fuzil_perto, recarga, primeira, luta, refem, faca. Cada um grava capturas/combate_<modo>.png.
+## Modos: pistola, fuzil, baixa, tiro, tiro_perto, fuzil_perto, recarga, primeira, luta, luta_fala, atropelamento, refem, faca. Cada um grava capturas/combate_<modo>.png.
 
 const PASTA := "D:/pmsp/capturas/"
 const LUGAR := Vector3(0, 0, -60)
@@ -105,7 +105,12 @@ func _montar(modo: String) -> void:
 				Combate.municao.pistola = [0, 32]
 				Combate.recarregar()
 				await _quadros(45)
-		"luta", "faca":
+		"atropelamento":
+			var n := _pessoa("civil", LUGAR + Vector3(1.5, 0, -4))
+			await _quadros(4)
+			n.levar_dano(70.0, "atropelamento", j)
+			await _quadros(60)
+		"luta", "luta_fala", "faca":
 			var n := _pessoa("suspeito", LUGAR + Vector3(0, 0, -1.4), {"temperamento": "agressivo", "armado": "faca" if modo == "faca" else ""})
 			await _quadros(4)
 			if modo == "faca":
@@ -113,7 +118,8 @@ func _montar(modo: String) -> void:
 			else:
 				Combate.lutar(n)
 			for fala: Array in [["Antônio", "Não chega perto! Fica aí!"], ["Marta", "Gente, separa isso!"], ["SD LIMA", "Tô chegando, segura ele!"]]:
-				Interface.legenda(fala[0], fala[1], 6.0) # o pior caso: três falas na tela
+				# o pior caso: três falas na tela, e em "luta_fala" cada uma com várias linhas
+				Interface.legenda(fala[0], (fala[1] + " ").repeat(5 if modo == "luta_fala" else 1).strip_edges(), 6.0)
 			await _quadros(60 if modo == "faca" else 40)
 		"refem":
 			var s := _pessoa("suspeito", LUGAR + Vector3(0, 0, -7), {"armado": "revolver"})

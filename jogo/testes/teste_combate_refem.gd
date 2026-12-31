@@ -84,6 +84,22 @@ func teste_luta_no_mundo() -> void:
 		igual(n.estado, "rendido", "imobilizado fica entregue")
 
 
+## Fala longa quebra em várias linhas: o painel sobe e as barras de fôlego continuam à vista.
+func teste_fala_nao_cobre_o_painel_da_luta() -> void:
+	await _na_rua()
+	var n: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -1.4), {"temperamento": "agressivo"})
+	Combate.lutar(n)
+	conferir(await ate(func() -> bool: return Combate._hud_luta.visible, 3.0), "painel na tela")
+	for quem: String in ["Antônio", "Marta", "SD LIMA"]:
+		Interface.legenda(quem, "Não chega perto, fica aí mesmo onde você está! ".repeat(4), 6.0)
+	await quadros(10)
+	var painel: Rect2 = Combate._hud_luta.get_global_rect()
+	var topo: float = Combate._hud_luta.get_viewport_rect().size.y - Interface.altura_das_falas()
+	conferir(Interface.altura_das_falas() > 216.0, "as falas passaram da altura de sempre: %.0f" % Interface.altura_das_falas())
+	conferir(painel.end.y <= topo, "o painel termina em %.0f e as falas começam em %.0f" % [painel.end.y, topo])
+	conferir(painel.position.y >= 0.0, "o painel inteiro cabe na tela")
+
+
 func teste_partida_nova_no_meio_da_luta() -> void:
 	await _na_rua()
 	var n: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -1.4), {"temperamento": "agressivo"})

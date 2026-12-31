@@ -89,7 +89,7 @@ func _ready() -> void:
 	camada.add_child(_dor)
 	# A luta fica numa faixa inferior própria: a zona "centro" do HUD é da mira.
 	camada.add_child(_hud_luta)
-	_hud_luta.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 216) # acima das falas: três linhas a partir de 48
+	_hud_luta.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Hud.Luta.BASE)) # acima das falas; sobe sozinha quando elas crescem
 	Interface.registrar_hud("municao", _hud_municao, "inf_dir")
 	Interface.registrar_hud("mira", _hud_mira, "centro")
 	Eventos.jogador_pronto.connect(_ao_montar)
@@ -680,7 +680,7 @@ func _cobrar(npc: Node3D, ctx: Dictionary, morreu: bool) -> void:
 	var bairro: String = Mundo.bairro_em(npc.global_position)
 	var motivo: String = ctx.get("motivo", "")
 	if ctx.get("tipo", "tiro") == "atropelamento":
-		_cobrar_atropelamento(morreu, bairro)
+		_cobrar_atropelamento(morreu, bairro, antes < 0)
 		return
 	match classe:
 		Forca.LEGITIMO:
@@ -711,15 +711,17 @@ func _cobrar(npc: Node3D, ctx: Dictionary, morreu: bool) -> void:
 			Carreira.punir("gravissima", "Disparo indevido: " + motivo)
 
 
-func _cobrar_atropelamento(morreu: bool, bairro: String) -> void:
-	_atropelados += 1
+## Aqui se diz o que aconteceu; o que vem depois (comunicação, quem ouve e onde) é o aviso de Carreira.punir.
+func _cobrar_atropelamento(morreu: bool, bairro: String, outra_pessoa: bool) -> void:
+	if outra_pessoa: # quem foi ferido e depois morreu conta uma vez só
+		_atropelados += 1
 	if bairro != "":
 		Carreira.mudar_reputacao(bairro, -15.0 if morreu else -6.0)
 	if morreu and _atropelados > 2:
 		_encerrar_por_morte("Você já tinha atropelado outras pessoas e continuou.")
 		return
-	Interface.notificar("Você atropelou uma pessoa. Vai haver apuração.", "ruim")
-	Carreira.punir("gravissima" if morreu else "media", "Atropelamento: a pessoa %s" % ("morreu" if morreu else "ficou ferida"))
+	Interface.notificar("Você atropelou uma pessoa. %s" % ("Ela morreu." if morreu else "Ela está ferida."), "ruim")
+	Carreira.punir("gravissima" if morreu else "media", "Atropelou uma pessoa, que %s" % ("morreu" if morreu else "ficou ferida"))
 
 
 ## Tiro que não acertou ninguém.

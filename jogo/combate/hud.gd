@@ -91,6 +91,8 @@ class Luta extends Control:
 	var escolhida := ""
 	var certa := ""
 	var retorno := false
+	const BASE := 216.0 ## da borda de baixo: três falas de uma linha cabem embaixo
+	const FOLGA := 12.0
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(760, 206)
@@ -117,6 +119,19 @@ class Luta extends Control:
 				draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(l, 4)), PAPEL)
 		_barra(f, Vector2(24, 174), "Você", seu, l * 2 + 12)
 		_barra(f, Vector2(24 + (l + 12) * 2, 174), nome_dele, dele, l * 2 + 12)
+
+	## Fala longa quebra em várias linhas e sobe: o painel sobe junto, para nada cobrir as barras de fôlego.
+	func _process(delta: float) -> void:
+		if not visible:
+			offset_bottom = -BASE
+			offset_top = offset_bottom - custom_minimum_size.y
+			return
+		var quer := maxf(BASE, Interface.altura_das_falas() + FOLGA)
+		var agora := -offset_bottom
+		# Sobe na hora, para a fala nunca passar por cima; desce devagar.
+		agora = quer if quer > agora else lerpf(agora, quer, 1.0 - exp(-delta * 6.0))
+		offset_bottom = -agora
+		offset_top = offset_bottom - custom_minimum_size.y
 
 	func _barra(f: Font, p: Vector2, nome: String, v: float, larg: float) -> void:
 		draw_string(f, p + Vector2(0, 10), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPEL)
