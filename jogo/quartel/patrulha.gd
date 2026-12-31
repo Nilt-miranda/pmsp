@@ -679,10 +679,8 @@ func _ao_iniciar_operacao(tipo: String) -> void:
 # --- Rua viva ---------------------------------------------------------------
 
 func _ouvir_rua() -> void:
-	var rua: Variant = Ocorrencias.get("rua")
-	if rua != null:
-		rua.comecou.connect(_ao_comecar_rua)
-		rua.terminou.connect(_ao_terminar_rua)
+	Ocorrencias.rua.comecou.connect(_ao_comecar_rua)
+	Ocorrencias.rua.terminou.connect(_ao_terminar_rua)
 
 
 ## Quem está acenando já tem fala em encostar_para. Do roubado parado ninguém avisa: só se fala depois da placa confirmada.
