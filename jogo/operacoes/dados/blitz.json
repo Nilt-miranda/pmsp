@@ -1,0 +1,44 @@
+{
+  "casos": {
+    "app": {"nome_caso": "Motorista de aplicativo", "mg": [0.0, 0.0], "sinais": [], "observado": "O cheiro de álcool vem do passageiro, no banco de trás.",
+      "falas": ["Boa noite. Tô com passageiro, vai demorar? Se ele cancelar eu fico no prejuízo.", "Rodando desde as seis da manhã. Quem bebeu foi o moço aí atrás."]},
+    "enfermeira": {"nome_caso": "Voltando do plantão", "genero": "f", "mg": [0.0, 0.0], "sinais": ["zigue"], "observado": "Uniforme do pronto-socorro e olho de quem não dorme há um dia.",
+      "falas": ["Desculpa, eu tava piscando. Saí agora de vinte e quatro horas no pronto-socorro.", "Eu não bebi. Só quero chegar em casa."]},
+    "conhecido": {"nome_caso": "Conhecido do bar", "genero": "m", "mg": [0.14, 0.27], "sinais": ["freou"], "conhece": true, "pedido": true, "observado": "Vocês já dividiram balcão no Bar do Tonhão.",
+      "falas": ["Ô, {guerra}! Sou eu, do bar do Tonhão. Tomei duas só, você me conhece.", "Quebra essa pra mim. Moro ali na esquina."]},
+    "autoridade": {"nome_caso": "Carteirada", "mg": [0.08, 0.19], "sinais": ["farol"], "pedido": true, "observado": "A pessoa insiste em mostrar uma carteira funcional, não a CNH.",
+      "falas": ["Você sabe com quem está falando? Eu sou assessor de gabinete.", "Vou ligar agora para o seu comandante. Qual é o seu nome?"]},
+    "autoridade_sobria": {"nome_caso": "Carteirada", "mg": [0.0, 0.0], "sinais": ["farol"], "observado": "Irritação de sobra, hálito normal.",
+      "falas": ["Isso é um absurdo. Eu conheço gente na Secretaria.", "Anote aí que eu vou reclamar."]},
+    "roubado": {"nome_caso": "Veículo da lista", "mg": [0.0, 0.0], "sinais": ["placa"], "situacao": "roubado", "observado": "As mãos não param quietas no volante.",
+      "falas": ["O carro é do meu primo. O documento ficou com ele.", "Pode ligar pra ele. Agora não atende, tá dormindo."]},
+    "infracao": {"nome_caso": "Bebeu e dirigiu", "mg": [0.05, 0.33], "sinais": "sorteia", "observado": "Hálito de álcool.",
+      "falas": ["Foi um chope no aniversário da firma. Um só.", "Tô bem, pode ver. Falo direitinho."]},
+    "crime": {"nome_caso": "Embriaguez ao volante", "mg": [0.36, 0.85], "sinais": "sorteia", "observado": "Olhos vermelhos e fala enrolada.",
+      "falas": ["Tô... tô indo ali só. É pertinho.", "Quem é que não bebe numa sexta, seu guarda?"]},
+    "bombom": {"nome_caso": "Álcool na boca", "mg": [0.0, 0.0], "residual": 0.07, "sinais": ["freou"], "observado": "Papel de bombom de licor no painel.",
+      "falas": ["Eu não bebi nada. Acabei de comer um bombom daqueles de licor.", "Pode esperar um pouco e medir de novo?"]},
+    "hospital": {"nome_caso": "Corrida ao pronto-socorro", "mg": [0.0, 0.0], "sinais": ["freou"], "urgente": true, "observado": "Uma criança com febre no banco de trás, enrolada em cobertor.",
+      "falas": ["Moço, minha filha tá com febre de quarenta. Eu tô indo pro pronto-socorro.", "Por favor, é logo ali."]},
+    "licenciamento": {"nome_caso": "Licenciamento vencido", "mg": [0.0, 0.0], "sinais": ["farol"], "situacao": "licenciamento_vencido", "observado": "O documento é do ano retrasado.",
+      "falas": ["Eu sei que venceu. Ia pagar no quinto dia útil.", "Uso o carro pra trabalhar."]},
+    "fura": {"nome_caso": "Furou a blitz", "mg": [0.2, 0.6], "sinais": ["freou"], "conduta": "fura", "observado": "Acelerou quando viu o bastão.",
+      "falas": ["Eu me assustei, não vi que era polícia.", "Não tenho CNH. Fiquei com medo."]},
+    "comum": {"nome_caso": "Condutor comum", "mg": [0.0, 0.0], "sinais": "raro", "observado": "Nada fora do normal.",
+      "falas": ["Boa noite. Tudo certo, pode olhar.", "Tô voltando da casa da minha mãe.", "Saí tarde do serviço. O documento tá aqui.", "Fui buscar uma pizza. Vai esfriar, mas tudo bem.", "Vocês trabalham até que horas hoje?"]},
+    "tolerancia": {"nome_caso": "Condutor comum", "mg": [0.01, 0.04], "sinais": "raro", "observado": "Nada fora do normal.",
+      "falas": ["Bebi uma taça no almoço. Já faz tempo.", "Pode medir, tô tranquilo."]}
+  },
+  "especiais": ["app", "enfermeira", "conhecido", "autoridade", "autoridade_sobria", "roubado", "infracao", "infracao", "crime", "crime", "bombom", "hospital", "licenciamento", "fura"],
+  "sinais": {
+    "farol": {"motivo": "Farol apagado"},
+    "zigue": {"motivo": "Não mantém a faixa"},
+    "freou": {"motivo": "Freou forte ao ver a blitz"},
+    "placa": {"motivo": "Placa na lista de roubados"}
+  },
+  "colegas": {
+    "vazio": ["Deu uma parada. Se quiser um café, a hora é essa.", "Sumiu todo mundo.", "Rua vazia assim, dá até para ouvir o rádio."],
+    "certo": ["Boa. Bem visto.", "Serviço limpo."],
+    "errado": ["Rapaz... tem certeza?", "Essa vai dar conversa depois."]
+  }
+}
