@@ -20,7 +20,7 @@ func teste_matar_civil_encerra_e_volta_ao_dia() -> void:
 	conferir(await ate(func() -> bool: return Jogo.estado == Jogo.Estado.FIM, 5.0), "fim de jogo")
 	Eventos.fim_de_jogo.disconnect(f)
 	conferir(motivos.size() == 1 and String(motivos[0]).contains("preso"), "a tela explica")
-	conferir(await Combate.voltar_ao_inicio_do_dia(), "voltou")
+	await Interface.voltar_ao_dia() # o mesmo caminho do botão da tela de fim de jogo
 	igual(Jogo.estado, Jogo.Estado.JOGANDO, "jogando de novo")
 	conferir(absi(Relogio.minutos - manha) <= 1, "hora do começo do dia")
 	igual(Mundo.interior_atual, "casa", "em casa")
