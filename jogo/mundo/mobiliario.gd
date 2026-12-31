@@ -7,6 +7,9 @@ const Kit := preload("res://mundo/kit.gd")
 const Comunidade := preload("res://mundo/comunidade.gd")
 const Construtor := preload("res://mundo/construtor.gd")
 const Chao := preload("res://mundo/chao.gd")
+const PLACA_RUA := Vector2(0.96, 0.24)
+const PLACA_AFASTADA := 0.06 ## Do eixo do poste até a beira da chapa; as presilhas do modelo contam com isso.
+const PLACA_MEIA_ESPESSURA := 0.012
 
 ## Bocas de luz: {pos, cor, alcance}. Quem acende perto do jogador é luzes.gd.
 var lampadas: Array[Dictionary] = []
@@ -14,7 +17,7 @@ var lampadas: Array[Dictionary] = []
 var lentes: Array[Dictionary] = []
 var _kit: Kit
 var _quadras: Quadras
-var _placas: Array[Dictionary] = [] ## {t, l, a, celula, aceso, setor}
+var _placas: Array[Dictionary] = [] ## {t, l, a, celula, aceso, cruz só nas de rua}
 var _livre: Array[Vector3] = [] ## Pontos da rua que precisam ficar desimpedidos: x, z, raio.
 var _celulas: Dictionary
 var _rng := RandomNumberGenerator.new()
@@ -68,6 +71,16 @@ func _na_vitrine(p: Vector3) -> bool:
 	return false
 
 
+## A copa de uma árvore neste ponto encostaria na placa de alguma loja?
+func _copa_no_letreiro(p: Vector3, raio: float) -> bool:
+	for l in _quadras.letreiros:
+		var meia: Vector3 = l.t.basis.x * (l.l / 2.0)
+		var perto := Geometry3D.get_closest_point_to_segment(p, l.t.origin - meia, l.t.origin + meia)
+		if Vector2(perto.x - p.x, perto.z - p.z).length() < raio:
+			return true
+	return false
+
+
 func _ocupar(p: Vector3, raio: float) -> void:
 	_livre.append(Vector3(p.x, p.z, raio))
 
@@ -111,17 +124,34 @@ func _fio(a: Vector3, b: Vector3, para: Vector3) -> void:
 
 
 # --------------------------------------------------------------- esquinas
+## Cantos do cruzamento que levam placa de rua: dois opostos, sempre do lado de dentro do distrito.
+## Onde há semáforo, os dois cantos em que a coluna dele fica longe do poste das placas.
+static func cantos_das_placas(i: int, j: int) -> Array[Vector2]:
+	var saida: Array[Vector2] = []
+	var borda := i in [0, 4] or j in [0, 4]
+	var sentido := -1.0 if Planta.SEMAFOROS.has(Vector2i(i, j)) else 1.0
+	for s: Vector2 in [Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1)]:
+		var dentro: bool = (i + s.x) in [0.0, 1.0, 2.0, 3.0, 4.0] and (j + s.y) in [0.0, 1.0, 2.0, 3.0, 4.0]
+		if dentro and (borda or s.x * s.y == sentido):
+			saida.append(s)
+	return saida
+
+
 func _esquinas() -> void:
 	for i in 5:
 		for j in 5:
 			var c := Vector2(Planta.ns()[i].x, Planta.lo()[j].z)
 			var h := Vector2(Planta.ns()[i].largura, Planta.lo()[j].largura) / 2.0
-			for s: Vector2 in [Vector2(1, 1), Vector2(-1, -1)]:
+			for s in cantos_das_placas(i, j):
 				var p := Vector3(c.x + s.x * (h.x + 2.1), Planta.ALTURA, c.y + s.y * (h.y + 0.55))
-				_kit.por("poste_placa", p, Vector3.BACK)
+				var de_cima := Vector3(0, 0, s.y) if s.x == s.y else Vector3(s.x, 0, 0)
+				_kit.por("poste_placa", p, de_cima)
 				_ocupar(p, 0.8)
-				_placas.append({"t": Transform3D(_giro(Vector3.RIGHT), p + Vector3(0, 2.86, 0)), "l": 0.95, "a": 0.24, "celula": _celulas.ruas[Planta.ns()[i].nome], "aceso": 0.0})
-				_placas.append({"t": Transform3D(_giro(Vector3.BACK), p + Vector3(0, 2.58, 0)), "l": 0.95, "a": 0.24, "celula": _celulas.ruas[Planta.lo()[j].nome], "aceso": 0.0})
+				for ao_longo: Vector3 in [Vector3(s.x, 0, 0), Vector3(0, 0, s.y)]:
+					# Cada chapa corre paralela à rua que anuncia e começa depois do poste, para o lado de dentro da calçada.
+					var rua: Dictionary = Planta.lo()[j] if ao_longo.z == 0.0 else Planta.ns()[i]
+					var meio := p + ao_longo * (PLACA_RUA.x / 2.0 + PLACA_AFASTADA) + Vector3.UP * (2.86 if ao_longo == de_cima else 2.58)
+					_placas.append({"t": Transform3D(_giro(Vector3(ao_longo.z, 0, ao_longo.x).abs()), meio), "l": PLACA_RUA.x, "a": PLACA_RUA.y, "celula": _celulas.ruas[rua.nome], "aceso": 0.0, "cruz": Vector2i(i, j)})
 			var cruz := Vector2i(i, j)
 			var anel := i in [0, 4] or j in [0, 4]
 			for d: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
@@ -173,7 +203,10 @@ func _calcadas() -> void:
 					if q.bairro == "jardim_palmeiras":
 						especie = "palmeira" if absf(l[1]) in [115.0, 125.0] else "arvore_a"
 					var e := _rng.randf_range(0.82, 1.12)
-					_kit.por(especie, na_guia, Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU), Color.WHITE, _rng.randf(), Vector3(e, e, e))
+					var giro := _rng.randf() * TAU
+					var semente := _rng.randf()
+					if especie == "palmeira" or not _copa_no_letreiro(na_guia, 3.0 * e):
+						_kit.por(especie, na_guia, Vector3.FORWARD.rotated(Vector3.UP, giro), Color.WHITE, semente, Vector3(e, e, e))
 				elif _rng.randf() < 0.3:
 					_kit.por("saco_lixo" if _rng.randf() < 0.55 else "lixeira", na_guia, dentro)
 			if avenida:
@@ -407,7 +440,7 @@ func _montar_placas(raiz: Node3D, mat: ShaderMaterial) -> void:
 	var caixa := Construtor.new()
 	# Chapa de frente e verso, com a mesma imagem nos dois lados.
 	for s: float in [1.0, -1.0]:
-		var z := 0.012 * s
+		var z := PLACA_MEIA_ESPESSURA * s
 		var u := [Vector3(-0.5 * s, 0.5, z), Vector3(0.5 * s, 0.5, z), Vector3(0.5 * s, -0.5, z), Vector3(-0.5 * s, -0.5, z)]
 		caixa.quad(u[0], u[1], u[2], u[3], Vector3(0, 0, s), Color.WHITE, 0)
 	var a := []

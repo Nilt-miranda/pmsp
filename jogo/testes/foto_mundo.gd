@@ -2,6 +2,9 @@ extends Node
 ## Várias vistas do distrito numa rodada só, em folhas de 2 x 3.
 ## jogo.py foto capturas/mundo/fim.png --so=mundo cena=res://mundo/exterior.tscn codigo=res://testes/foto_mundo.gd [vistas=rua,noite]
 
+const Planta := preload("res://mundo/planta.gd")
+## Esquinas fotografadas de perto: cruzamento [i, j] e canto [x, z]. Vistas "esquinas_dia" e "esquinas_noite".
+const ESQUINAS := [[1, 1, 1, 1], [2, 2, 1, -1], [2, 1, -1, 1], [4, 3, -1, 1], [3, 3, -1, -1], [0, 0, 1, 1]]
 const VISTAS := {
 	"dia": [[10, Vector3(-122, 1.9, 60), Vector3(-119, 1.8, 0)], [10, Vector3(-46, 1.9, -5), Vector3(-90, 3, -14)], [10, Vector3(30, 1.9, 3), Vector3(60, 4, -14)],
 		[10, Vector3(118, 1.9, -30), Vector3(122, 6, -90)], [15, Vector3(-60, 2.4, 110), Vector3(-60, 2.5, 70)], [15, Vector3(180, 2.2, 121), Vector3(180, 5, 160)]],
@@ -14,7 +17,7 @@ const VISTAS := {
 
 
 func preparar(_raiz: Node) -> void:
-	var quais := PackedStringArray(VISTAS.keys())
+	var quais := PackedStringArray(VISTAS.keys() + ["esquinas_dia", "esquinas_noite"])
 	for s in OS.get_cmdline_user_args():
 		if s.begins_with("vistas="):
 			quais = s.trim_prefix("vistas=").split(",")
@@ -27,10 +30,13 @@ func preparar(_raiz: Node) -> void:
 	add_child(copia)
 	print("montar o distrito: %d ms" % (Time.get_ticks_msec() - antes))
 	copia.free()
+	var vistas := VISTAS.duplicate()
+	for hora: int in [10, 21]:
+		vistas["esquinas_dia" if hora == 10 else "esquinas_noite"] = ESQUINAS.map(func(e: Array) -> Array: return _esquina(e, hora))
 	for nome in quais:
 		var folha := Image.create_empty(960 * 2, 540 * 3, false, Image.FORMAT_RGB8)
 		for i in 6:
-			var v: Array = VISTAS[nome][i]
+			var v: Array = vistas[nome][i]
 			Relogio.reiniciar(v[0], 1 + i)
 			cam.global_position = v[1]
 			cam.look_at(v[2])
@@ -46,3 +52,11 @@ func preparar(_raiz: Node) -> void:
 			print("%s %d: %d draw calls, %d mil primitivas" % [nome, i, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 		folha.save_png("D:/pmsp/capturas/mundo/%s.png" % nome)
+
+
+## Da pista, na altura dos olhos, olhando para o poste das placas de rua daquele canto.
+func _esquina(e: Array, hora: int) -> Array:
+	var ns: Dictionary = Planta.ns()[e[0]]
+	var lo: Dictionary = Planta.lo()[e[1]]
+	var poste := Vector3(ns.x + e[2] * (ns.largura / 2.0 + 2.1), 2.5, lo.z + e[3] * (lo.largura / 2.0 + 0.55))
+	return [hora, Vector3(poste.x - e[2] * 2.6, 1.9, poste.z - e[3] * 2.4), poste]

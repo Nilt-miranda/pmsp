@@ -458,7 +458,13 @@ def foco():
 
 
 def poste_placa():
+    """Poste das placas de rua. As chapas (mobiliario.gd) saem para um lado só, a 6 cm do eixo: a de cima para +Z do Godot, a de baixo para +X."""
     p = peca("poste_placa", .3, 69, alcance=110); p.em(); p.tubo([(0, 0, 0), (0, 0, 3.0)], .032, 7, "#8d9193", METAL); p.col(-.05, .05, -.05, .05, 0, 2.8)
+    for alto, frente in ((2.86, True), (2.58, False)):
+        for z in (alto - .07, alto + .07):
+            p.tubo([(0, 0, z - .016), (0, 0, z + .016)], .042, 8, "#6f7476", METAL)
+            for a, b in ((-.021, -.015), (.015, .021)):  # duas presilhas abraçam a chapa, que tem 24 mm
+                p.caixa(*((a, b, .03, .12) if frente else (.03, .12, a, b)), z - .016, z + .016, "#6f7476", METAL)
 
 
 def pare():

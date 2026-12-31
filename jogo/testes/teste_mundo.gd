@@ -1,6 +1,9 @@
 extends "res://testes/caso.gd"
 
 const Planta := preload("res://mundo/planta.gd")
+const Quadras := preload("res://mundo/quadras.gd")
+const Mobiliario := preload("res://mundo/mobiliario.gd")
+const CHAPA_PARE := Vector3(0.36, 0.36, 0.0105) ## Meia medida; no modelo o meio dela fica a 2,2 m do chão e 4,55 cm à frente do poste.
 
 
 ## Só a rua e o jogador, sem depender dos outros sistemas.
@@ -112,3 +115,91 @@ func teste_bairro_mudou() -> void:
 	await quadros(40)
 	Eventos.bairro_mudou.disconnect(f)
 	igual(vistos, ["jardim_palmeiras", "centro"], "avisos de bairro")
+
+
+## Nenhuma chapa (nome de rua, letreiro de loja, PARE) encosta em poste, em outra peça da rua ou em outra chapa.
+func teste_placas_sem_atravessar() -> void:
+	var quadras := Quadras.new()
+	quadras.planejar()
+	var mob := Mobiliario.new()
+	mob.planejar(quadras)
+	var kit: RefCounted = quadras.kit
+	var pecas: Array[Dictionary] = []
+	var chapas: Array[Dictionary] = [] ## {nome, t, meia, cruz}
+	var postes := {}
+	for chave: String in kit._lotes:
+		var peca := chave.get_slice("|", 0)
+		for item: Array in kit._lotes[chave]:
+			for malha: String in [peca, peca + "_folhas"]:
+				if kit._malhas.has(malha):
+					pecas.append({"nome": malha, "t": item[0], "caixa": (item[0] as Transform3D) * (kit._malhas[malha] as Mesh).get_aabb()})
+			if peca == "pare":
+				chapas.append({"nome": "PARE", "t": (item[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 2.2, 0.0455)), "meia": CHAPA_PARE})
+			elif peca == "poste_placa":
+				postes[item[0].origin] = 0
+	var por_cruz := {}
+	for p: Dictionary in mob._placas:
+		var c := {"nome": "rua" if p.has("cruz") else "letreiro", "t": p.t, "meia": Vector3(p.l / 2.0, p.a / 2.0, Mobiliario.PLACA_MEIA_ESPESSURA)}
+		chapas.append(c)
+		if p.has("cruz"):
+			if not por_cruz.has(p.cruz):
+				por_cruz[p.cruz] = {}
+			por_cruz[p.cruz][p.celula] = true
+			for o: Vector3 in postes:
+				if Vector2(o.x - p.t.origin.x, o.z - p.t.origin.z).length() < 0.6:
+					postes[o] += 1
+	igual(por_cruz.size(), 25, "cruzamentos com placa de rua")
+	conferir(por_cruz.values().all(func(nomes: Dictionary) -> bool: return nomes.size() == 2), "cada cruzamento anuncia as duas ruas")
+	conferir(postes.values().all(func(n: int) -> bool: return n == 2), "cada poste segura duas chapas: %s" % [postes])
+	var faces := {}
+	var ruins: Array[String] = []
+	for i in chapas.size():
+		var a := chapas[i]
+		var caixa: AABB = _caixa(a)
+		for k in range(i + 1, chapas.size()):
+			if caixa.intersects(_caixa(chapas[k])) and _tocam(a, _triangulos(chapas[k])):
+				ruins.append("%s em %s com %s" % [a.nome, a.t.origin, chapas[k].nome])
+		for p in pecas:
+			if not caixa.intersects(p.caixa):
+				continue
+			if not faces.has(p.nome):
+				faces[p.nome] = (kit._malhas[p.nome] as Mesh).get_faces()
+			var pontos: PackedVector3Array = (p.t as Transform3D) * (faces[p.nome] as PackedVector3Array)
+			if a.nome == "PARE" and p.nome == "pare" and (p.t.origin as Vector3).distance_to(a.t.origin) < 2.3:
+				continue # A chapa faz parte do próprio modelo.
+			if _tocam(a, pontos):
+				ruins.append("%s em %s com %s" % [a.nome, a.t.origin, p.nome])
+	conferir(ruins.is_empty(), "%d de %d chapas atravessadas: %s" % [ruins.size(), chapas.size(), ruins.slice(0, 12)])
+	# A medida precisa enxergar o defeito antigo: a mesma chapa centrada no poste.
+	var torta: Dictionary = chapas.filter(func(c: Dictionary) -> bool: return c.nome == "rua")[0].duplicate()
+	var poste: Dictionary = pecas.filter(func(p: Dictionary) -> bool: return p.nome == "poste_placa" and p.t.origin.distance_to(torta.t.origin) < 3.2)[0]
+	torta.t.origin = Vector3(poste.t.origin.x, torta.t.origin.y, poste.t.origin.z)
+	conferir(_tocam(torta, (poste.t as Transform3D) * (faces.poste_placa as PackedVector3Array)), "a medida acusa chapa atravessada pelo poste")
+
+
+func _caixa(c: Dictionary) -> AABB:
+	return (c.t as Transform3D) * AABB(-c.meia, c.meia * 2.0)
+
+
+## Os 12 triângulos da chapa, no mundo.
+func _triangulos(c: Dictionary) -> PackedVector3Array:
+	var caixa := BoxMesh.new()
+	caixa.size = c.meia * 2.0
+	return (c.t as Transform3D) * caixa.get_faces()
+
+
+## Algum triângulo entra na chapa? 1 mm de folga, para encostar não contar.
+func _tocam(c: Dictionary, triangulos: PackedVector3Array) -> bool:
+	var meia: Vector3 = c.meia - Vector3.ONE * 0.001
+	var pontos: PackedVector3Array = (c.t as Transform3D).affine_inverse() * triangulos
+	for i in range(0, pontos.size(), 3):
+		var tri := pontos.slice(i, i + 3)
+		for eixo in 3:
+			for lado: float in [1.0, -1.0]:
+				var normal := Vector3.ZERO
+				normal[eixo] = lado
+				if not tri.is_empty():
+					tri = Geometry3D.clip_polygon(tri, Plane(normal, meia[eixo]))
+		if not tri.is_empty():
+			return true
+	return false
