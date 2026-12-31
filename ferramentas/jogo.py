@@ -1,5 +1,6 @@
 """Ferramenta única dos agentes. Fila: no máximo 3 Godot (1 vaga só para testes sem janela) e 1 Blender ao mesmo tempo (PC com 16 GB).
   python D:/pmsp/ferramentas/jogo.py importar                    reimporta assets (sozinho na fila)
+  ... jogar                        abre o jogo de verdade, do menu, com os saves em D:/pmsp/saves (Jogar.bat faz isso)
   ... checar arq.gd [...]          verifica sintaxe e tipos dos scripts
   ... testar area [area...]        roda testes/teste_<area>.gd sem janela
   ... tudo                         todos os teste_*.gd em commit, uma área por vez; mostra só as falhas
@@ -132,6 +133,10 @@ def main():
         with vaga("godot1"), vaga("godot2"), vaga("godot3"):
             rodar([GODOT, "--headless", *PROJ, "--import"], 170, BANNER, r"error|warn|falh", 40)
         print("importado")
+    elif cmd == "jogar":
+        amb = dict(os.environ, TMP=str(F / "tmp"), TEMP=str(F / "tmp"), APPDATA=str(DADOS), LOCALAPPDATA=str(DADOS))
+        amb.pop("OPERACAO_SAVES", None)
+        sys.exit(subprocess.run([GODOT, *PROJ, *a], env=amb, cwd=RAIZ).returncode)
     elif cmd == "checar":
         cod = 0
         with vaga("godot3", "godot2", "godot1"):
