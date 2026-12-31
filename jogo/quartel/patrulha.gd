@@ -14,6 +14,7 @@ const ESPERA_RECOLHER := 16.0 ## segundos para os colegas voltarem sozinhos à v
 const ESPERA_BRIGA := 20.0 ## quem está em luta quando o jogador embarca
 const BUSCA_PERTO := 7.0 ## vindo buscar, a viatura para a esta distância do jogador
 const COLEGA_PERDIDO := 40.0
+const ESPERA_NA_RUA := 15 ## minutos parado por causa de alguém na calçada, com o jogador ainda sentado
 const LONGE_DA_VIATURA := 35.0
 const ACELERADO := 14.0
 
@@ -22,6 +23,9 @@ var corpos := {} ## id do colega -> NPC
 ## Para onde o colega motorista vai: {"tipo", "pos": [x, y, z], "urgente", "ate"}
 var rumo := {}
 
+## Passeio que o jogador escolheu ("livre"), guardado enquanto se atende a rua ou uma ocorrência.
+var _guardado := {}
+var _perguntando := false ## a pergunta "Encostar?" está na tela
 var _embarcando := {} ## id -> segundos que ainda espera antes de entrar de qualquer jeito
 var _proximo_papo := 0
 var _acelera_ate := -1
@@ -45,6 +49,8 @@ func zerar() -> void:
 	viatura = null
 	corpos = {}
 	rumo = {}
+	_guardado = {}
+	_perguntando = false
 	_embarcando = {}
 	_proximo_papo = 0
 	_acelera_ate = -1
@@ -65,7 +71,7 @@ func sair_do_patio() -> void:
 		var sorte := absi(hash("viatura%d" % t.inicio))
 		viatura = Veiculos.viatura_para_servico(["viatura_sw4", "viatura_duster"][sorte % 2],
 			{"dona": "quartel", "prefixo": "M-572%02d" % (1 + sorte / 2 % 9)})
-	viatura.chegou.connect(_ao_chegar)
+	_ouvir_viatura()
 	var lugar: String = ASSENTO[Quartel.funcao_no_turno(t.posto)]
 	viatura.assentos_permitidos = [lugar]
 	viatura.parar_ia()
@@ -77,6 +83,11 @@ func sair_do_patio() -> void:
 	Quartel.iniciar_servico()
 	_proximo_papo = Relogio.minutos + randi_range(10, 18)
 	_alguem_fala("inicio")
+
+
+func _ouvir_viatura() -> void:
+	viatura.chegou.connect(_ao_chegar)
+	viatura.encostou.connect(_ao_chegar)
 
 
 func voltar_ao_patio() -> void:
@@ -125,11 +136,13 @@ func conferir_patio() -> void:
 func recolher() -> void:
 	parar_de_acelerar()
 	rumo = {}
+	_guardado = {}
 	_embarcando = {}
 	_salvo = {}
 	if is_instance_valid(viatura):
 		if viatura.chegou.is_connected(_ao_chegar):
 			viatura.chegou.disconnect(_ao_chegar)
+			viatura.encostou.disconnect(_ao_chegar)
 		Veiculos.devolver_viatura(viatura)
 	viatura = null
 	for n: Variant in corpos.values():
@@ -275,6 +288,8 @@ func objetivo() -> Dictionary:
 	if t.posto == "blitz":
 		var p := _pos_blitz()
 		return {"texto": "Blitz às 21h: %s" % Mundo.endereco_em(p), "pos": p}
+	if rumo.get("tipo", "") == "rua":
+		return {"texto": "Veja o que a pessoa quer", "pos": Dados.vetor(rumo.pos)}
 	if rumo.get("tipo", "") == "livre":
 		return {"texto": "Patrulhando: %s" % Mundo.endereco_em(Dados.vetor(rumo.pos)), "pos": Dados.vetor(rumo.pos)}
 	var m := meta_atual()
@@ -299,6 +314,10 @@ func _pos_blitz() -> Vector3:
 func ir(pos: Vector3, tipo: String, urgente: bool = false) -> void:
 	if colega_motorista() == "":
 		return
+	if tipo not in ["rua", "ocorrencia"]:
+		_guardado = {}
+	elif rumo.get("tipo", "") == "livre":
+		_guardado = rumo
 	rumo = {"tipo": tipo, "pos": [roundi(pos.x), roundi(pos.y), roundi(pos.z)], "urgente": urgente, "ate": 0}
 	_dirigir()
 
@@ -306,7 +325,10 @@ func ir(pos: Vector3, tipo: String, urgente: bool = false) -> void:
 func _dirigir() -> void:
 	if rumo.is_empty() or not _embarcado() or not _embarcando.is_empty() or not _ao_volante():
 		return
-	if rumo.urgente:
+	if rumo.tipo == "rua":
+		if rumo.ate == 0:
+			_encostar_perto(Dados.vetor(rumo.pos))
+	elif rumo.urgente:
 		viatura.dirigir_ate(Dados.vetor(rumo.pos), {"urgente": true, "sirene": true})
 	else:
 		viatura.apagar_emergencia()
@@ -349,7 +371,7 @@ func _partir() -> void:
 		ir(Dados.vetor(Dados.lugar("batalhao").patio.saida), "patio")
 	elif t.posto == "blitz":
 		ir(_pos_blitz(), "blitz")
-	elif rumo.get("tipo", "") == "livre":
+	elif rumo.get("tipo", "") in ["livre", "rua"]:
 		_dirigir()
 	else:
 		_seguir_cartao()
@@ -383,7 +405,7 @@ func _retomar_marcha() -> void:
 		var pos: Variant = _destino_da_ocorrencia()
 		if pos != null and (rumo.get("tipo", "") != "ocorrencia" or Dados.vetor(rumo.pos).distance_to(pos) > 3.0):
 			_partir()
-	elif rumo.get("tipo", "") == "livre":
+	elif rumo.get("tipo", "") == "livre" or (rumo.get("tipo", "") == "rua" and rumo.ate == 0):
 		_partir()
 	elif rumo.get("tipo", "") == "cartao" and viatura.global_position.distance_to(Dados.vetor(rumo.pos)) > RAIO_META:
 		_partir()
@@ -400,6 +422,7 @@ func _lembrar_da_sirene() -> void:
 
 func replanejar() -> void:
 	rumo = {}
+	_guardado = {}
 	_decidir()
 
 
@@ -408,12 +431,15 @@ func _ao_chegar() -> void:
 		_vindo_buscar = false
 		_fala(colega_motorista(), "Cheguei. Embarca.")
 		return
-	if not _embarcado():
+	if not _embarcado() or _perguntando:
 		return
 	match rumo.get("tipo", ""):
 		"ocorrencia":
 			viatura.ligar_sirene(false)
 			_fala(colega_motorista(), "Chegamos. É aqui.")
+		"rua":
+			rumo.ate = Relogio.minutos + ESPERA_NA_RUA
+			_comentar("rua_parou", colega_motorista())
 		"livre":
 			rumo.ate = Relogio.minutos + 25
 			viatura.circular(34.0)
@@ -432,6 +458,7 @@ func _ao_embarcar(v: Node3D) -> void:
 	_vindo_buscar = false
 	_embarcando = {}
 	_garantir_motorista()
+	_largar_rua()
 	_chamar_a_bordo(ESPERA_EMBARQUE, true)
 	_decidir()
 	Quartel.atualizar_objetivo()
@@ -591,6 +618,12 @@ func _ao_desembarcar(v: Node3D) -> void:
 		_recolher_equipe()
 		Quartel.atualizar_objetivo()
 		return
+	_descer_equipe()
+	Quartel.atualizar_objetivo()
+
+
+## Ocorrência no local: um colega guarda a viatura e os outros dão cobertura. Quem está de mal fica sentado.
+func _descer_equipe() -> void:
 	var omisso := ""
 	var parceiro := ""
 	for m: Dictionary in Quartel.equipe:
@@ -606,11 +639,10 @@ func _ao_desembarcar(v: Node3D) -> void:
 		else:
 			_dar_cobertura(n)
 			parceiro = m.id
-	if atendendo and omisso != "":
+	if omisso != "":
 		_fala(omisso, Quartel.convivio.fala("omissao", omisso))
-	elif atendendo and parceiro != "" and randf() < 0.7:
+	elif parceiro != "" and randf() < 0.7:
 		_fala(parceiro, Quartel.convivio.fala("apoio", parceiro))
-	Quartel.atualizar_objetivo()
 
 
 ## Acompanha o jogador de lado e com distância, um de cada lado.
@@ -641,6 +673,67 @@ func _ao_iniciar_operacao(tipo: String) -> void:
 			n.parar()
 
 
+# --- Rua viva ---------------------------------------------------------------
+
+## Alguém na rua quer atenção. Com colega ao volante, pergunta ao jogador e encosta perto; true = vai parar.
+## false não quer dizer recusa: dirigindo o jogador, ou com ele a pé, o colega só comenta. Use com await.
+func encostar_para(alvo: Node3D) -> bool:
+	if not is_instance_valid(alvo) or not is_instance_valid(viatura) or Jogo.jogador == null or not _calmo() \
+			or _perguntando or not Jogo.controle_livre() or Mundo.em_interior():
+		return false
+	parar_de_acelerar()
+	var id := colega_motorista()
+	if not _embarcado() or id == "":
+		_comentar("rua_aviso")
+		return false
+	if not _ao_volante() or not _embarcando.is_empty():
+		return false
+	_comentar("rua_denuncia", id)
+	# Já vai devagar enquanto espera a resposta, senão a pessoa ficaria para trás.
+	_encostar_perto(alvo.global_position)
+	_perguntando = true
+	var i: int = await Interface.escolher("Tem gente chamando a viatura", "Encostar para ver o que é?",
+		[{"texto": "Encostar"}, {"texto": "Seguir a patrulha"}], 8.0, true)
+	_perguntando = false
+	if not _segue() or not _embarcado():
+		return false
+	if i != 0 or not is_instance_valid(alvo) or not _calmo() or not _ao_volante():
+		_decidir()
+		return false
+	ir(alvo.global_position, "rua")
+	Quartel.atualizar_objetivo()
+	return true
+
+
+## Para junto à guia perto de `pos`. Se já está em cima ou passou, encosta ali mesmo em vez de dar a volta na quadra.
+func _encostar_perto(pos: Vector3) -> void:
+	var adiante := -viatura.to_local(pos).z
+	if adiante > 14.0:
+		viatura.dirigir_ate(pos, {"vel": 24.0})
+	elif viatura.global_position.distance_to(pos) < 30.0:
+		if viatura.ia != null and viatura.ia.modo != "":
+			viatura.ia.encostar()
+		else:
+			_ao_chegar.call_deferred()
+	else:
+		viatura.dirigir_ate(pos, {"vel": 30.0})
+
+
+## O atendimento na calçada acabou ou foi deixado: volta o rumo que havia.
+func _largar_rua() -> void:
+	if rumo.get("tipo", "") == "rua":
+		rumo = _guardado
+		_guardado = {}
+		if not rumo.is_empty():
+			rumo.ate = 0
+
+
+func _seguir_depois_da_rua() -> void:
+	_largar_rua()
+	_decidir()
+	Quartel.atualizar_objetivo()
+
+
 # --- Falas espontâneas ------------------------------------------------------
 
 func _fala(id: String, texto: String) -> void:
@@ -654,6 +747,17 @@ func _alguem_fala(situacao: String) -> void:
 	if not ids.is_empty():
 		var id: String = ids.pick_random()
 		_fala(id, Quartel.convivio.fala(situacao, id))
+
+
+## Fala de uma situação da rua. Sem `id`, comenta quem estiver perto do jogador e em bons termos com ele.
+func _comentar(situacao: String, id: String = "") -> void:
+	if id == "":
+		var perto := Quartel.colegas_perto(15.0).map(func(n: Node3D) -> String: return n.ficha.colega).filter(
+			func(c: String) -> bool: return Convivio.relacao(c) > Convivio.RELACAO_RUIM)
+		if perto.is_empty():
+			return
+		id = perto.pick_random()
+	_fala(id, Quartel.convivio.fala(situacao, id))
 
 
 func _papear() -> void:
@@ -717,7 +821,11 @@ func depois_da_ocorrencia(r: Dictionary) -> void:
 	if not is_instance_valid(viatura):
 		return
 	viatura.apagar_emergencia()
-	rumo = {}
+	# O passeio que o jogador tinha pedido continua de onde parou; sem ele, vale o cartão.
+	rumo = rumo if rumo.get("tipo", "") == "livre" else _guardado
+	_guardado = {}
+	if not rumo.is_empty():
+		rumo.ate = 0
 	for m: Dictionary in Quartel.equipe:
 		Convivio.mudar(m.id, 1.0 if r.get("exito", false) else -0.5)
 	_alguem_fala.call_deferred("pos_ocorrencia")
@@ -760,6 +868,10 @@ func minuto(m: int) -> void:
 		Quartel.atualizar_objetivo()
 	if not _calmo():
 		return
+	if rumo.get("tipo", "") == "rua":
+		if _embarcado() and rumo.ate > 0 and m >= rumo.ate:
+			_seguir_depois_da_rua()
+		return
 	_andar_metas()
 	if not _embarcado():
 		return
@@ -795,7 +907,7 @@ func menu() -> void:
 		por.call("rumo", "Sugerir outro rumo")
 	if dirige and Ocorrencias.ativa.is_empty() and viatura.velocidade_kmh() > 3.0:
 		por.call("parar", "Pedir para parar aqui")
-	elif dirige and Ocorrencias.ativa.is_empty() and rumo.is_empty():
+	elif dirige and Ocorrencias.ativa.is_empty() and (rumo.is_empty() or rumo.tipo == "rua"):
 		por.call("seguir", "Seguir viagem")
 	if not dentro and colega_motorista() != "" and Ocorrencias.ativa.is_empty() \
 			and viatura.global_position.distance_to(Jogo.jogador.global_position) > LONGE_DA_VIATURA:
@@ -820,7 +932,7 @@ func menu() -> void:
 			rumo = {}
 			viatura.parar_ia()
 		"seguir":
-			_decidir()
+			_seguir_depois_da_rua()
 		"buscar":
 			_buscar_jogador()
 		"refeicao":
@@ -912,7 +1024,8 @@ func exportar() -> Dictionary:
 		var n := _corpo(id)
 		if n != null and n.veiculo != null:
 			dentro.append(id)
-	return {"rumo": rumo, "dentro": dentro, "proximo_papo": _proximo_papo}
+	# Acontecimento de rua não vai para o save: fica o rumo que havia antes dele.
+	return {"rumo": _guardado if rumo.get("tipo", "") == "rua" else rumo, "guardado": _guardado, "dentro": dentro, "proximo_papo": _proximo_papo}
 
 
 func importar(d: Dictionary) -> void:
@@ -925,6 +1038,7 @@ func recriar() -> void:
 	var d := _salvo
 	_salvo = {}
 	rumo = d.get("rumo", {})
+	_guardado = d.get("guardado", {})
 	_proximo_papo = d.get("proximo_papo", 0)
 	var t: Dictionary = Quartel.turno_atual
 	if not Quartel.em_servico or not t.get("saiu", false) or t.get("devolvida", true) or Jogo.jogador == null:
@@ -934,7 +1048,7 @@ func recriar() -> void:
 		viatura = Veiculos.viatura_para_servico("moto_rocam" if t.posto == "rocam" else "viatura_duster",
 			{"dona": "quartel", "prefixo": t.viatura})
 		viatura.assentos_permitidos = [Quartel.assento_do_jogador()]
-	viatura.chegou.connect(_ao_chegar)
+	_ouvir_viatura()
 	if t.posto == "rocam":
 		return
 	for m: Dictionary in Quartel.equipe:
