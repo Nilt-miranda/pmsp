@@ -31,5 +31,5 @@ A interface é a **papelada e o equipamento do policial**, não um painel de vid
 - Fontes: Overpass (irmã da letra das placas de rua brasileiras) e Overpass Mono para rádio, hora e placa. Títulos em peso 800, texto em 500. Nada em caixa-alta corrida além de siglas e placas.
 - Cores: papel #E8E2D3, tinta #1B1E21, asfalto #14171A, amarelo de sinalização #E3B23C, vermelho viatura #B3202A, verde de visor #9BC27E. Amarelo marca só o que se pode fazer agora.
 - Cantos retos ou chanfro pequeno de etiqueta. Linhas finas de formulário. Sem gradiente roxo/azul, vidro fosco, brilho neon, cartões flutuantes arredondados, emoji nem ícone genérico.
-- HUD quase vazio: hora, objetivo e o que mudou há pouco. Barras só aparecem quando importam. Tamanho mínimo de texto 20 px em 1080p, contraste alto.
+- HUD enxuto: hora, objetivo, marca do mapa, minimapa e as quatro barras do corpo (alimentação, energia, estresse, saúde), discretas quando está tudo bem; o resto só quando muda ou importa. Tamanho mínimo de texto 20 px em 1080p, contraste alto.
 - Texto curto, voz de gente: "Porta trancada.", "QSL. A caminho." Nada de "Bem-vindo à sua jornada".
