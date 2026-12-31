@@ -1,4 +1,4 @@
-"""Ferramenta única dos agentes. Fila: no máximo 2 Godot e 1 Blender ao mesmo tempo (PC com 16 GB).
+"""Ferramenta única dos agentes. Fila: no máximo 3 Godot (1 vaga só para testes sem janela) e 1 Blender ao mesmo tempo (PC com 16 GB).
   python D:/pmsp/ferramentas/jogo.py importar                    reimporta assets (sozinho na fila)
   ... checar arq.gd [...]          verifica sintaxe e tipos dos scripts
   ... testar area [area...]        roda testes/teste_<area>.gd sem janela
@@ -129,12 +129,12 @@ def main():
         sys.exit(__doc__)
     cmd, a = sys.argv[1], sys.argv[2:]
     if cmd == "importar":
-        with vaga("godot1"), vaga("godot2"):
+        with vaga("godot1"), vaga("godot2"), vaga("godot3"):
             rodar([GODOT, "--headless", *PROJ, "--import"], 170, BANNER, r"error|warn|falh", 40)
         print("importado")
     elif cmd == "checar":
         cod = 0
-        with vaga("godot1", "godot2"):
+        with vaga("godot3", "godot2", "godot1"):
             for arq in a:
                 arq = re.sub(r"^(.*?/jogo/|jogo/|res://)", "", arq.replace("\\", "/"))
                 cod |= rodar([GODOT, "--headless", *PROJ, "--check-only", "-s", "res://" + arq], 60,
@@ -142,7 +142,7 @@ def main():
                 print("checado", arq)
         sys.exit(0)
     elif cmd == "testar":
-        with vaga("godot1", "godot2") as v:
+        with vaga("godot3", "godot2", "godot1") as v:
             proj, a = projeto(v, a)
             sys.exit(rodar([GODOT, "--headless", "--fixed-fps", "60", *proj, "res://testes/executor.tscn", "--", "--sem-menu", *a], 170, BANNER))
     elif cmd == "tudo":
