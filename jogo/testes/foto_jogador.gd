@@ -107,21 +107,26 @@ func f_camiseta() -> void:
 	await _de_perto("cam")
 
 
+## Outra roupa civil: camiseta verde e calça preta.
+func f_verde() -> void:
+	await _de_perto("verde", 3)
+
+
 ## Os mesmos ângulos com a farda, que usa os mesmos braços e o mesmo pescoço.
 func f_farda() -> void:
 	await _de_perto("farda")
 
 
-func _de_perto(nome: String) -> void:
+func _de_perto(nome: String, roupa: int = 1) -> void:
 	for passo: Array in [["parado", [], 40], ["andando", ["mover_frente"], 60], ["correndo", ["mover_frente", "correr"], 80]]:
 		await _na_pista()
-		if nome == "cam":
-			j.escolher_roupa(1)
+		if nome != "farda":
+			j.escolher_roupa(roupa)
 		for t: String in passo[1]:
 			Input.action_press(t)
 		await _esperar(passo[2])
-		for v: Array in [["frente", Vector3(0.25, 1.45, -1.9)], ["lado", Vector3(1.9, 1.45, 0)], ["costas", Vector3(-0.35, 1.65, 1.8)], ["nuca", Vector3(0.15, 1.85, 0.9)]]:
-			await _de_fora("%s_%s_%s" % [nome, passo[0], v[0]], v[1], Vector3(0, 1.45 if v[0] == "nuca" else 1.2, 0))
+		for v: Array in [["frente", Vector3(0.25, 1.45, -1.9)], ["lado", Vector3(1.9, 1.45, 0)], ["costas", Vector3(-0.35, 1.65, 1.8)], ["nuca", Vector3(0.15, 1.85, 0.9)], ["barra", Vector3(0.3, 1.1, -1.3)]]:
+			await _de_fora("%s_%s_%s" % [nome, passo[0], v[0]], v[1], Vector3(0, {"nuca": 1.45, "barra": 0.95}.get(v[0], 1.2), 0))
 			await _esperar(9)
 		for t: String in passo[1]:
 			Input.action_release(t)

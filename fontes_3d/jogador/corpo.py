@@ -72,18 +72,18 @@ def mat(nome, cor, asp=.85):
 P = {n: peca(n, lambda f, gl, i=i: f[gl] == i) for i, n in enumerate(NOMES)}
 CAM, CAL, COU, SOL = (mats.index(x) for x in ('Camisa', 'Calca', 'Couro', 'Sola'))
 
-def abrir_axila(b, zt=1.33):
+def abrir_axila(b, zt=1.33, material=0):
     """A camisa vem com manga e tronco colados até a barra da manga. Corta os dois ali e fecha cada lado, para a manga ir com o braço.
     Marca os vértices em 'lado': 1 = tronco, 2 = manga (só abaixo de zt)."""
     marca = b.verts.layers.int.new('lado')
     for s in (1, -1):
         no = Vector((s * .991, 0, .131)); co = Vector((s * .1925, 0, 1.20))
-        perto = [f for f in b.faces if all(.12 < v.co.x * s < .28 and v.co.z < 1.42 for v in f.verts)]
+        perto = [f for f in b.faces if f.material_index == material and all(.12 < v.co.x * s < .28 and v.co.z < 1.42 for v in f.verts)]
         geo = perto + list({e for f in perto for e in f.edges}) + list({v for f in perto for v in f.verts})
         r = bmesh.ops.bisect_plane(b, geom=geo, plane_co=co, plane_no=no, dist=1e-5)
         corte = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge) and all(v.co.z < zt for v in e.verts)]
         bmesh.ops.split_edges(b, edges=corte)
-        soltas = [e for e in b.edges if e.is_boundary and all(abs((v.co - co).dot(no)) < 2e-5 and v.co.z < zt for v in e.verts)]
+        soltas = [e for e in b.edges if e.is_boundary and e.link_faces[0].material_index == material and all(abs((v.co - co).dot(no)) < 2e-5 and v.co.z < zt for v in e.verts)]
         for lado in (1, 2):
             meu = [e for e in soltas if ((e.link_faces[0].calc_center_median() - co).dot(no) > 0) == (lado == 2)]
             vs = {v for e in meu for v in e.verts}
@@ -92,13 +92,19 @@ def abrir_axila(b, zt=1.33):
             m = b.verts.new(sum((v.co for v in vs), Vector()) / len(vs)); b.verts.ensure_lookup_table()
             novas = [b.faces.new((*e.verts, m)) for e in meu]
             if len(pt) == 2: novas.append(b.faces.new((*pt, m)))
-            for f in novas: f.smooth = True
+            for f in novas: f.smooth = True; f.material_index = material
         for v in b.verts:
-            if v.co.z < zt + .03 and .12 < v.co.x * s < .34:
+            if 1.10 < v.co.z < zt + .03 and .12 < v.co.x * s < .34:  # abaixo disso já é o lado do quadril
                 d = (v.co - co).dot(no)
                 if abs(d) < 2e-5: d = sum((f.calc_center_median() - co).dot(no) for f in v.link_faces)
                 v[marca] = 2 if d > 0 else 1
-    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    bmesh.ops.recalc_face_normals(b, faces=[f for f in b.faces if f.material_index == material])
+
+def aneis_em(b, alturas, filtro=lambda f: True, no=Vector((0, 0, 1)), co=Vector()):
+    """Corta anéis na malha: sem eles os triângulos compridos não dobram junto com o corpo e sujam a sombra."""
+    for z in alturas:
+        fs = [f for f in b.faces if filtro(f) and min((v.co - co).dot(no) for v in f.verts) < z < max((v.co - co).dot(no) for v in f.verts)]
+        bmesh.ops.bisect_plane(b, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), plane_co=co + no * z, plane_no=no, dist=1e-5)
 
 def soltar_manga(o):
     """Tira o peso do braço das partes da camisa que são tronco: sem isso o pano estica quando o braço sobe."""
@@ -130,7 +136,7 @@ cam = peca('Camiseta', lambda f, gl: f[gl] == 3 and f.material_index == CAM)
 b = bmesh.new(); b.from_mesh(cam.data); il = ilhas(b)
 gola = [i for i in il if min(v.co.z for f in i for v in f.verts) > 1.44]
 bmesh.ops.delete(b, geom=[f for i in gola for f in i], context='FACES')
-abrir_axila(b)
+b.faces.ensure_lookup_table(); abrir_axila(b, material=b.faces[0].material_index)
 # calça: só a peça principal, sem bolsos cargo
 jeans = peca('Jeans', lambda f, gl: f[gl] == 3 and f.material_index == CAL)
 bj = bmesh.new(); bj.from_mesh(jeans.data); il = sorted(ilhas(bj), key=len)
@@ -167,10 +173,13 @@ def afastar():
 afastar()
 for _ in range(6): bmesh.ops.smooth_vert(b, verts=[v for v in b.verts if v.co.z < 1.06 and abs(v.co.x) < .23], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=False)
 afastar()
+aneis_em(b, (.895, .91, .93, .955, .98, 1.01), lambda f: all(abs(v.co.x) < .23 for v in f.verts)); afastar()
 bainha = [e for e in b.edges if e.is_boundary and e.verts[0].co.z < 1.0]
 r = bmesh.ops.extrude_edge_only(b, edges=bainha)
 for v in [g for g in r['geom'] if isinstance(g, bmesh.types.BMVert)]:
     d = Vector((v.co.x, v.co.y - .01, 0)).normalized(); v.co += -d * .014 + Vector((0, 0, .006))
+bmesh.ops.split_edges(b, edges=[e for e in bainha if e.is_valid])  # quina viva: a sombra do forro não sobe pelo pano
+bmesh.ops.delete(bj, geom=[f for f in bj.faces if min(v.co.z for v in f.verts) > .925], context='FACES')  # calça que o pano sempre esconde
 b.to_mesh(cam.data); bj.to_mesh(jeans.data); b.free(); bj.free()
 mc = mat('Camiseta', '#5E2A2C', .95); mj = mat('Jeans', '#2C3A52', .9)
 for o, m in ((cam, mc), (jeans, mj)):
@@ -183,6 +192,41 @@ for v in cam.data.vertices:
         k = suave(1.06, .98, v.co.z)
         for g in v.groups: g.weight *= (1 - k)
         cam.vertex_groups[vq].add([v.index], k, 'ADD')
+# perto da barra o pano usa os pesos da calça que está embaixo: a coxa sobe e leva a barra junto
+bj = bmesh.new(); bj.from_mesh(jeans.data); bj.faces.ensure_lookup_table(); tree = BVHTree.FromBMesh(bj); dl = bj.verts.layers.deform.active
+for v in cam.data.vertices:
+    k = suave(1.03, .93, v.co.z) if abs(v.co.x) < .23 else 0
+    if k <= 0: continue
+    pt, _, i, _ = tree.find_nearest(v.co); soma = {}; ps = [(1 / ((w.co - pt).length + 1e-4), w) for w in bj.faces[i].verts]; tot = sum(q for q, w in ps)
+    for q, w in ps:
+        for g, x in w[dl].items(): soma[g] = soma.get(g, 0) + x * q / tot
+    for g in v.groups: g.weight *= 1 - k
+    for g, x in soma.items():
+        if x > .001: cam.vertex_groups[jeans.vertex_groups[g].name].add([v.index], x * k, 'ADD')
+bj.free()
+# espalha os pesos entre vizinhos, para o pano esticar em curva entre uma coxa e outra em vez de rasgar no lado do quadril.
+# Vértices no mesmo lugar (quina da barra) contam como um só.
+def lugar(v): return tuple(round(c, 4) for c in v.co)
+pes = {}; viz = {}
+for v in cam.data.vertices:
+    if v.co.z < 1.10 and abs(v.co.x) < .23: pes[lugar(v)] = {g.group: g.weight for g in v.groups if g.weight > 0}
+for e in cam.data.edges:
+    a, c = (lugar(cam.data.vertices[i]) for i in e.vertices)
+    if a != c and a in pes and c in pes: viz.setdefault(a, set()).add(c); viz.setdefault(c, set()).add(a)
+for _ in range(10):
+    novo = {}
+    for a, w in pes.items():
+        if a[2] > 1.07 or a not in viz: novo[a] = w; continue
+        m = {g: x * .5 for g, x in w.items()}; ds = [(1 / (Vector(a) - Vector(c)).length, c) for c in viz[a]]; tot = sum(d for d, c in ds)
+        for d, c in ds:
+            for g, x in pes[c].items(): m[g] = m.get(g, 0) + .5 * x * d / tot
+        novo[a] = m
+    pes = novo
+for v in cam.data.vertices:
+    w = pes.get(lugar(v))
+    if w and v.co.z <= 1.07:
+        for g in v.groups: g.weight = 0
+        for g, x in sorted(w.items(), key=lambda q: -q[1])[:4]: cam.vertex_groups[g].add([v.index], x, 'REPLACE')
 # tênis: aproveita a bota abaixo do tornozelo
 ten = peca('Tenis', lambda f, gl: f[gl] == 3 and (f.material_index == SOL or f.material_index == COU and max(v.co.z for v in f.verts) < .15))
 b = bmesh.new(); b.from_mesh(ten.data)
@@ -193,6 +237,8 @@ b.to_mesh(ten.data); b.free()
 nomes_t = [m.name for m in ten.data.materials]; idx = [p.material_index for p in ten.data.polygons]; ten.data.materials.clear()
 for n in nomes_t: ten.data.materials.append(mat('TenisSola', '#D9D6CE', .7) if n == 'Sola' else mat('TenisCouro', '#3A3D42', .75))
 ten.data.polygons.foreach_set('material_index', idx)
+b = bmesh.new(); b.from_mesh(P['Farda'].data)
+abrir_axila(b, material=[m.name for m in P['Farda'].data.materials].index('Camisa')); b.to_mesh(P['Farda'].data); b.free()
 for o in (cam, P['Farda']): soltar_manga(o)
 
 # gola careca: anel que acompanha a camiseta em volta do pescoço
@@ -200,7 +246,7 @@ def arvore(o):
     """superfície em repouso (FromObject pegaria o corpo na pose que veio no arquivo)"""
     m = bmesh.new(); m.from_mesh(o.data); t = BVHTree.FromBMesh(m); m.free(); return t
 tc = arvore(cam)
-tp = arvore(P['Cabeca'])
+tp = arvore(P['Cabeca']); n_pano = [(v.co.copy(), v.normal.copy()) for v in cam.data.vertices if v.co.z > 1.36 and abs(v.co.x) < .2]
 b = bmesh.new(); N, K = 32, 8; aneis = []
 for i in range(N):
     a = 2 * math.pi * i / N; d = Vector((math.sin(a), -math.cos(a), 0))
@@ -223,6 +269,11 @@ for i, q in enumerate(aneis):
         for k in range(1, 5):
             z = q.z - .004 - .013 * k; e = Vector((0, .018, z)); rs = [(c - e).length for c in (t.ray_cast(e + d * .4, -d)[0] for t in (tc, tp)) if c]
             l[k].co = e + d * (max(rs) + (.004 if k < 4 else -.001)) if rs else l[k].co
+    else:  # nos ombros e na frente a aba deita sobre o pano, sempre por fora dele: não corta a superfície em dentes
+        for k in range(1, 5):
+            c, n, _, _ = tc.find_nearest(l[k].co)
+            if n.z < 0: n = -n
+            l[k].co = l[k].co.lerp(c + n * (.0045 - .0008 * k), (.75, 1, 1, 1)[k - 1])
     aba.append(l)
 for i in range(N):
     for k in range(4): b.faces.new((aba[i][k], aba[(i + 1) % N][k], aba[(i + 1) % N][k + 1], aba[i][k + 1])).smooth = True
@@ -238,9 +289,23 @@ for f in b.faces:  # a aba é folha aberta: o lado de fora é para cima e para l
     if all(v in da_aba for v in f.verts):
         c = f.calc_center_median()
         if f.normal.dot(Vector((c.x, c.y - .018, 0)).normalized() + Vector((0, 0, 1))) < 0: f.normal_flip()
+co_aba = [[v.co.copy() for v in l] for l in aba]
 me = bpy.data.meshes.new('g'); b.to_mesh(me); b.free(); g = bpy.data.objects.new('g', me); col.objects.link(g); me.materials.append(mc)
 g.vertex_groups.new(name='Chest').add(range(len(me.vertices)), 1, 'REPLACE')
-bpy.ops.object.select_all(action='DESELECT'); g.select_set(True); cam.select_set(True); bpy.context.view_layer.objects.active = cam; bpy.ops.object.join()
+bpy.ops.object.select_all(action='DESELECT'); g.select_set(True); cam.select_set(True); bpy.context.view_layer.objects.active = cam
+pos_aba = {tuple(round(c, 5) for c in v): k for l in co_aba for k, v in enumerate(l)}; bpy.ops.object.join()
+# a borda da aba copia a sombra do pano em volta: a emenda some
+nn = []
+for v in cam.data.vertices:
+    n = v.normal.copy(); k = pos_aba.get(tuple(round(c, 5) for c in v.co), 0)
+    if k >= 2:
+        m = Vector()
+        for c, q in n_pano:
+            d = (c - v.co).length
+            if .012 < d < .05 and (c - Vector((0, .018, c.z))).length > .115: m += q / d ** 2
+        if m.length > 0: n = n.lerp(m.normalized(), (k - 1) / 3).normalized()
+    nn.append(n)
+cam.data.normals_split_custom_set_from_vertices(nn)
 
 # ---------- cabelo do topo (aparece sem o boné) ----------
 b = bmesh.new(); b.from_mesh(P['Cabeca'].data); ip = [m.name for m in P['Cabeca'].data.materials].index('Pele')
@@ -265,7 +330,10 @@ br = P['Bracos']; b = bmesh.new(); b.from_mesh(br.data); dl = b.verts.layers.def
 def no_braco(q):
     """distância do ombro ao longo do braço (a barra da manga fica em .224)"""
     l = 'Left' if q.x > 0 else 'Right'; e = (H[l + 'LowerArm'] - H[l + 'UpperArm']).normalized(); return (q - H[l + 'UpperArm']).dot(e)
-bmesh.ops.delete(b, geom=[v for v in b.verts if no_braco(v.co) < .180], context='VERTS')
+for s in (1, -1):  # corte reto, senão sobram dentes e se vê através da manga
+    l = 'Left' if s > 0 else 'Right'; e = (H[l + 'LowerArm'] - H[l + 'UpperArm']).normalized()
+    aneis_em(b, (.180, .210, .232, .255), lambda f: f.calc_center_median().x * s > 0, e, H[l + 'UpperArm'])
+bmesh.ops.delete(b, geom=[f for f in b.faces if no_braco(f.calc_center_median()) < .180], context='FACES')
 for v in b.verts:
     k = 1 - suave(.226, .262, no_braco(v.co))
     if k > 0:
@@ -277,9 +345,7 @@ b.to_mesh(br.data); b.free()
 ca = P['Cabeca']; vp = ca.vertex_groups['Chest'] if 'Chest' in ca.vertex_groups else ca.vertex_groups.new(name='Chest')
 # na nuca há triângulos de 13 cm que iam da gola à cabeça: corta em anéis para a pele poder dobrar
 b = bmesh.new(); b.from_mesh(ca.data)
-for z in (1.465, 1.49, 1.51, 1.53, 1.55):
-    fs = [f for f in b.faces if min(v.co.z for v in f.verts) < z < max(v.co.z for v in f.verts) and min(v.co.z for v in f.verts) < 1.54]
-    bmesh.ops.bisect_plane(b, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-5)
+aneis_em(b, (1.465, 1.49, 1.51, 1.53, 1.55), lambda f: min(v.co.z for v in f.verts) < 1.54)
 b.to_mesh(ca.data); b.free()
 for v in ca.data.vertices:
     k = 1 - suave(1.505, 1.56, v.co.z)
