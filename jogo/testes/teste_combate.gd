@@ -128,6 +128,19 @@ func teste_luta_em_massa() -> void:
 	conferir(_taxa(1.0, 1.0, 1.0, 0, 0, 0.35).perdeu > 40.0, "mediano que responde mal perde")
 
 
+## Os degraus vêm da `rotina` (Vida.bonus_luta): aqui só se garante que meio ponto conta e que passar de 5 não.
+func teste_bonus_de_faixa() -> void:
+	var antes := -1.0
+	for bonus: float in [0.0, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]:
+		var r := Regras.new()
+		r.preparar_jogador(1.0, 1.0, 1.0, bonus, 0, 100.0)
+		conferir(r.poder > antes, "bônus %.1f vale mais que o anterior" % bonus)
+		antes = r.poder
+	var alem := Regras.new()
+	alem.preparar_jogador(1.0, 1.0, 1.0, 7.0, 0, 100.0)
+	igual(alem.poder, antes, "o bônus para em 5")
+
+
 func teste_excesso_em_rendido() -> void:
 	var r := Regras.new()
 	r.preparar_jogador(1.0, 1.0, 1.0, 0, 0, 100.0)

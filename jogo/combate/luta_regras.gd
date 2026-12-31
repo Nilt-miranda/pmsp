@@ -30,10 +30,11 @@ var intencao := ""
 var acertos := 0
 
 
-## Junta o que Vida informa (já com cansaço e atributo), a faixa 0–5 e os colegas perto.
-func preparar_jogador(forca: float, defesa: float, fator_folego: float, faixa: int, colegas: int, saude: float) -> void:
+## Junta o que Vida informa (já com cansaço e atributo), o bônus de faixa 0–5 e os colegas perto.
+## O bônus pode ser quebrado: as 7 faixas do judô se espalham entre 1 e 5.
+func preparar_jogador(forca: float, defesa: float, fator_folego: float, faixa: float, colegas: int, saude: float) -> void:
 	apoio = mini(colegas, 2)
-	poder = 25.0 * forca + 25.0 * defesa + faixa * 5.0 + apoio * 12.0
+	poder = 25.0 * forca + 25.0 * defesa + clampf(faixa, 0.0, 5.0) * 5.0 + apoio * 12.0
 	gasto = 5.0 / clampf(fator_folego, 0.4, 1.4)
 	folego = 100.0 * clampf(0.55 + saude / 200.0, 0.55, 1.0)
 
