@@ -9,6 +9,7 @@ signal caiu()
 signal rendeu()
 signal estado_mudou(novo: String)
 signal escapou() ## fugiu para longe de quem perseguia
+signal desistiu() ## chamou e ninguém veio (acabou o tempo, fugiu ou caiu); quem é atendido não desiste
 signal assustou(origem: Vector3) ## ouviu tiro (só avisa quem tem dono; o resto reage sozinho)
 
 const Corpo := preload("res://populacao/corpo.gd")
@@ -55,6 +56,16 @@ var _t_sair := 0.0
 var _cedeu_para: Node3D ## carro que está deixando passar
 var _t_ceder := 0.0 ## quanto ainda espera por ele
 var _t_cruzar := 0.0 ## esperou e o carro não foi: atravessa na frente dele parado
+# Chamando alguém com o braço
+var _chamando := false
+var _chamado: Node3D
+var _t_chamar := 0.0
+var _fala_chamar := ""
+var _t_gritar := 0.0
+# Confusão que está vendo
+var _foco := Vector3.INF
+var _t_foco := 0.0
+var _apontando := false
 # Passeio pelas calçadas
 var _passeio := false
 var _no := -1
@@ -95,6 +106,7 @@ func preparar(f: Dictionary) -> void:
 func ir_para(pos: Vector3, correndo := false) -> void:
 	if estado in FORA_DE_ACAO or veiculo:
 		return
+	parar_de_chamar()
 	_passeio = false
 	_destino = Vector3.INF
 	if estado in ["parado", "andando", "seguindo", "abordado", "rendido"]:
@@ -118,7 +130,42 @@ func seguir(quem: Node3D) -> void:
 	_mudar("seguindo")
 
 
+## Fica na calçada, de frente para o alvo, acenando com o braço no alto. Quem atender chama parar_de_chamar();
+## se acabar o tempo, solta desistiu(). A fala aparece quando o jogador passa a menos de 26 m.
+func chamar(quem: Node3D, fala: String, segundos: float) -> void:
+	if estado not in ["parado", "andando"] or algemado or veiculo or quem == null:
+		return
+	_passeio = false
+	_pausa = 0.0
+	_rota.clear()
+	_foco = Vector3.INF
+	alvo = null
+	_mudar("parado")
+	_chamando = true
+	_chamado = quem
+	_fala_chamar = fala
+	_t_chamar = segundos
+	_t_gritar = 0.0
+	_pose = "chamar"
+	_olhar = quem.global_position
+
+
+func parar_de_chamar() -> void:
+	if not _chamando:
+		return
+	_chamando = false
+	_chamado = null
+	_t_ocioso = 4.0
+	if _pose == "chamar":
+		_pose = ""
+
+
+func chamando() -> bool:
+	return _chamando
+
+
 func parar() -> void:
+	parar_de_chamar()
 	_rota.clear()
 	_passeio = false
 	_t_ocioso = 4.0
@@ -331,7 +378,7 @@ func falar(texto: String, segundos := 3.0) -> void:
 func _como_aparece() -> String:
 	if ficha.has("rotulo"):
 		return ficha.rotulo
-	if _passeio and ficha.papel != "policial" and not ficha.conhece_jogador:
+	if (_passeio or _chamando) and ficha.papel != "policial" and not ficha.conhece_jogador:
 		return "Mulher" if ficha.genero == "f" else "Homem"
 	return ficha.get("nome_guerra", ficha.nome.get_slice(" ", 0))
 
@@ -505,6 +552,8 @@ func _pensar(passou: float) -> void:
 		if estado in ["seguindo", "agredindo"]:
 			_rota.clear()
 			_mudar("algemado" if algemado else "parado")
+	if _chamando:
+		_pensar_chamado(passou)
 	if estado in ["parado", "andando", "seguindo"] and _distancia < 60.0 and _dar_passagem(passou):
 		return
 	match estado:
@@ -531,12 +580,34 @@ func _pensar(passou: float) -> void:
 		"parado", "andando":
 			if _passeio:
 				_pensar_passeio(passou, j)
-			elif dono == "" and estado == "parado" and not algemado:
+			elif dono == "" and estado == "parado" and not algemado and not _chamando:
 				_t_ocioso -= passou
 				if _t_ocioso <= 0.0 and global_position.y > -250.0:
 					passear()
 	if not _passeio:
 		_destravar(passou)
+
+
+func _pensar_chamado(passou: float) -> void:
+	_t_chamar -= passou
+	if not is_instance_valid(_chamado) or _t_chamar <= 0.0:
+		parar_de_chamar()
+		desistiu.emit()
+		return
+	_olhar = _chamado.global_position
+	if not _rota.is_empty() or _t_sair > 0.0 or _t_ceder > 0.0:
+		return
+	# Chama da calçada, nunca do asfalto.
+	if global_position.y > -250.0 and Mundo.altura_piso(global_position) < 0.08:
+		var beira := Mundo.calcada_perto(global_position)
+		if beira.distance_to(global_position) > 0.5:
+			_tracar(beira, false)
+			return
+	_pose = "chamar"
+	_t_gritar -= passou
+	if _fala_chamar != "" and _t_gritar <= 0.0 and _distancia < 26.0:
+		_t_gritar = 9.0
+		Interface.legenda(_como_aparece(), _fala_chamar, 3.5)
 
 
 ## Carro querendo andar e a pessoa no caminho dele: sai para o lado e espera ele passar. Devolve se está cedendo.
@@ -666,6 +737,15 @@ func _pausar(segundos: float, pose: String) -> void:
 func _pensar_passeio(passou: float, j: Node3D) -> void:
 	_freio = 1.0
 	_desvio = move_toward(_desvio, 0.0, 0.3)
+	if _t_foco > 0.0:
+		_t_foco -= passou
+		if _t_foco <= 0.0:
+			_dar_as_costas(_foco)
+			_foco = Vector3.INF
+			_pose = ""
+			_olhar = null
+		elif _pensar_foco(j):
+			return
 	if _pausa > 0.0:
 		_pausa -= passou
 		_freio = 0.0
@@ -723,6 +803,9 @@ func apressar(segundos: float) -> void:
 
 ## Agacha protegendo a cabeça até passar o susto.
 func encolher(segundos: float) -> void:
+	if _chamando:
+		parar_de_chamar()
+		desistiu.emit()
 	if _passeio:
 		_pausar(segundos, "medo")
 	elif estado == "parado":
@@ -736,6 +819,54 @@ func assistir(pos: Vector3, segundos: float) -> void:
 		return
 	_pausar(segundos, "filmar" if randf() < 0.3 else "")
 	_olhar = pos
+
+
+## Crime acontecendo perto (Populacao.alertar): quem está colado se afasta pela calçada, quem está longe para e olha.
+func notar(pos: Vector3, segundos: float, aponta: bool) -> void:
+	if not _passeio or _foco != Vector3.INF:
+		return
+	if global_position.distance_to(pos) < 9.0 and (ficha.temperamento in ["assustado", "nervoso"] or ficha.idade > 65):
+		fugir_de(pos)
+		return
+	_foco = pos
+	_t_foco = segundos
+	_apontando = aponta
+	_pausa = 0.0
+
+
+func esquecer() -> void:
+	if _foco != Vector3.INF:
+		_t_foco = minf(_t_foco, randf_range(0.3, 3.0))
+
+
+## Se o passeio leva na direção do ponto, volta por onde veio.
+func _dar_as_costas(pos: Vector3) -> void:
+	if _no_antes < 0 or _rota.is_empty() or (_rota[0] - global_position).dot(pos - global_position) <= 0.0:
+		return
+	var volta := _no
+	_no = _no_antes
+	_no_antes = volta
+	_rota_do_trecho()
+
+
+## Devolve true se a confusão decidiu o que ele faz agora.
+func _pensar_foco(j: Node3D) -> bool:
+	var ate := (_foco - global_position).slide(Vector3.UP)
+	if ate.length() < 12.0 and _no_antes >= 0:
+		_pose = ""
+		_olhar = null
+		_t_pressa = 1.0
+		_dar_as_costas(_foco)
+		return false # segue o passeio, só que para longe
+	if _no_antes >= 0 and Populacao.calcadas().e_travessia(_no_antes, _no):
+		return false # não para no meio da rua para olhar
+	_freio = 0.0
+	_olhar = _foco
+	_pose = "apontar" if _apontando else ("filmar" if _teimosia > 0.8 else "")
+	if _apontando and j and _distancia < 40.0:
+		corpo.olhar = j.global_position # mostra ao policial onde é
+		_t_reparo = 0.5
+	return true
 
 
 ## Primeira vez que nota a polícia. Quem deve costuma se mexer, mas inocente nervoso também:
@@ -876,6 +1007,8 @@ func _ao_chegar() -> void:
 	if _passeio:
 		_fim_do_trecho()
 		return
+	if _chamando:
+		return # era só o passo até a beira da calçada
 	if dono == "" and estado == "andando" and _no >= 0:
 		_t_ocioso = 0.0 # voltou à calçada
 	if estado == "andando":
@@ -888,6 +1021,10 @@ func _mudar(novo: String) -> void:
 	if estado == novo:
 		return
 	estado = novo
+	if _chamando and novo not in ["parado", "andando"]:
+		parar_de_chamar()
+		if novo in ["fugindo", "agredindo", "caido", "morto"]:
+			desistiu.emit()
 	if novo not in ["parado", "andando", "seguindo"]:
 		_t_sair = 0.0
 		_t_ceder = 0.0
@@ -895,6 +1032,7 @@ func _mudar(novo: String) -> void:
 
 
 func _definir_veiculo(v: Node3D) -> void:
+	parar_de_chamar()
 	veiculo = v
 	_passeio = false
 	_t_sair = 0.0

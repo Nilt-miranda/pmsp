@@ -188,6 +188,23 @@ def acenar(p):
 gravar(R, 'Acenar', [acenar(i / 54) for i in range(55)])
 
 
+def chamar(p):
+    """Braço esticado acima da cabeça, varrendo de um lado ao outro: tem de ser visto de dentro da viatura, a 30 m."""
+    q = base(p, tronco=-2, peso=2.2, cabeca=rx(-3))
+    a = math.radians(14 + 38 * s_(p, 2)); o = Vector((-.186, 0, 1.432)); d = Vector((-math.sin(a), -.16, math.cos(a))).normalized()
+    q.braco(D, o + d * .505, d, (math.cos(a), 0, math.sin(a)), (-1, .1, -.1))
+    return q
+ciclo(R, 'Chamar', 1.8, chamar)
+
+
+def apontar(p):
+    q = base(p, tronco=3, cabeca=rz(3 * s_(p)))
+    g = .02 * max(0, s_(p, 2))
+    q.braco(D, (-.15, -.49 - g, 1.40 + g), (.05, -1, .03), (.5, 0, 1), (-.7, .2, -1))
+    return q
+ciclo(R, 'Apontar', 2.4, apontar)
+
+
 def imobilizado(p):
     """De bruços, braços presos nas costas."""
     q = Pose(R, (0, -.05, -.83), rx(88)); q.tronco(rx(-3 + s_(p)), rx(-4), rx(-6), rz(62) @ rx(-10))

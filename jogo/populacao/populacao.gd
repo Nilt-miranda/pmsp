@@ -8,7 +8,8 @@ extends Node
 ##   render() ; fugir_de(pos ou nó) ; agredir(alvo) ; algemar() ; soltar() ; levantar()
 ##   levar_dano(qtd: float, tipo: String, autor: Node, parte := "tronco")
 ##   falar(texto: String, segundos := 3.0) ; animar(nome: String) ; ponto_mao() -> Node3D
-##   sinais: chegou(), caiu(), rendeu(), escapou(), estado_mudou(novo)
+##   chamar(alvo: Node3D, fala: String, segundos: float) ; parar_de_chamar() ; chamando() -> bool
+##   sinais: chegou(), caiu(), rendeu(), escapou(), desistiu(), estado_mudou(novo)
 ## Papel na ficha: "civil","suspeito","vitima","testemunha","policial","comerciante".
 
 const Fichas := preload("res://populacao/fichas.gd")
@@ -27,6 +28,7 @@ var _calcadas: Calcadas
 var _t_gerar := 0.0
 var _t_ronda := 0.0
 var _proxima_fala := 0
+var _focos: Array[Dictionary] = [] ## confusões à vista: {"pos", "resta" (s), "apontam" (quantos), "vistos" (id -> true)}
 var _encher := true ## chegada à rua: povoa de uma vez
 
 
@@ -38,6 +40,7 @@ func _ready() -> void:
 	Eventos.arma_sacada.connect(_ao_ver_arma)
 	Eventos.npc_ferido.connect(func(n: Node3D, _a: Node, _c: Dictionary) -> void: _ao_ver_briga(n))
 	Eventos.abordagem_encerrada.connect(_ao_fim_da_abordagem)
+	Eventos.ocorrencia_encerrada.connect(func(_oc: Dictionary, _r: Dictionary) -> void: acalmar())
 
 
 func _process(delta: float) -> void:
@@ -169,9 +172,11 @@ func _ronda() -> void:
 			policia.append(v.global_position)
 			if v.get("sirene"):
 				sirenes.append(v.global_position)
+	_espalhar_focos(0.5)
 	for n in get_tree().get_nodes_in_group("npc"):
 		if n.estado == "agredindo" and n.alvo != j:
-			_ao_ver_briga(n)
+			if not _focos.any(func(f: Dictionary) -> bool: return n.global_position.distance_to(f.pos) < 20.0):
+				_ao_ver_briga(n)
 		elif n.dono == "" and n.passeando():
 			for s in sirenes:
 				if n.global_position.distance_to(s) < 32.0:
@@ -195,6 +200,56 @@ func cumprimentar(n: Node3D) -> void:
 	elif randf() < 0.3:
 		n.falar(saudacao + ".")
 	_proxima_fala = Time.get_ticks_msec() + 60000
+
+
+# --- Rua viva -------------------------------------------------------------
+
+## Pedestres comuns e livres num raio, do mais perto ao mais longe: podem virar denunciante ou testemunha.
+## Ficam de fora quem tem dono, quem deve à polícia (não ia chamá-la), bêbado e quem já está ocupado com outra coisa.
+func quem_esta_perto(pos: Vector3, raio: float) -> Array:
+	var r := perto(pos, raio, "civil").filter(func(n: Node3D) -> bool:
+		var f: Dictionary = n.ficha
+		return n.dono == "" and n.passeando() and not n.is_queued_for_deletion() and n._foco == Vector3.INF \
+			and not f.procurado and f.armado == "" and f.embriaguez < 0.4 \
+			and not f.itens.any(func(i: String) -> bool: return i in Fichas.ILICITOS))
+	r.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(pos) < b.global_position.distance_squared_to(pos))
+	return r
+
+
+## Crime ou confusão à vista em `pos`: quem está perto se afasta, quem está longe para e olha, e até dois apontam.
+## Vale também para quem chegar depois. Termina em `segundos`, com acalmar() ou no fim da ocorrência.
+func alertar(pos: Vector3, segundos: float = 60.0) -> void:
+	acalmar(pos)
+	_focos.append({"pos": pos, "resta": segundos, "apontam": 0, "vistos": {}})
+	_espalhar_focos(0.0)
+
+
+## Sem argumento, acaba com todas.
+func acalmar(pos: Vector3 = Vector3.INF) -> void:
+	for f: Dictionary in _focos.duplicate():
+		if pos == Vector3.INF or pos.distance_to(f.pos) < 25.0:
+			_focos.erase(f)
+			for id: int in f.vistos:
+				var n: Object = instance_from_id(id)
+				if n != null:
+					n.call("esquecer")
+
+
+func _espalhar_focos(passou: float) -> void:
+	for f: Dictionary in _focos.duplicate():
+		f.resta -= passou
+		if f.resta <= 0.0:
+			acalmar(f.pos)
+			continue
+		for n: Node3D in perto(f.pos, 28.0, "civil"):
+			var id := n.get_instance_id()
+			if n.dono != "" or not n.passeando() or f.vistos.has(id):
+				continue
+			f.vistos[id] = true
+			var aponta: bool = f.apontam < 2 and n.global_position.distance_to(f.pos) > 9.0
+			f.apontam += 1 if aponta else 0
+			n.notar(f.pos, minf(f.resta, randf_range(14.0, 35.0)), aponta)
 
 
 # --- Sustos ---------------------------------------------------------------
@@ -246,6 +301,7 @@ func _ao_trocar_ambiente() -> void:
 	var j := Jogo.jogador
 	var dentro := Mundo.em_interior()
 	_encher = not dentro
+	_focos.clear()
 	var lado := 0
 	for n in get_tree().get_nodes_in_group("npc"):
 		var vem: bool = n.estado == "seguindo" and n.alvo == j
@@ -549,6 +605,7 @@ func rota_fuga(de: Vector3, ameaca: Vector3) -> PackedVector3Array:
 
 func novo_jogo() -> void:
 	_encher = true
+	_focos.clear()
 
 
 ## Pessoas não vão para o save: pedestres renascem e quem tem dono é recriado pelo dono.

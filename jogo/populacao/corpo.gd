@@ -34,7 +34,7 @@ const ANIMACOES := {"parado": ["ParadoCivil", 0.0], "andar": ["Andar", 1.42], "t
 	"ajoelhado": ["Ajoelhado", 0.0], "algemado": ["Algemado", 0.0], "revistado": ["Revistado", 0.0], "conversar": ["Conversar", 0.0],
 	"gesticular": ["Discutir", 0.0], "discutir": ["Discutir", 0.0], "bracos_cruzados": ["BracosCruzados", 0.0], "nervoso": ["Nervoso", 0.0],
 	"medo": ["Medo", 0.0], "refem": ["Refem", 0.0], "celular": ["Celular", 0.0], "telefone": ["Telefone", 0.0], "filmar": ["Filmar", 0.0],
-	"sentar_chao": ["SentarChao", 0.0], "chorar": ["Chorar", 0.0], "olhar_em_volta": ["OlharEmVolta", 0.0], "acenar": ["Acenar", 0.0],
+	"sentar_chao": ["SentarChao", 0.0], "chorar": ["Chorar", 0.0], "olhar_em_volta": ["OlharEmVolta", 0.0], "acenar": ["Acenar", 0.0], "chamar": ["Chamar", 0.0], "apontar": ["Apontar", 0.0],
 	"entregar_documento": ["EntregarDocumento", 0.0], "imobilizado": ["Imobilizado", 0.0], "caido": ["Caido", 0.0], "sentar": ["Sentar", 0.0],
 	"dirigir": ["Dirigir", 0.0], "pilotar": ["Pilotar", 0.0], "garupa": ["Garupa", 0.0], "imobilizar": ["Imobilizar", 0.0], "mirar": ["Mirar", 0.0], "atirar": ["Mirar", 0.0], "soco": ["Soco", 0.0], "bloquear": ["Bloquear", 0.0],
 	"algemar": ["Algemar", 0.0], "radio": ["Radio", 0.0], "falar": ["Conversar", 0.0], "arma_baixa": ["ArmaBaixa", 0.0], "dormir": ["Dormir", 0.0]}
