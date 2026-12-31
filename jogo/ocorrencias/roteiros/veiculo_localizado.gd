@@ -187,6 +187,11 @@ func ao_abordado(quem: String, r: Dictionary) -> void:
 
 
 func ao_escapar(_quem: String) -> void:
+	if variacao() == "sem_baixa":
+		excesso("Tratou como ladrão o dono do carro")
+		concluir(25, "O dono do carro se assustou e foi embora. O carro ficou para ele retirar no distrito, com a queixa ainda aberta.",
+			"restituido", _extra())
+		return
 	objetivo("O condutor fugiu a pé. Cuide do carro.", ponto(0.0))
 
 

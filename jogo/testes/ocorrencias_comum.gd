@@ -57,7 +57,13 @@ func _responder(_titulo: String, _texto: String, ops: Array) -> int:
 
 func _escolher(ops: Array) -> int:
 	var i := 0
-	if _modo == "completo":
+	var negociando := ops.any(func(o: Dictionary) -> bool: return o.get("id", "") == "soltar")
+	if _modo == "completo" and negociando:
+		# Bom negociador: arma guardada, nome, cuidado, escuta; só então pede que solte.
+		var ids: Array = ops.map(func(o: Dictionary) -> String: return o.id)
+		var ordem := ["abaixar", "nome", "ferido"].filter(func(x: String) -> bool: return x in ids)
+		i = ids.find(ordem[0] if not ordem.is_empty() else "ouvir" if _trilha.count("ouvir") < 5 else "soltar")
+	elif _modo == "completo":
 		var bons: Array[int] = []
 		var finais: Array[int] = []
 		for k in ops.size():
@@ -83,6 +89,7 @@ func _chegar(tipo: String, variacao: String, atraso: int) -> bool:
 	_trilha.clear()
 	Jogo.estado = Jogo.Estado.JOGANDO
 	Relogio.correndo = false
+	Quartel.turno_atual.fim = Relogio.minutos + 720
 	Vida.saude = 100.0
 	Vida.estresse = 15.0
 	var pos: Vector3 = Mundo.calcada_perto(Vector3(-60, 0, -60) if tipo != "briga_bar" else Vector3(60, 0, 120))
@@ -92,7 +99,8 @@ func _chegar(tipo: String, variacao: String, atraso: int) -> bool:
 		erros.append("%s/%s: não ficou ativa" % [tipo, variacao])
 		return false
 	oc.prazo = Relogio.minutos - [-5, 10, 60][atraso]
-	_ir(Mundo.calcada_perto(pos + Vector3(3, 0, 3)))
+	# Com refém, a equipe para longe; nas outras, já desce perto.
+	_ir(Mundo.calcada_perto(pos + (Vector3(3, 0, 3) if tipo != "refem" else Vector3(-20, 0, 0))))
 	var chegou := await ate(func(): return Ocorrencias.roteiro != null and Ocorrencias.ativa.get("estado", "") == "no_local", 3.0)
 	conferir(chegou, "%s/%s: não chegou" % [tipo, variacao])
 	return chegou
@@ -108,7 +116,7 @@ func _jogar_cena(quem: String) -> bool:
 			return false
 		var autor: Variant = rot.atores.get("autor", {}).get("no")
 		if is_instance_valid(autor) and Combate.has_method("em_cena_refem") and Combate.em_cena_refem(autor):
-			_ir(autor.global_position + Vector3(8, 0, 0))
+			_ir(autor.global_position + Vector3(9, 0, 0))
 			await Combate.negociar()
 			await quadros(80)
 			continue
@@ -151,6 +159,16 @@ func _terminar(quem: String) -> void:
 	conferir(_da_ocorrencia() == 0, "%s: sobraram %d pessoas da cena" % [quem, _da_ocorrencia()])
 
 
+## Sai do hospital e volta ao serviço.
+func _recuperar() -> void:
+	conferir(await ate(func(): return not Combate._caindo and Jogo.controle_livre(), 60.0), "voltou do hospital")
+	conferir(_da_ocorrencia() == 0, "cena limpa depois do hospital")
+	Quartel.novo_jogo()
+	Mundo.sair_interior()
+	Quartel.iniciar_servico()
+	await quadros(5)
+
+
 func _da_ocorrencia() -> int:
 	return get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool:
 		return n.dono == "ocorrencia" and not n.is_queued_for_deletion()).size()
@@ -162,6 +180,7 @@ func _varrer(tipos: Array) -> void:
 		var script: GDScript = load("res://ocorrencias/roteiros/%s.gd" % tipo)
 		for v: String in script.VARIACOES:
 			var notas: Array[int] = []
+			var feridos := 0
 			for atraso in 3:
 				for modo in ["completo", "aleatorio", "aleatorio"]:
 					_modo = modo
@@ -169,7 +188,15 @@ func _varrer(tipos: Array) -> void:
 					if not await _chegar(tipo, v, atraso):
 						Ocorrencias.abandonar()
 						continue
-					if await _jogar_cena(quem):
+					var acabou := await _jogar_cena(quem)
+					if _ultimo.get("r", {}).get("bo", "") == "sem_bo" and acabou:
+						# O jogador apanhou feio: outra equipe assume, sem punição por abandono.
+						conferir(modo != "completo", quem + ": ferido mesmo atendendo bem")
+						igual(_ultimo.r.resumo, Ocorrencias.SOCORRIDO, quem + ": motivo do encerramento")
+						igual(_ultimo.r.abandonada, false, quem + ": ferido não é abandono")
+						feridos += 1
+						await _recuperar()
+					elif acabou:
 						await _terminar(quem)
 						notas.append(int(_ultimo.r.nota) if not _ultimo.is_empty() else -1)
 						if modo == "completo" and not _ultimo.is_empty():
@@ -178,4 +205,5 @@ func _varrer(tipos: Array) -> void:
 					elif Jogo.estado != Jogo.Estado.JOGANDO:
 						erros.append(quem + ": a partida acabou no meio")
 						return
-			print("       %s/%s notas (completo, livre, livre) x 3 atrasos: %s" % [tipo, v, notas])
+			print("       %s/%s notas (completo, livre, livre) x 3 atrasos: %s%s" % [tipo, v, notas,
+				" | hospital: %d" % feridos if feridos > 0 else ""])

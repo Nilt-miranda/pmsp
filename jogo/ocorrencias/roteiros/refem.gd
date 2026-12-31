@@ -112,7 +112,10 @@ func _negociar() -> void:
 	nota.cena = true
 	var r: Dictionary = await Combate.cena_refem(atores.autor.no, atores.refem.no, {"oc": oc, "variacao": variacao(),
 		"calma": nota.calma, "apoio": apoio})
-	if acabou or r.resultado == "cancelado":
+	if acabou:
+		return
+	if r.resultado == "cancelado":
+		nota.erase("cena") # interrompida de fora: recomeça quando o policial voltar
 		return
 	nota.fim_cena = r.resultado
 	d.negociou = r.negociou
@@ -133,6 +136,8 @@ func _negociar() -> void:
 		"refem_ferido":
 			atores.refem.situacao = "ferido"
 			atores.autor.situacao = "reagindo"
+			if valido(atores.autor.alca):
+				atores.autor.alca.texto = "Conter " + nome("autor")
 			objetivo("O refém foi ferido. Contenha o autor e chame o socorro.", ponto(0.0))
 		"fugiu":
 			escapou("autor")

@@ -215,6 +215,8 @@ func opcoes_de(quem: String) -> Array:
 	match atores[quem].situacao:
 		"fugindo":
 			l = [op(quem, "_segurar", "Segurar pelo braço", true, "", true)]
+		"reagindo":
+			l = [op(quem, "_segurar", "Partir para a contenção", true, "", true)]
 		"contido":
 			l = [op(quem, "_algemar", "Algemar e dar voz de prisão", true, "", true)]
 		"normal", "ferido":
@@ -318,6 +320,11 @@ func existe(quem: String) -> bool:
 		return false
 	var a: Dictionary = atores[quem]
 	return not a.situacao in ["fora", "morto"] and (a.no == null or valido(a.no))
+
+
+## Ainda faz parte da história, mesmo que o corpo já tenha sido removido da rua.
+func _presente(quem: String) -> bool:
+	return atores.has(quem) and not atores[quem].situacao in ["fora", "morto"]
 
 
 func valido(no: Variant) -> bool:
@@ -517,13 +524,14 @@ func reagir(quem: String) -> void:
 	if acabou or not existe(quem):
 		return
 	atores[quem].situacao = "reagindo"
+	atores[quem].alca.texto = "Conter " + nome(quem)
 	if valido(atores[quem].no):
 		atores[quem].no.agredir(Jogo.jogador)
 
 
 ## A pessoa some da história sem ter sido detida.
 func escapou(quem: String) -> void:
-	if acabou or not existe(quem):
+	if acabou or not _presente(quem):
 		return
 	sair(quem)
 	ao_escapar(quem)
@@ -531,7 +539,7 @@ func escapou(quem: String) -> void:
 
 ## A pessoa vai embora e volta a ser um pedestre qualquer.
 func sair(quem: String) -> void:
-	if not existe(quem):
+	if not _presente(quem):
 		return
 	var a: Dictionary = atores[quem]
 	a.situacao = "fora"
@@ -569,14 +577,18 @@ func vigiar() -> void:
 		return
 	for id in atores.keys():
 		var a: Dictionary = atores[id]
-		if a.situacao == "fugindo" and valido(a.no) and a.no.estado in ["rendido", "caido"]:
-			a.situacao = "contido"
-			a.alca.texto = "Algemar " + a.nome
-		if a.situacao == "fugindo" and (not valido(a.no) or a.no.global_position.distance_to(Jogo.jogador.global_position) > 70.0):
+		if not a.situacao in ["fugindo", "reagindo"]:
+			continue
+		if not valido(a.no) or a.no.global_position.distance_to(Jogo.jogador.global_position) > 70.0:
 			escapou(id)
 			return
-		if a.situacao == "reagindo" and (not valido(a.no) or a.no.estado in ["rendido", "caido"]):
+		if a.situacao == "reagindo" and a.no.estado == "fugindo":
+			a.situacao = "fugindo"
+			a.alca.texto = "Segurar " + a.nome
+		elif a.no.estado in ["rendido", "caido"] or a.situacao == "reagindo" and a.no.estado != "agredindo":
+			# Caiu, se rendeu ou desistiu da briga.
 			a.situacao = "contido"
+			a.alca.texto = "Algemar " + a.nome
 
 
 func pessoa_ferida(no: Node, autor: Node, ctx: Dictionary) -> void:

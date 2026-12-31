@@ -47,6 +47,7 @@ const TIPOS := {
 }
 const RESUMO_MAX := 12
 const INTERVALO := [120, 240] ## minutos de jogo entre uma oferta e a próxima
+const SOCORRIDO := "Você ficou fora de combate e outra equipe assumiu a ocorrência."
 const RESPIRO := 60 ## mínimo depois de encerrar
 const SEM_DESPACHO_NO_FIM := 40
 const MONTA_A := 95.0
@@ -864,18 +865,22 @@ func _ao_negar_apoio(pedido: Dictionary) -> void:
 
 
 func _ao_cair_jogador(_motivo: String) -> void:
-	_abandonar("Você foi socorrido e outra equipe assumiu a ocorrência.", false)
+	_abandonar(SOCORRIDO, false)
 
 
 func _ao_iniciar_servico(_turno: Dictionary) -> void:
 	_proxima = Relogio.minutos + randi_range(35, 90)
 
 
-func _ao_encerrar_servico(_resumo: Dictionary) -> void:
+func _ao_encerrar_servico(resumo: Dictionary) -> void:
 	for oc in _fila:
 		_passar_a_outra(oc)
 	_fila.clear()
-	_abandonar("O turno acabou com a ocorrência em aberto.")
+	if resumo.get("situacao", "") == "baixa":
+		# Ferido ou afastado no meio do atendimento: não é abandono.
+		_abandonar(SOCORRIDO, false)
+	else:
+		_abandonar("O turno acabou com a ocorrência em aberto.")
 	_oferecendo = {}
 	_geracao += 1
 

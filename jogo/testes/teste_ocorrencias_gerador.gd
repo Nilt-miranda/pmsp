@@ -33,6 +33,10 @@ func teste_30_turnos() -> void:
 				Relogio.avancar(45)
 				Ocorrencias.encerrar({"exito": true, "nota": 80, "detidos": 0, "resumo": "teste"})
 		por_turno.append(quantas)
+		if quantas == 0:
+			erros.append("turno %d vazio: serviço %s, disponível %s, estado %s, interior '%s', oferecendo %s, próxima em %d, operação '%s'" % [
+				turno, Quartel.em_servico, Quartel.disponivel(), Jogo.estado, Mundo.interior_atual, Ocorrencias._oferecendo.size(),
+				Ocorrencias._proxima - Relogio.minutos, Operacoes.atual])
 		Quartel.em_servico = false
 	var total: int = por_turno.reduce(func(s: int, n: int) -> int: return s + n, 0)
 	print("       por turno: %s | total %d | tipos %s" % [por_turno, total, tipos])
