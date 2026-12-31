@@ -34,8 +34,9 @@ func _bloco(pai: Node3D, pos: Vector3, tam: Vector3) -> StaticBody3D:
 	c.shape = BoxShape3D.new()
 	c.shape.size = tam
 	b.add_child(c)
-	pai.add_child(b)
+	# Posição antes de entrar na cena: senão o bloco existe por um instante no lugar errado e empurra o jogador.
 	b.position = pos
+	pai.add_child(b)
 	return b
 
 
@@ -140,15 +141,14 @@ func teste_rampa_nao_escorrega() -> void:
 
 func teste_pular_e_agachar() -> void:
 	await _pista()
+	conferir(await ate(func() -> bool: return j.is_on_floor(), 2.0), "começa no chão")
 	Input.action_press("pular")
-	await quadros(2)
-	Input.action_release("pular")
 	var alto := 0.0
 	for i in 60:
 		await quadros(1)
+		if i == 2:
+			Input.action_release("pular")
 		alto = maxf(alto, j.global_position.y - 300.0)
-		if i % 3 == 0 and alto < 0.5:
-			print("PULO ", i, " y ", j.global_position.y - 300.0, " v ", j.velocity.y, " f ", Engine.get_physics_frames(), " chao ", j.is_on_floor(), " teto ", j.is_on_ceiling())
 	conferir(alto > 0.5 and alto < 1.2, "altura do pulo %.2f" % alto)
 	conferir(j.is_on_floor(), "voltou ao chão")
 	_apertar("agachar")
