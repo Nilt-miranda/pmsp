@@ -60,7 +60,7 @@ Atalhos: `Estilo.texto, botao, campo, etiqueta, carimbo, moldura, linha, coluna,
 - Embaixo, à direita: rádio (faixa de 440 px) e munição; a munição some com o rádio aberto. Embaixo, no centro: falas, dica de tecla e luta. Em cima, à direita: avisos.
 
 ## Minimapa, marca e barras
-- Minimapa (`minimapa.gd`): gira com a câmera. Seta = você; carro claro com faixa vermelha = viatura; argola vermelha = objetivo; X azul = marca. Fora da área, o sinal fica na beirada. O caminho vai até a marca; sem marca, até o objetivo (`Veiculos.rota` dirigindo, `Mundo.rota_a_pe` a pé), refeito no máximo a cada 0,4 s e só se alguém andou.
+- Minimapa (`minimapa.gd`): gira com a câmera. Seta = você; carro claro com faixa vermelha = viatura; argola vermelha = objetivo; X azul = marca; ponto amarelo que pulsa = alguém na calçada chamando a polícia (`Ocorrencias.rua`, só denúncia, some ao ser atendida ou desistir). Fora da área, o sinal fica na beirada. O caminho vai até a marca; sem marca, até o objetivo (`Veiculos.rota` dirigindo, `Mundo.rota_a_pe` a pé), refeito no máximo a cada 0,4 s e só se alguém andou.
 - `marcar(nome, pos)` / `marcar("", null)`; `Interface.marca` = {nome, pos, chegada} ou {}. No guia (M), clicar em qualquer ponto marca; clicar na marca apaga. Ao chegar, some sozinha com aviso.
 - Barras (`barras.gd`): alimentação, energia, estresse e saúde da `Vida`. Apagadas quando está tudo bem; com `Vida.alertas()`, o nome vira o texto do aviso e a barra acende, vermelha se for grave.
 

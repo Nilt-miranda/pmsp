@@ -373,3 +373,62 @@ func teste_clicar_no_mapa_marca() -> void:
 	Interface.fechar_painel()
 	await quadros(3)
 	conferir(Interface._hud._marca.is_visible_in_tree() and Interface._hud._objetivo.is_visible_in_tree(), "de volta à rua, objetivo e marca")
+
+
+## Patrulha na calçada, sem rádio nem sorteio da rua atrapalhando.
+func _em_patrulha(onde: Vector3) -> void:
+	await _na_rua(onde)
+	Relogio.avancar(120)
+	Quartel.iniciar_servico()
+	Quartel.turno_atual.fim = Relogio.minutos + 1400
+	Ocorrencias.adiar_radio(1 << 30)
+	Ocorrencias.rua._proximo = 1 << 40
+	await quadros(40)
+
+
+func teste_ponto_de_quem_chama_a_policia() -> void:
+	await _em_patrulha(Mundo.calcada_perto(Vector3(-60, 0, -60)))
+	var m: Control = Interface._hud._minimapa
+	var rua: Node = Ocorrencias.rua
+	conferir(not m._chamado.visible, "ninguém chamando, sem ponto")
+	conferir(rua.forcar("denuncia"), "denúncia começou")
+	await quadros(3)
+	var n: Node3D = rua.atual().npc
+	conferir(m._chamado.visible, "ponto aparece")
+	conferir(m._chamado.position.distance_to(m.na_borda(m.na_tela(n.global_position))) < 3.0, "no lugar de quem chama")
+	var menor := INF
+	var maior := 0.0
+	for i in 120:
+		await quadros(1)
+		if m._chamado.visible:
+			menor = minf(menor, m._chamado.scale.x)
+			maior = maxf(maior, m._chamado.scale.x)
+	conferir(maior - menor > 0.3, "pulsa")
+	# Longe, mas ainda dentro do alcance da denúncia: preso à beirada do recorte.
+	n.global_position = Jogo.jogador.global_position + Vector3(0, 0, 90)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	conferir(m._chamado.visible and not Rect2(Vector2.ZERO, m.TAMANHO).grow(-14.0).has_point(m.na_tela(n.global_position)), "quem chama está fora do recorte")
+	conferir(Rect2(Vector2.ZERO, m.TAMANHO).has_point(m._chamado.position), "ponto na beirada")
+	Interface.responder_teste = func(_t: String, _x: String, ops: Array) -> int: return ops.size() - 1
+	rua.conversar()
+	igual(rua.atual().get("fase", ""), "conversa", "foi atendido")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	conferir(not m._chamado.visible, "atendido, some")
+	conferir(await ate(func() -> bool: return rua.atual().is_empty(), 5.0), "conversa acaba")
+	Interface.responder_teste = Callable()
+	await quadros(30)
+	conferir(rua.forcar("denuncia"), "segunda denúncia")
+	await quadros(3)
+	conferir(m._chamado.visible, "ponto de novo")
+	rua.atual().npc.desistiu.emit()
+	await quadros(3)
+	conferir(not m._chamado.visible, "desistiu, some")
+	rua.set_process(false)
+	for tipo: String in ["flagrante", "roubado_parado", "camera"]:
+		rua._ev = rua._novo_evento(tipo)
+		await quadros(2)
+		conferir(not m._chamado.visible, tipo + ": o jogador descobre sozinho")
+	rua._ev = {}
+	rua.set_process(true)

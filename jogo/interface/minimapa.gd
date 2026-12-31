@@ -10,6 +10,7 @@ const PIXELS_DIRIGINDO := 1.0
 const INTERVALO := 0.4
 const PASSO := 4.0 ## metros andados para o caminho mudar
 const PERTO := 12.0
+const PULSO := 1.8 ## segundos de cada pulsada de quem chama
 const RUA := Color("#666C70")
 const RUA_BORDA := Color("#0C0E10")
 const CANETA := Color("#24477A") ## a mesma da marca no guia de ruas
@@ -27,6 +28,8 @@ var _norte := Node2D.new()
 var _viatura := Node2D.new()
 var _objetivo := Node2D.new()
 var _marca := Node2D.new()
+var _chamado := Node2D.new() ## quem acena para a polícia na calçada
+var _tempo_pulso := 0.0
 var _cor := CAMINHO_MARCA
 var _escala := PIXELS_A_PE
 var _giro := 0.0
@@ -47,9 +50,11 @@ func _init() -> void:
 	_viatura.draw.connect(_desenhar_viatura)
 	_objetivo.draw.connect(_desenhar_objetivo)
 	_marca.draw.connect(_desenhar_marca)
+	_chamado.draw.connect(_desenhar_chamado)
+	_chamado.visible = false
 	add_child(_chao)
 	_chao.add_child(_linha)
-	for s: Node2D in [_norte, _viatura, _objetivo, _marca, _voce]:
+	for s: Node2D in [_norte, _viatura, _objetivo, _marca, _chamado, _voce]:
 		add_child(s)
 	var moldura := Control.new()
 	moldura.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -90,6 +95,12 @@ func _process(delta: float) -> void:
 	_marca.visible = not Interface.marca.is_empty()
 	if _marca.visible:
 		_marca.position = na_borda(na_tela(Interface.marca.pos))
+	var quem: Variant = _quem_chama()
+	_chamado.visible = quem != null
+	if quem != null:
+		_chamado.position = na_borda(na_tela(quem))
+		_tempo_pulso = fmod(_tempo_pulso + delta, PULSO)
+		_chamado.scale = Vector2.ONE * (1.05 + 0.25 * sin(_tempo_pulso / PULSO * TAU))
 
 	_tempo -= delta
 	if _tempo <= 0.0:
@@ -147,6 +158,18 @@ func _nossa_viatura() -> Node3D:
 func _ponto_objetivo() -> Variant:
 	var p: Variant = Interface.ponto_objetivo()
 	return p if p != null and p.y > -100.0 else null
+
+
+## Onde está quem denuncia na calçada, enquanto ainda espera a polícia; senão null. Lê o estado em vez dos sinais,
+## porque carregar ou voltar ao menu descarta o acontecimento sem avisar. Flagrante e roubado parado não aparecem de propósito.
+func _quem_chama() -> Variant:
+	var oc := Interface.sistema("Ocorrencias")
+	if oc == null or _dentro:
+		return null
+	var ev: Dictionary = oc.rua.atual()
+	if ev.get("tipo", "") != "denuncia" or ev.fase != "espera":
+		return null
+	return ev.npc.global_position if is_instance_valid(ev.npc) and ev.npc.is_inside_tree() else ev.pos
 
 
 # ---------- Caminho ----------
@@ -240,6 +263,11 @@ func _desenhar_marca() -> void:
 	_disco(_marca)
 	for s: float in [-1.0, 1.0]:
 		_marca.draw_line(Vector2(-6, -6 * s), Vector2(6, 6 * s), CANETA, 3.5, true)
+
+
+func _desenhar_chamado() -> void:
+	_chamado.draw_circle(Vector2.ZERO, 10.0, Estilo.ASFALTO, true, -1.0, true)
+	_chamado.draw_circle(Vector2.ZERO, 7.5, Estilo.AMARELO, true, -1.0, true)
 
 
 func _disco(no: Node2D) -> void:

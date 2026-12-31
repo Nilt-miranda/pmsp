@@ -273,3 +273,24 @@ func _aviso_folha() -> void:
 	Interface.abrir_painel(Interface.folha("Boletim de ocorrência", "Polícia Militar do Estado de São Paulo · 57º BPM/M", 1640.0, 900.0))
 	Interface.notificar("O BO voltou para correção. O que não bate com a caderneta está em vermelho.", "ruim")
 	Interface.notificar("Este espera a vez.")
+
+
+## Alguém na calçada chama a viatura: ponto amarelo no minimapa.
+func _denuncia() -> void:
+	await _dirigindo()
+	Interface.definir_objetivo("")
+	Quartel.iniciar_servico()
+	Quartel.turno_atual.fim = Relogio.minutos + 1400
+	Ocorrencias.adiar_radio(1 << 30)
+	print("denúncia: ", Ocorrencias.rua.forcar("denuncia"))
+	for i in 20:
+		await get_tree().process_frame
+	print("fase: ", Ocorrencias.rua.atual().get("fase", "nada"))
+
+
+## O mesmo, com quem chama fora do recorte.
+func _denuncia_longe() -> void:
+	await _denuncia()
+	var n: Node3D = Ocorrencias.rua.atual().get("npc")
+	if n:
+		n.global_position = Mundo.calcada_perto(Jogo.jogador.global_position + Vector3(100, 0, 8))
