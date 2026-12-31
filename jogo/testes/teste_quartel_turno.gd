@@ -2,6 +2,22 @@ extends "res://testes/quartel_base.gd"
 ## Um turno inteiro no batalhão e na rua, e salvar no meio dele.
 
 
+## Para a mensagem de falha: por que a viatura não anda.
+func _onde_parou() -> String:
+	var v: Node3D = Quartel.viatura
+	var frente: Dictionary = v.ia._obstaculo(0.0, 15.0) if v.ia and v.ia.modo != "" else {}
+	if frente.get("pessoa", false):
+		var n: Node3D = frente.no
+		frente = {"folga": frente.folga, "lado": frente.lado, "em": n.global_position, "jogador": n == Jogo.jogador}
+		if n != Jogo.jogador:
+			frente.merge({"papel": n.ficha.papel, "dono": n.dono, "estado": n.estado, "passeio": n._passeio, "pausa": n._pausa,
+				"freio": n._freio, "pose": n._pose, "rota": n._rota, "nos": [n._no_antes, n._no], "vel": n.velocity})
+	return " (em %s, a %.0f km/h, ia '%s', rumo %s, esperando %s, gás %.1f, freio %.1f, freio de mão %s, tentativas %d, à frente %s, perto %s)" % [
+		v.global_position.round(), v.velocidade_kmh(), v.ia.modo if v.ia else "", Quartel.patrulha.rumo, Quartel.patrulha._embarcando,
+		v.gas, v.freio, v.freio_mao, v.ia._tentativas if v.ia else 0, frente,
+		Veiculos.perto(v.global_position, 9.0).map(func(o): return [o.tipo, v.to_local(o.global_position).round()])]
+
+
 func teste_turno_completo() -> void:
 	await iniciar_partida()
 	Relogio.correndo = false
@@ -23,7 +39,7 @@ func teste_turno_completo() -> void:
 	conferir(Quartel.viatura.entrar(Jogo.jogador, Quartel.assento_do_jogador()), "embarcou")
 	Relogio.correndo = true
 	var origem: Vector3 = Quartel.viatura.global_position
-	conferir(await ate(func(): return Quartel.viatura.global_position.distance_to(origem) > 40.0, 60.0), "o colega sai dirigindo")
+	conferir(await ate(func(): return Quartel.viatura.global_position.distance_to(origem) > 40.0, 60.0), "o colega sai dirigindo" + _onde_parou())
 	conferir(await ate(func(): return Quartel.turno_atual.metas_feitas >= 1, 240.0), "cumpre o primeiro ponto do cartão")
 	# Desce com a equipe e volta.
 	Quartel.viatura.parar_ia()
