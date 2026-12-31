@@ -344,6 +344,8 @@ func sair(quem: Node3D) -> void:
 		quem.animar("parado")
 	visual.atualizar_motor()
 	if quem == Jogo.jogador:
+		if sirene:
+			ligar_sirene(false)
 		Eventos.veiculo_saiu.emit(self)
 
 

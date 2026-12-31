@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ivlbmuglr4ff"
-path="res://.godot/imported/moto_rocam_logomarca_pmesp.png-e1f87cf5d4f12c0e6c5c0fd8ef5d65f9.ctex"
+uid="uid://b2a4yv6y4df1y"
+path="res://.godot/imported/moto_rocam_adesivos.png-17e6db42d5f47fc4c86c97c1c2149acc.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9f4d04997e171c2aa038cc75b9d3339d"
+"md5": "6c05c1924f98a1cfa3dbfa51271034a5"
 }
 
 [deps]
 
-source_file="res://veiculos/modelos/moto_rocam_logomarca_pmesp.png"
-dest_files=["res://.godot/imported/moto_rocam_logomarca_pmesp.png-e1f87cf5d4f12c0e6c5c0fd8ef5d65f9.ctex"]
+source_file="res://veiculos/modelos/moto_rocam_adesivos.png"
+dest_files=["res://.godot/imported/moto_rocam_adesivos.png-17e6db42d5f47fc4c86c97c1c2149acc.ctex"]
 
 [params]
 

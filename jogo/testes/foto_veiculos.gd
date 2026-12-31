@@ -1,5 +1,5 @@
 extends Node
-## Foto dos modelos: jogo.py foto x.png partida=1 codigo=res://testes/foto_veiculos.gd pos=... olhar=... [tipos=a,b] [sirene=1] [dentro=D:/pasta/prefixo]
+## Foto dos modelos: jogo.py foto x.png partida=1 codigo=res://testes/foto_veiculos.gd pos=... olhar=... [tipos=a,b] [sirene=1] [dentro=D:/pasta/prefixo] [volta=D:/pasta/prefixo]
 
 
 func preparar(_raiz: Node) -> void:
@@ -29,6 +29,30 @@ func preparar(_raiz: Node) -> void:
 		await get_tree().physics_frame
 	if a.has("dentro"):
 		await _de_dentro(String(a.dentro))
+	if a.has("volta"):
+		await _volta(String(a.volta))
+
+
+## volta=pasta/prefixo: frente, lado, trás e três quartos de cada modelo, um por vez, sem os outros na frente.
+func _volta(prefixo: String) -> void:
+	var cam := Camera3D.new()
+	cam.fov = 38.0
+	add_child(cam)
+	cam.make_current()
+	var todos: Array = Veiculos.lista().filter(func(v: Node3D) -> bool: return not v.reciclavel and v.global_position.distance_to(Vector3(0, 0, 60)) < 25.0)
+	for v: Node3D in todos:
+		for o: Node3D in todos:
+			o.visible = o == v
+		var k: float = v.comprimento / 4.4
+		var vistas := {"frente": Vector3(0, 1.3, -7.2), "lado": Vector3(7.4, 1.2, 0), "esquerda": Vector3(-7.4, 1.2, 0), "tras": Vector3(0, 1.5, 7.2), "quina": Vector3(4.2, 1.7, -5.6), "alto": Vector3(-3.6, 4.2, 5.4)}
+		for nome: String in vistas:
+			cam.global_position = v.to_global(vistas[nome] * k)
+			cam.look_at(v.global_position + Vector3.UP * v.altura * 0.48)
+			for q in 6:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s_%s_%s.jpg" % [prefixo, v.tipo, nome], 0.88)
+	cam.queue_free()
 
 
 ## dentro=pasta/prefixo: primeira pessoa ao volante de cada modelo, uma imagem por modelo.

@@ -7,6 +7,7 @@ const PASTA := "res://veiculos/modelos/"
 const TINTA_PLACA := Color("16181a")
 const TINTA_OFICIAL := Color("123a86") ## carro oficial usa letra azul na placa Mercosul
 const PERTO_LUZ := 45.0
+const CAMADA_CABINE := 1 << 9 ## o giroflex não ilumina esta camada: o teto barra a luz
 const MARCHAS := [18.0, 36.0, 60.0, 90.0, 130.0] ## km/h em que cada marcha acaba
 
 static var _pinturas := {}
@@ -31,6 +32,9 @@ var _placas: Array[Label3D] = []
 var _prefixos: Array[Label3D] = []
 var _giro_ligado := false
 var _por_dentro := false
+var _luz_cabine: OmniLight3D
+var _visor: Label3D ## velocidade, atrás do volante
+var _terminal: Label3D ## prefixo e hora, na tela da viatura
 var _tempo := randf()
 var _devagar := 0.0
 var _estado := ""
@@ -50,8 +54,13 @@ func montar(veiculo: RigidBody3D) -> void:
 			var mat := m.mesh.surface_get_material(s)
 			if mat and mat.resource_name.begins_with("Pintura"):
 				m.set_surface_override_material(s, _pintura(cor, mat))
+			elif mat is BaseMaterial3D and mat.albedo_texture: # dizeres da viatura legíveis mesmo vistos de raspão
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if _pecas.has("Interior"):
 		(_pecas["Interior"] as MeshInstance3D).visibility_range_end = 60.0
+		for nome: String in ["Interior", "AroVolante"]:
+			if _pecas.has(nome):
+				(_pecas[nome] as MeshInstance3D).layers = CAMADA_CABINE
 	_montar_rodas()
 	_montar_placas()
 	_volante = _pecas.get("Volante")
@@ -135,8 +144,8 @@ func _montar_placas() -> void:
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		base.add_child(q)
 		var p: String = v.ficha.placa
-		var t := _letreiro(base, p.left(3) + "\n" + p.substr(3) if moto else p, 0.062 if moto else 0.075, TINTA_OFICIAL if v.eh_viatura() else TINTA_PLACA)
-		t.position = Vector3(0, -0.016, 0.004)
+		var t := _letreiro(base, p.left(3) + "\n" + p.substr(3) if moto else p, 0.050 if moto else 0.075, TINTA_OFICIAL if v.eh_viatura() else TINTA_PLACA)
+		t.position = Vector3(0, -0.018 if moto else -0.016, 0.004)
 		if moto:
 			t.line_spacing = -22.0
 		# Letras largas (W, M) não podem passar da borda.
@@ -145,7 +154,10 @@ func _montar_placas() -> void:
 		_placas.append(t)
 	for nome: String in _pecas:
 		if nome.begins_with("Prefixo"):
-			var t := _letreiro(_pecas[nome], "", 0.05 if v.eh_moto() else (0.06 if nome == "PrefixoT" else 0.11), Color("15171a"))
+			# Branco sobre a lataria cinza; no teto, que é branco, preto e maior (é para o helicóptero ler).
+			var teto := nome == "PrefixoC"
+			var altura_letra := 0.17 if teto else ((0.036 if nome == "PrefixoT" else 0.026) if v.eh_moto() else (0.040 if nome == "PrefixoT" else 0.062))
+			var t := _letreiro(_pecas[nome], "", altura_letra, Color("15171a") if teto else Color("f4f3ef"))
 			t.position.z = 0.004
 			_prefixos.append(t)
 	atualizar_prefixo()
@@ -229,8 +241,8 @@ func atualizar_luzes() -> void:
 func atualizar_giroflex() -> void:
 	_giro_ligado = v.sirene or v.giroflex
 	if not _giro_ligado:
-		for p: String in ["GiroE", "GiroD"]:
-			_pintar(p, _luz("rubi", Color("8e0f16"), 0.0))
+		_pintar("GiroE", _luz("rubi", Color("8e0f16"), 0.0))
+		_pintar("GiroD", _luz("azul", Color("123c8e"), 0.0))
 		if _luz_giro:
 			_luz_giro.visible = false
 	elif _luz_giro == null:
@@ -238,6 +250,7 @@ func atualizar_giroflex() -> void:
 		_luz_giro.light_color = Color("ff2a24")
 		_luz_giro.omni_range = 13.0
 		_luz_giro.shadow_enabled = false
+		_luz_giro.light_cull_mask &= ~CAMADA_CABINE
 		_luz_giro.position = Vector3(0, v.altura + 0.45, 0)
 		add_child(_luz_giro)
 
@@ -251,7 +264,10 @@ func _aplicar_luzes(re: bool, freando: bool, pisca: bool) -> void:
 	_pintar("Lanternas", _luz("lanterna", Color("a3141a"), 4.0 if freando else (1.1 if v.farol else 0.0)))
 	_pintar("Re", _luz("re", Color("e8e6df"), 2.5 if re else 0.0))
 	for p: String in ["SetaE", "SetaD"]:
-		_pintar(p, _luz("seta", Color("d9720f"), 3.0 if pisca else 0.0))
+		if pisca or not v.eh_viatura():
+			_pintar(p, _luz("seta", Color("d9720f"), 3.0 if pisca else 0.0))
+		else: # lente clara, como nos modelos atuais da frota
+			_pintar(p, _luz("seta_clara", Color("a89a86"), 0.0))
 	if not _giro_ligado:
 		atualizar_giroflex()
 
@@ -351,6 +367,8 @@ func passo(delta: float) -> void:
 	if _giro_ligado:
 		_piscar_giroflex()
 	_clarear_vidros()
+	if _por_dentro and _luz_cabine:
+		_atualizar_painel()
 	if v.sleeping:
 		return
 	for r in _rodas:
@@ -394,18 +412,54 @@ func _clarear_vidros() -> void:
 		_vidro_claro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_vidro_claro.roughness = 0.1
 	_pintar("Vidros", _vidro_claro if dentro else null)
+	_mostrar_painel(dentro)
+
+
+## Painel aceso e um fio de luz na cabine, só com a câmera dentro: sem isso o painel vira uma mancha preta.
+func _mostrar_painel(sim: bool) -> void:
+	if not _pecas.has("Visor"):
+		return
+	if sim and _luz_cabine == null:
+		_luz_cabine = OmniLight3D.new()
+		_luz_cabine.omni_range = 2.2
+		_luz_cabine.light_specular = 0.0
+		_luz_cabine.shadow_enabled = false
+		_luz_cabine.position = Vector3(0, v.altura - 0.35, 0.05)
+		add_child(_luz_cabine)
+		_visor = _tela("Visor", 0.030)
+		_terminal = _tela("Terminal", 0.024)
+	if _luz_cabine:
+		_luz_cabine.visible = sim
+		_visor.visible = sim
+		_terminal.visible = sim
+	if sim:
+		_atualizar_painel()
+
+
+func _tela(peca: String, altura_letra: float) -> Label3D:
+	var t := _letreiro(_pecas[peca], "", altura_letra, Color("9bc27e"))
+	t.shaded = false
+	t.position.z = 0.003
+	return t
+
+
+func _atualizar_painel() -> void:
+	_luz_cabine.light_energy = 0.12 if Relogio.entre(17.75, 6.25) else 0.7
+	_visor.text = "%d km/h" % roundi(absf(float(v.velocidade_longa)) * 3.6)
+	_terminal.text = "%s\n%s" % [v.ficha.get("prefixo", ""), Relogio.texto_hora()]
 
 
 func _piscar_giroflex() -> void:
-	# Dois lampejos de cada lado, alternando.
+	# Vermelho do lado do motorista, azul do outro: dois lampejos de cada, alternando.
 	var fase := int(_tempo * 14.0) % 12
 	var e := fase in [0, 1, 3, 4]
 	var d := fase in [6, 7, 9, 10]
 	_pintar("GiroE", _luz("rubi", Color("ff1c18"), 3.2) if e else _luz("rubi", Color("8e0f16"), 0.0))
-	_pintar("GiroD", _luz("rubi", Color("ff1c18"), 3.2) if d else _luz("rubi", Color("8e0f16"), 0.0))
+	_pintar("GiroD", _luz("azul", Color("2a6bff"), 3.6) if d else _luz("azul", Color("123c8e"), 0.0))
 	if _luz_giro:
 		_luz_giro.light_energy = 3.5 if e or d else 0.0
 		_luz_giro.position.x = -0.5 if e else 0.5
+		_luz_giro.light_color = Color("ff2a24") if e else Color("3a74ff")
 
 
 func _a_cada_pouco() -> void:

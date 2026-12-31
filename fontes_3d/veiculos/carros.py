@@ -3,7 +3,8 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from lib import *
 from mathutils import Euler
-from perfis import P, portas as medir_portas
+from perfis import *
+from perfis import portas as medir_portas
 
 J = 15  # pontos por meia seção
 
@@ -19,6 +20,7 @@ class Carro:
         s.alto = s.A > 1.6
         s.piso = .24 if s.alto else .19
         s.pol = s.p.get("policia", False)
+        s.cara = s.p.get("cara", "")
         s.tinta = "Branca" if s.pol else "Pintura"
 
     # --- lataria de baixo -------------------------------------------------------------------
@@ -91,22 +93,26 @@ class Carro:
             c, nn = f.calc_center_median(), f.normal
             if nn.z < -.6 or c.z < zp:
                 f.material_index = 1
-            elif s.pol and abs(nn.x) > .72 and abs(c.y) < C2 - .25:
+            elif s.pol:
                 f.material_index = 2
-        if s.pol:
+        if s.pol:  # cada face usa o pedaço da folha que olha para ela
             uv = bm.loops.layers.uv.verify()
             for f in bm.faces:
+                c, nn = f.calc_center_median(), f.normal
                 for l in f.loops:
-                    v = l.vert.co
-                    t = (v.y + C2) / s.C
-                    lado = f.calc_center_median().x > 0
-                    # Folha: metade de cima = lado direito, metade de baixo = lado esquerdo; altura útil 0 a 1,25 m.
-                    l[uv].uv = (t if lado else 1 - t, (.5 if lado else 0) + min(v.z, 1.25) / 1.25 * .5)
+                    x, y, z = l.vert.co
+                    if nn.z > .55 and c.y > s.p["para"] - .35:
+                        q = folha_capo(s.p, s.C, x, y)
+                    elif abs(nn.y) > .62 and abs(nn.y) > abs(nn.x):
+                        q = folha_ponta(FRENTE if c.y > 0 else TRAS, x, z)
+                    else:
+                        q = folha_lado(s.C, c.x > 0, y, z)
+                    l[uv].uv = (q[0] / FOLHA[0], 1 - q[1] / FOLHA[1])
         o = objeto("baixo", bm, [s.tinta, "Preto", s.lateral() if s.pol else s.tinta])
         return o
 
     def lateral(s):
-        return mat("Lateral_" + s.tipo, RAIZ / f"fontes_3d/veiculos/texturas/lateral_{s.tipo}.png")
+        return mat("Lateral_" + s.tipo, RAIZ / f"fontes_3d/veiculos/texturas/{s.tipo}/pintura.png")
 
     # --- cabine -----------------------------------------------------------------------------
     def cabine(s):
@@ -212,7 +218,28 @@ class Carro:
         s.vidros = objeto("Vidros", bv, ["Vidro"], suave=60)
         s.forro = objeto("forro", forro, ["Forro"], suave=60)
         s.molde_cab = objeto("molde", molde, ["Preto"])
-        return objeto("cabine", bm, [s.tinta, "Preto"], suave=50)
+        if s.pol:
+            s.pintar_cabine(bm)
+        return objeto("cabine", bm, [s.tinta, "Preto", "Cinza", "Vermelho"], suave=50)
+
+    def pintar_cabine(s, bm):
+        """Teto e colunas da frente brancos, colunas de trás cinza, com o fecho vermelho da onda subindo até o teto."""
+        p = s.p
+        v = onda(p, s.d)[-1][0]  # onde a onda chega ao vidro
+        xt = p["wt"] / .86 * s.W * .80
+        cortes = [((0, y, 0), (0, 1, 0)) for y in (v - .042, v - .022, v + .022)] + [((l * xt, 0, 0), (1, 0, 0)) for l in (1, -1)] + [((0, p["y2"] + .16, 0), (0, 1, 0))]
+        for co, no in cortes:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, dist=1e-4)
+        for f in bm.faces:
+            if f.material_index:
+                continue
+            c = f.calc_center_median()
+            if abs(c.x) < xt and c.z > s.A - .12 and c.y > p["y2"] + .16:
+                continue
+            if v - .022 < c.y < v + .022:
+                f.material_index = 3
+            elif c.y < v - .042:
+                f.material_index = 2
 
     # --- montagem ---------------------------------------------------------------------------
     def montar(s):
@@ -331,7 +358,67 @@ class Carro:
     def rosto(s, bm, sinal, cantos, **k):
         return s.casca_baixo.remendo(bm, cantos, (0, -sinal, 0), **k)
 
+    def frente_viatura(s, bm):
+        """Rosto da Duster (grade larga entre faróis baixos) ou da Trailblazer (grade alta em dois andares). Sem emblema de marca."""
+        W, dus = s.W, s.cara == "duster"
+        zc = interp(s.p["topo"], s.C / 2)
+        R = lambda *a, **k: s.rosto(bm, 1, *a, **k)
+        faixa = lambda z0, z1, w0, w1: [(-w0, z0), (w0, z0), (w1, z1), (-w1, z1)]
+        g1 = zc - .045
+        g0 = g1 - (.175 if dus else .30)
+        gl = W * (.52 if dus else .50)
+        R(faixa(g0 - .018, g1 + .010, gl * .95, gl * 1.04), mi=1, n=10, m=2, redondo=.10, afasta=.003)
+        R(faixa(g0, g1, gl * .92, gl), mi=0, n=10, m=2, redondo=.10, afasta=.008)
+        if dus:
+            for k in range(3):  # colmeia: gomos em três fileiras desencontradas
+                z = mistura(g0, g1, (k + .5) / 3)
+                for i in range(-4, 5):
+                    x = (i + (.5 if k == 1 else 0)) * gl * .205
+                    if .045 < abs(x) < gl * .90:
+                        R([(x - .030, z - .014), (x + .030, z - .014), (x + .030, z + .014), (x - .030, z + .014)], mi=3, n=1, m=1, redondo=0, afasta=.014, borda=.006)
+            R([(0, g0 + .005), (.052, (g0 + g1) / 2), (0, g1 - .003), (-.052, (g0 + g1) / 2)], mi=1, n=4, m=4, redondo=0, afasta=.022)
+        else:
+            for z in (g0 + .035, g0 + .075, g0 + .115, g1 - .030, g1 - .060):
+                R(faixa(z - .006, z + .006, gl * .90, gl * .92), mi=3, n=10, m=1, redondo=0, afasta=.014, borda=.006)
+            zm = g1 - .125
+            R(faixa(zm - .030, zm + .030, gl * 1.0, gl * 1.0), mi=2, n=10, m=1, redondo=0, afasta=.014)
+            R(faixa(zm - .034, zm - .027, gl * 1.0, gl * 1.0), mi=1, n=10, m=1, redondo=0, afasta=.018, borda=.006)
+            R(faixa(zm - .022, zm + .022, .085, .085), mi=1, n=6, m=3, redondo=.25, afasta=.021)
+        # para-choque: boca de baixo, protetor claro e nichos de neblina
+        z0 = s.piso + .10
+        R(faixa(z0 + .02, z0 + .125, W * .46, W * .52), mi=0, n=10, m=2, redondo=.12, afasta=.004)
+        for k in range(2):
+            z = z0 + .05 + .04 * k
+            R(faixa(z - .005, z + .005, W * .44, W * .46), mi=3, n=8, m=1, redondo=0, afasta=.010, borda=.005)
+        R(faixa(z0 - .035, z0 - .002, W * .42, W * .46), mi=1, n=8, m=1, redondo=.1, afasta=.006)
+        fa = bmesh.new()
+        se = {1: bmesh.new(), -1: bmesh.new()}
+        for l in (1, -1):
+            def Q(pts):  # cantos dados do lado direito, na ordem de dentro para fora
+                return pts if l > 0 else [(-pts[k][0], pts[k][1]) for k in (1, 0, 3, 2)]
+            a, b = gl * 1.05, W * .975
+            h0, h1 = g1 - (.165 if dus else .150), g1 + (.012 if dus else .020)
+            q = [(a, h0 + (.012 if dus else .030)), (b, h0 + .045), (b, h1 + .015), (a, h1)]
+            R(Q(q), mi=0, afasta=.005, redondo=.18, n=10, m=3)
+            def m(f, g):
+                x = mistura(a, b, f)
+                return x, mistura(mistura(q[0][1], q[1][1], f), mistura(q[3][1], q[2][1], f), g)
+            cel = lambda f0, f1, g0_, g1_: Q([m(f0, g0_), m(f1, g0_), m(f1, g1_), m(f0, g1_)])
+            for f0, f1 in ((.10, .36), (.42, .68)):  # dois blocos cromados com a lente no meio
+                R(cel(f0, f1, .30, .88), mi=1, afasta=.008, redondo=.35, n=5, m=3)
+                s.rosto(fa, 1, cel(f0 + .035, f1 - .035, .38, .80), afasta=.013, redondo=.6, n=5, m=4)
+            s.rosto(fa, 1, cel(.06, .72, .12, .20), afasta=.011, redondo=.1, n=8, m=1)  # luz diurna
+            s.rosto(se[l], 1, cel(.77, .90, .30, .74), afasta=.010, redondo=.4, n=5, m=4)
+            xn = W * .72
+            R(Q([(xn - .085, z0 + .035), (xn + .085, z0 + .045), (xn + .085, z0 + .145), (xn - .085, z0 + .125)]), mi=0, n=4, m=3, redondo=.3, afasta=.006)
+            R(Q([(xn - .035, z0 + .055), (xn + .035, z0 + .055), (xn + .035, z0 + .120), (xn - .035, z0 + .120)]), mi=1, n=4, m=4, redondo=1, afasta=.012)
+        objeto("Farois", fa, ["Farol"])
+        s._se = se
+        s.zplaca_d = z0 + .075
+
     def frente(s, bm):
+        if s.cara:
+            return s.frente_viatura(bm)
         W, alto = s.W, s.alto
         zc = interp(s.p["topo"], s.C / 2)
         g0, g1 = zc - (.27 if alto else .20), zc - (.05 if alto else .06)
@@ -372,7 +459,11 @@ class Carro:
         zc = interp(p["topo"], -C2)
         la, re = bmesh.new(), bmesh.new()
         for l in (1, -1):
-            if s.alto or s.tipo == "hatch":
+            if s.cara == "trailblazer":  # lanterna larga, que entra na tampa
+                z0, z1, x0 = zc - .30, zc - .10, W * .60
+            elif s.cara == "duster":
+                z0, z1, x0 = zc - .30, zc - .085, W * .70
+            elif s.alto or s.tipo == "hatch":
                 z0, z1, x0 = zc - .33, zc - .055, W * .73
             else:
                 z0, z1, x0 = zc - .24, zc - .085, W * .48
@@ -393,6 +484,8 @@ class Carro:
         s.zplaca_t = zc - (.21 if s.alto else .16 if s.tipo != "sedan" else .20)
         if s.tipo == "pickup":
             s.zplaca_t = s.piso + .26
+        if s.pol:  # desce a placa: em cima dela vai o POLÍCIA MILITAR
+            s.zplaca_t = zc - .315
         z = s.zplaca_t
         s.rosto(bm, -1, [(-.25, z - .09), (.25, z - .09), (.25, z + .09), (-.25, z + .09)], mi=0, n=6, m=3, redondo=.1)
         s.rosto(bm, -1, [(-.09, z + .10), (.09, z + .10), (.09, z + .125), (-.09, z + .125)], mi=1, n=4, m=1, redondo=.1, afasta=.012)
@@ -401,7 +494,7 @@ class Carro:
         c.linha(bm, [(x * W * .93, 0, zp + .03) for x in (-1, -.5, 0, .5, 1)], 1, .010, .0015, 0, (0, 1, 0))
         s.rosto(bm, -1, [(-W * .60, s.piso + .13), (W * .60, s.piso + .13), (W * .56, s.piso + .22), (-W * .56, s.piso + .22)], mi=0, n=8, m=2, redondo=.2)
         for l in (1, -1):
-            xt = l * W * (.66 if s.alto or s.tipo == "hatch" else .44)
+            xt = l * W * (.62 if s.cara == "duster" else .82 if s.cara else .66 if s.alto or s.tipo == "hatch" else .44)
             if s.tipo != "sedan":
                 c.linha(bm, [(xt, 0, zc - .02), (xt, 0, zp + .03)], 1, .008, .0015, 0, (0, 1, 0))
         tubo(bm, [(W * .55, -C2 + .25, s.piso + .02), (W * .55, -C2 - .02, s.piso + .02)], .028, 1, 10)
@@ -414,7 +507,7 @@ class Carro:
             h, n = s.casca.raio((l * 3, ye, zb + .06), (-l, 0, 0))
             x = h.x if h else l * W * .94
             t = 1.2 if s.alto else 1
-            elipsoide(bm, (x + l * .115, ye + .015, zb + .085), (.095 * t, .055, .066 * t), 2, 14, 10)
+            elipsoide(bm, (x + l * .115, ye + .015, zb + .085), (.095 * t, .055, .066 * t), 0 if s.pol else 2, *((10, 7) if s.pol else (14, 10)))
             caixa(bm, (x + l * .115, ye - .038, zb + .085), (.155 * t, .012, .095 * t), .005, 1)
             tubo(bm, [(x - l * .02, ye + .01, zb + .02), (x + l * .06, ye + .01, zb + .06)], .018, 0, 6)
             # limpador
@@ -427,12 +520,20 @@ class Carro:
             if p.get("estribo"):
                 caixa(bm, (l * (W * .96), (s.yd + s.yt) / 2, s.piso + .05), (.16, s.yd - s.yt - 2 * s.R - .26, .045), .018, 0)
         tubo(bm, [(0, p["y2"] + .12, s.A - .03), (0, p["y2"] - .02, s.A + (.14 if not s.alto else .10))], [.012, .003], 0, 5)
-        if s.pol:  # quebra-mato discreto
-            tubo(bm, [(-W * .52, s.C / 2 + .05, s.piso + .20), (-W * .50, s.C / 2 + .12, s.piso + .30), (W * .50, s.C / 2 + .12, s.piso + .30), (W * .52, s.C / 2 + .05, s.piso + .20)], .024, 0, 8)
+        if p.get("quebra_mato"):
+            C2, z0 = s.C / 2, s.piso
+            for l in (1, -1):  # duas chapas curvas em pé, com borracha na frente
+                for a, b, m, r in ((0, .030, 0, .030), (.024, .012, 3, .020)):
+                    tubo(bm, [(l * W * .40, C2 + .06 + a, z0 + .10), (l * W * .41, C2 + .15 + a, z0 + .24), (l * W * .41, C2 + .165 + a, z0 + .52), (l * W * .40, C2 + .13 + a, z0 + .72), (l * W * .39, C2 + .02 + a, z0 + .82)], r, m, 6)
+            for z, k in ((.70, .15), (.44, .17), (.20, .13)):
+                tubo(bm, [(-W * .40, C2 + k, z0 + z), (0, C2 + k + .015, z0 + z), (W * .40, C2 + k, z0 + z)], .021, 0, 6)
+            for l in (1, -1):  # abas que protegem os faróis
+                tubo(bm, [(l * W * .40, C2 + .13, z0 + .68), (l * W * .72, C2 + .02, z0 + .64), (l * W * .80, C2 - .08, z0 + .52), (l * W * .74, C2 + .02, z0 + .34), (l * W * .41, C2 + .15, z0 + .30)], .018, 0, 6)
 
     def interior(s):
         p, d, W = s.p, s.d, s.W
         b, z = d["banco"], -d["banco_z"]
+        g = 1 if s.pol else 2  # a viatura gasta triângulos no painel: chanfro simples no resto
         bm = bmesh.new()  # 0 tecido, 1 painel
         x = s.L * .215
         zf = max(s.piso + .06, b - .36)
@@ -440,30 +541,44 @@ class Carro:
         # cuba: assoalho e forros de porta
         caixa(bm, (0, (y0 + y1) / 2, zf), (W * 1.72, y1 - y0, .02), 0, 1)
         for l in (1, -1):
-            caixa(bm, (l * W * .87, (y0 + y1) / 2, (zf + p["base"]) / 2), (.03, y1 - y0, p["base"] - zf), .01, 1)
+            caixa(bm, (l * W * .87, (y0 + y1) / 2, (zf + p["base"]) / 2), (.03, y1 - y0, p["base"] - zf), .01, 1, None, g)
         caixa(bm, (0, y0, (zf + p["base"]) / 2), (W * 1.72, .03, p["base"] - zf), 0, 1)
         def banco(cx, y, larg, enc=True):
-            caixa(bm, (cx, y + .06, b - .075), (larg, .50, .15), .05, 0)
+            caixa(bm, (cx, y + .06, b - .075), (larg, .50, .15), .05, 0, None, g)
             G = Euler((math.radians(14), 0, 0))
-            caixa(bm, (cx, y - .24, b + .27), (larg * .96, .13, .60), .05, 0, G)
+            caixa(bm, (cx, y - .24, b + .27), (larg * .96, .13, .60), .05, 0, G, g)
             if enc:
-                caixa(bm, (cx, y - .335, b + .655), (larg * .48, .09, .17), .035, 0, G)
+                caixa(bm, (cx, y - .335, b + .655), (larg * .48, .09, .17), .035, 0, G, g)
         for l in (1, -1):
             banco(l * x, z, .50)
         if "banco_tras_z" in d:
             yt = -d["banco_tras_z"]
             banco(0, yt, W * 1.5, False)
             for l in (1, -1):
-                caixa(bm, (l * x, yt - .335, b + .62), (.22, .08, .13), .03, 0)
+                caixa(bm, (l * x, yt - .335, b + .62), (.22, .08, .13), .03, 0, None, g)
         # painel, console e capelinha
         yp = p["para"] - .30
         caixa(bm, (0, yp + .05, p["base"] - .10), (W * 1.70, .46, .26), .07, 1)
         caixa(bm, (-x, yp - .17, p["base"] + .015), (.34, .14, .07), .03, 1)
-        caixa(bm, (0, yp - .30, b - .08), (.22, .60, .22), .04, 1)
-        caixa(bm, (0, yp - .185, p["base"] - .10), (.24, .02, .13), .008, 0)
+        caixa(bm, (0, yp - .30, b - .08), (.22, .60, .22), .04, 1, None, g)
+        caixa(bm, (0, yp - .185, p["base"] - .10), (.24, .02, .13), .008, 0, None, g)
         if s.pol:
-            caixa(bm, (.02, yp - .15, p["base"] + .06), (.22, .03, .15), .01, 1)  # terminal da viatura
-        o = objeto("interior", bm, ["Tecido", "Painel"], suave=50)
+            caixa(bm, (.02, yp - .15, p["base"] + .06), (.22, .03, .15), .01, 0, None, 1)  # terminal da viatura
+            caixa(bm, (.02, yp - .1665, p["base"] + .06), (.195, .004, .125), 0, 2)
+            vazio("Terminal", (.02, yp - .170, p["base"] + .06))
+            caixa(bm, (-x, yp - .2415, p["base"] + .018), (.27, .004, .052), 0, 2)  # mostrador atrás do volante
+            vazio("Visor", (-x, yp - .245, p["base"] + .018))
+            for cx in (-x - .19, -x + .19, .02 - .085, .02 + .085, x, W * .74):  # saídas de ar
+                if abs(cx) < W * .80:
+                    caixa(bm, (cx, yp - .183, p["base"] - .035), (.115, .012, .055), .010, 0, None, 1)
+                    caixa(bm, (cx, yp - .190, p["base"] - .035), (.100, .006, .005), 0, 3)
+            caixa(bm, (x, yp - .185, p["base"] - .135), (.38, .010, .085), .012, 1, None, 1)  # porta-luvas
+            caixa(bm, (0, yp - .200, p["base"] - .135), (.17, .012, .050), .006, 0, None, 1)  # rádio
+            for l in (1, -1):
+                tubo(bm, [(l * .062, yp - .205, p["base"] - .135), (l * .062, yp - .222, p["base"] - .135)], .012, 3, 6)
+            tubo(bm, [(0, yp - .36, b + .02), (.0, yp - .35, b + .11)], .010, 3, 6)  # câmbio
+            elipsoide(bm, (0, yp - .35, b + .13), (.022, .026, .030), 0, 7, 5)
+        o = objeto("interior", bm, ["Tecido", "Painel", "Tela", "Metal"], suave=50)
         juntar("Interior", [o, s.forro])
         # volante
         vy, vz = z + .40, b + .30
@@ -488,8 +603,18 @@ class Carro:
         torno(bm, [(-h * .80, a, 0), (-h, a + .012, 0), (-h, R - .035, 0), (-h * .80, R - .006, 0), (0, R, 0),
                    (h * .80, R - .006, 0), (h, R - .035, 0), (h * 1.02, a + .03, 0), (h * .93, a + .004, 1), (h * .90, a - .012, 1),
                    (h * .55, a - .022, 1), (-h * .5, a - .03, 2), (-h * .55, 0, 2)], 24)
-        n = 5
+        n = 6 if s.cara == "trailblazer" else 5
         xe = h * .74
+        if s.cara == "duster":  # roda de aço da versão de frota: disco com furos e calota só no cubo
+            xe = h * .50
+            torno(bm, [(h * .55, a - .022, 1), (h * .30, a - .045, 1), (h * .34, a * .52, 1), (h * .62, a * .40, 1), (h * .60, a * .22, 1), (h * .60, 0, 1)], 24)
+            for k in range(8):
+                t = math.tau * k / 8
+                c = Vector((h * .335, a * .72 * math.sin(t), a * .72 * math.cos(t)))
+                e1, e2 = Vector((0, math.cos(t), -math.sin(t))), Vector((0, math.sin(t), math.cos(t)))
+                vs = [bm.verts.new(c + e1 * .030 * math.cos(u) + e2 * .021 * math.sin(u) + Vector((.0035, 0, 0))) for u in (math.tau * i / 10 for i in range(10))]
+                bm.faces.new(vs if (vs[1].co - vs[0].co).cross(vs[2].co - vs[1].co).x > 0 else vs[::-1]).material_index = 2
+            n = 0
         for k in range(n):  # raios duplos
             for dlt in (-.17, .17):
                 t = math.tau * k / n + dlt
@@ -511,13 +636,16 @@ class Carro:
         for f in bm.faces:
             if f.material_index == 1 and len(f.verts) == 4 and abs(f.normal.x) > .5 and f.normal.x < 0 and f.calc_center_median().x > h * .4:
                 f.normal_flip()
-        objeto("Roda", bm, ["Borracha", "Aro", "Preto"], suave=32)
+        # Trailblazer de patrulha roda com aro preto
+        objeto("Roda", bm, ["Borracha", "AroPreto" if s.cara == "trailblazer" else "Aro", "Preto"], suave=32)
 
     def placas(s):
         # Vazios com a face voltada para fora; no jogo o +Z local vira a face da placa.
         for nome, sinal, z in (("PlacaD", 1, s.zplaca_d), ("PlacaT", -1, s.zplaca_t)):
             h, n = s.casca_baixo.raio((0, sinal * 5, z), (0, -sinal, 0))
             rz = math.atan2(n.z, math.hypot(n.x, n.y))
+            if sinal > 0 and s.p.get("quebra_mato"):  # com o quebra-mato, a placa vai presa nele
+                h, n = Vector((0, s.C / 2 + .165, s.piso + .32)), Vector((0, 1, 0))
             o = vazio(nome, h + n * (.034 if sinal > 0 else .020))
             # No glTF (y para cima) um objeto sem rotação tem +Z = -Y do Blender (traseira).
             o.rotation_euler = (-rz, 0, math.pi if sinal > 0 else 0)
@@ -528,34 +656,41 @@ class Carro:
         z = s.A + .02
         w = s.W * 1.22
         base = bmesh.new()
-        caixa(base, (0, y, z + .018), (w * .98, .25, .036), .014, 0)
+        caixa(base, (0, y, z + .018), (w * .98, .25, .036), .014, 0, None, 1)
         for l in (1, -1):
-            caixa(base, (l * w * .36, y, z - .02), (.05, .20, .06), .01, 0)
+            caixa(base, (l * w * .36, y, z - .02), (.05, .20, .06), .01, 0, None, 1)
         caixa(base, (0, y, z + .068), (.20, .25, .075), .02, 0)
         juntar("Carroceria", [s.carroceria, objeto("base", base, ["Preto"])])
         for l, n in ((-1, "GiroE"), (1, "GiroD")):
             bm = bmesh.new()
             m = (w * .5 + .10) / 2
             caixa(bm, (l * m, y, z + .074), (w * .5 - .10, .235, .082), .032, 0, None, 3)
-            objeto(n, bm, ["Rubi"])
+            objeto(n, bm, ["Rubi" if l < 0 else "Azul"])  # vermelho do lado do motorista, azul do outro
         c = s.casca_baixo
-        # prefixo: para-lama dianteiro dos dois lados e tampa traseira
+        # prefixo: quarto traseiro dos dois lados, tampa (à direita da placa) e teto
         for nome, l in (("PrefixoD", 1), ("PrefixoE", -1)):
-            h, n = c.raio((l * 3, s.yd + .02, s.R * 2 + .20), (-l, 0, 0))
+            h, n = c.raio((l * 3, s.yt - .20, s.p["base"] - .085), (-l, 0, 0))
             o = vazio(nome, h + n * .004)
             o.rotation_euler = (0, 0, l * math.pi / 2)
-        h, n = c.raio((s.W * .50, -5, s.zplaca_t), (0, 1, 0))  # ao lado da placa, longe do POLÍCIA MILITAR
+        h, n = c.raio((.405, -5, s.zplaca_t + .045), (0, 1, 0))
         vazio("PrefixoT", h + n * .012)
-        # textos do capô e da tampa
+        h, n = s.casca.raio((0, mistura(s.p["y1"], s.p["y2"], .55), 5), (0, 0, -1))
+        o = vazio("PrefixoC", h + n * .006)
+        o.rotation_euler = (-math.pi / 2, 0, 0)  # lido por quem olha de trás e de cima
+        # bandeira do Estado na coluna de trás
         bm = bmesh.new()
-        C2 = s.C / 2
-        yc = (s.p["para"] + C2 - .32) / 2 + .02
-        c.remendo(bm, [(-.52, yc - .13), (.52, yc - .13), (.52, yc + .13), (-.52, yc + .13)], (0, 0, -1), afasta=.003, n=12, m=4, redondo=0, borda=0, uv=True, girado=True)
-        objeto("dizer_capo", bm, [mat("DizerCapo", RAIZ / "fontes_3d/veiculos/texturas/capo.png")])
-        bm = bmesh.new()
-        zt = s.zplaca_t - .19
-        c.remendo(bm, [(-.42, zt - .06), (.42, zt - .06), (.42, zt + .06), (-.42, zt + .06)], (0, 1, 0), afasta=.004, n=8, m=2, redondo=0, borda=0, uv=True)
-        objeto("dizer_tampa", bm, [mat("DizerTampa", RAIZ / "fontes_3d/veiculos/texturas/tampa.png")])
+        yb = mistura(s.p["vig"], s.p["y2"], .42) + .175
+        zb = s.p["base"] + .13
+        for l in (1, -1):
+            q = [(yb - .062, zb - .038), (yb + .062, zb - .038), (yb + .062, zb + .038), (yb - .062, zb + .038)]
+            s.casca.remendo(bm, q if l > 0 else [q[1], q[0], q[3], q[2]], (-l, 0, 0), afasta=.003, n=3, m=3, redondo=0, borda=0, uv=True)
+        lay = bm.loops.layers.uv.verify()
+        x, y, w, h = BANDEIRA
+        for f in bm.faces:
+            for lp in f.loops:
+                u, v = lp[lay].uv
+                lp[lay].uv = ((x + u * w) / FOLHA[0], 1 - (y + (1 - v) * h) / FOLHA[1])
+        s.carroceria = juntar("Carroceria", [s.carroceria, objeto("bandeira", bm, [s.lateral()])])
 
 
 if __name__ == "__main__":

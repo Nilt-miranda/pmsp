@@ -2,23 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwb2nfw3o06ng"
-path="res://.godot/imported/viatura_duster_capo.png-875f926feadca4e0165edaf53b9e2cb6.ctex"
+uid="uid://6tjd0v4uveop"
+path.s3tc="res://.godot/imported/viatura_sw4_pintura.png-be257899af3a4d716d76f41e4eabdf9e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "1177498f257e5acf730adfe90cfe82d8"
+"md5": "9aa7af837b72ed1ad6403bbf4b5c51c3"
 }
 
 [deps]
 
-source_file="res://veiculos/modelos/viatura_duster_capo.png"
-dest_files=["res://.godot/imported/viatura_duster_capo.png-875f926feadca4e0165edaf53b9e2cb6.ctex"]
+source_file="res://veiculos/modelos/viatura_sw4_pintura.png"
+dest_files=["res://.godot/imported/viatura_sw4_pintura.png-be257899af3a4d716d76f41e4eabdf9e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
