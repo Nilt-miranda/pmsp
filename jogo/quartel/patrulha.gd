@@ -41,8 +41,9 @@ func _ready() -> void:
 	Eventos.abordagem_iniciada.connect(_ao_abordar)
 	Eventos.abordagem_encerrada.connect(func(_a: Node3D, _r: Dictionary) -> void: _ao_encerrar_abordagem.call_deferred())
 	Eventos.jogador_ferido.connect(_calma_acabou.unbind(2))
-	Eventos.ocorrencia_aceita.connect(func(_oc: Dictionary) -> void: _decidir())
+	Eventos.ocorrencia_aceita.connect(_ao_aceitar)
 	Eventos.operacao_iniciada.connect(_ao_iniciar_operacao)
+	_ouvir_rua.call_deferred() # `Ocorrencias` fica pronto depois do quartel
 
 
 func zerar() -> void:
@@ -289,7 +290,7 @@ func objetivo() -> Dictionary:
 		var p := _pos_blitz()
 		return {"texto": "Blitz às 21h: %s" % Mundo.endereco_em(p), "pos": p}
 	if rumo.get("tipo", "") == "rua":
-		return {"texto": "Veja o que a pessoa quer", "pos": Dados.vetor(rumo.pos)}
+		return {"texto": "Desça para agir ou siga a patrulha (C)" if rumo.has("flagrante") else "Veja o que a pessoa quer", "pos": Dados.vetor(rumo.pos)}
 	if rumo.get("tipo", "") == "livre":
 		return {"texto": "Patrulhando: %s" % Mundo.endereco_em(Dados.vetor(rumo.pos)), "pos": Dados.vetor(rumo.pos)}
 	var m := meta_atual()
@@ -414,7 +415,8 @@ func _retomar_marcha() -> void:
 ## Sirene é decisão do jogador, em qualquer banco. Uma lembrança por ocorrência.
 func _lembrar_da_sirene() -> void:
 	var oc: Dictionary = Ocorrencias.ativa
-	if oc.is_empty() or int(oc.get("prioridade", 1)) < 2 or _fase() not in ["", "caminho"] or int(oc.get("id", 0)) == _avisou_sirene or viatura.sirene:
+	if oc.is_empty() or int(oc.get("prioridade", 1)) < 2 or _fase() not in ["", "caminho"] or int(oc.get("id", 0)) == _avisou_sirene or viatura.sirene \
+			or _veio_da_rua(oc):
 		return
 	_avisou_sirene = int(oc.get("id", 0))
 	Interface.notificar("Chamado urgente. Sirene: tecla G.")
@@ -439,7 +441,8 @@ func _ao_chegar() -> void:
 			_fala(colega_motorista(), "Chegamos. É aqui.")
 		"rua":
 			rumo.ate = Relogio.minutos + ESPERA_NA_RUA
-			_comentar("rua_parou", colega_motorista())
+			if not rumo.has("flagrante"):
+				_comentar("rua_parou", colega_motorista())
 		"livre":
 			rumo.ate = Relogio.minutos + 25
 			viatura.circular(34.0)
@@ -675,6 +678,70 @@ func _ao_iniciar_operacao(tipo: String) -> void:
 
 # --- Rua viva ---------------------------------------------------------------
 
+func _ouvir_rua() -> void:
+	var rua: Variant = Ocorrencias.get("rua")
+	if rua != null:
+		rua.comecou.connect(_ao_comecar_rua)
+		rua.terminou.connect(_ao_terminar_rua)
+
+
+## Quem está acenando já tem fala em encostar_para. Do roubado parado ninguém avisa: só se fala depois da placa confirmada.
+func _ao_comecar_rua(evento: Dictionary) -> void:
+	parar_de_acelerar()
+	match evento.get("tipo", ""):
+		"flagrante":
+			_comentar("rua_flagrante")
+			# Ninguém pula de carro andando: o colega encosta perto e o jogador decide se desce.
+			if _calmo() and _embarcado() and _ao_volante() and _embarcando.is_empty():
+				ir(evento.pos, "rua")
+				rumo.flagrante = true
+				Quartel.atualizar_objetivo()
+		"roubado_parado":
+			_comentar("rua_achou")
+		"camera":
+			# Deixa o aviso do COPOM terminar.
+			await get_tree().create_timer(4.0, false).timeout
+			if _segue() and Ocorrencias.ativa.is_empty():
+				_comentar("rua_camera")
+
+
+## Virou ocorrência: daí em diante vale o fluxo dela. Senão, a viatura larga a parada e volta ao que fazia.
+func _ao_terminar_rua(evento: Dictionary, como: String) -> void:
+	if _perguntando:
+		Interface.cancelar_escolha() # quem chamava desistiu: não há mais por que encostar
+	if como == "ocorrencia" or not _segue():
+		return
+	match como:
+		"resolvido", "copom", "perdido":
+			_comentar("rua_" + como)
+		"achado":
+			if evento.get("tipo", "") != "roubado_parado":
+				_comentar("rua_achou")
+		"abandonado":
+			if evento.get("tipo", "") == "flagrante":
+				_comentar("rua_abandonado")
+	if rumo.get("tipo", "") == "rua":
+		_seguir_depois_da_rua()
+
+
+## Aceita pelo rádio, a ocorrência é longe e só interessa a quem dirige. Nascida na rua com o jogador a pé, a equipe desce para ajudar.
+func _ao_aceitar(oc: Dictionary) -> void:
+	if _veio_da_rua(oc) and Quartel.em_servico and is_instance_valid(viatura) and not _embarcado() and viatura.parado() \
+			and viatura.global_position.distance_to(oc.pos) < COLEGA_PERDIDO \
+			and viatura.global_position.distance_to(Jogo.jogador.global_position) < COLEGA_PERDIDO:
+		for id: String in _embarcando:
+			var n := _corpo(id)
+			if n != null and _funcao(id) != "motorista":
+				_dar_cobertura(n) # ainda voltava a pé para a viatura
+		_embarcando = {}
+		_descer_equipe()
+	_decidir()
+
+
+func _veio_da_rua(oc: Dictionary) -> bool:
+	return oc.get("dados", {}).get("origem", "radio") != "radio"
+
+
 ## Alguém na rua quer atenção. Com colega ao volante, pergunta ao jogador e encosta perto; true = vai parar.
 ## false não quer dizer recusa: dirigindo o jogador, ou com ele a pé, o colega só comenta. Use com await.
 func encostar_para(alvo: Node3D) -> bool:
@@ -780,7 +847,10 @@ func _reparar_placas() -> void:
 	var id := Convivio.mais_proximo(Quartel.equipe.filter(func(m: Dictionary) -> bool: return _corpo(m.id) != null))
 	if id == "" or Convivio.relacao(id) < 10.0:
 		return
+	var parados: Array = Veiculos.roubado_parado_do_dia().map(func(r: Dictionary) -> String: return r.placa)
 	for v: Node3D in Veiculos.perto(viatura.global_position, 32.0):
+		if parados.has(v.ficha.placa): # esse é para o jogador descobrir
+			continue
 		if v == viatura or not v.roubado() or Quartel.turno_atual.avisadas.has(v.ficha.placa) or randf() > 0.6:
 			continue
 		Quartel.turno_atual.avisadas.append(v.ficha.placa)
@@ -869,7 +939,8 @@ func minuto(m: int) -> void:
 	if not _calmo():
 		return
 	if rumo.get("tipo", "") == "rua":
-		if _embarcado() and rumo.ate > 0 and m >= rumo.ate:
+		# Com o controle preso, o jogador ainda está conversando pela janela.
+		if _embarcado() and rumo.ate > 0 and m >= rumo.ate and Jogo.controle_livre():
 			_seguir_depois_da_rua()
 		return
 	_andar_metas()
