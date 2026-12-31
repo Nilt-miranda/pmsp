@@ -165,7 +165,7 @@ def main():
                             "6000,6000", "res://testes/foto.tscn", "--", "--sem-menu", "saida=" + saida, *a[1:]], 100, BANNER, None, 40))
     elif cmd == "desempenho":
         saida = str(RAIZ / "capturas/desempenho").replace("\\", "/")
-        with vaga("blender1"), vaga("godot1") as v, vaga("godot2"):  # Blender primeiro: é a espera mais longa
+        with vaga("blender1"), vaga("godot1") as v, vaga("godot2"), vaga("godot3"):  # Blender primeiro: é a espera mais longa
             proj, a = projeto(v, a)
             sys.exit(rodar([GODOT, *proj, "--audio-driver", "Dummy", "--windowed", "--resolution", "1920x1080", "--position",
                             "6000,6000", "res://testes/desempenho.tscn", "--", "--sem-menu", "saida=" + saida, *a], 100, BANNER, None, 60))
