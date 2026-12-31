@@ -204,3 +204,32 @@ func teste_ritmo() -> void:
 	for i in range(1, inicios.size()):
 		conferir(inicios[i][0] - inicios[i - 1][0] >= 55, "intervalo de %d min" % (inicios[i][0] - inicios[i - 1][0]))
 	_limpo("ritmo")
+
+
+## O que ninguém viu mantém a vez; o que aconteceu passa a vez.
+func teste_quem_nao_foi_visto_tenta_de_novo() -> void:
+	if not await _rua():
+		return
+	_escolha = ""
+	var r: Node = Ocorrencias.rua
+	r._vez = "denuncia"
+	r._tentou = 0
+	conferir(r.forcar("flagrante") or r.atual().is_empty(), "montou ou não achou lugar")
+	r._ultimo_tipo = ""
+	r.encerrar()
+	igual(r._ultimo_tipo, "", "cena que ninguém viu não conta como a última")
+	igual(r._vez, "denuncia", "nem gasta a vez")
+	r._proximo = Relogio.minutos
+	r.minuto()
+	if not r.atual().is_empty():
+		igual(r.atual().tipo, "denuncia", "a vez é do sorteado")
+		igual(r._vez, "", "aconteceu: a vez passa")
+		r.encerrar("ignorado")
+	# Depois de três tentativas em branco há outro sorteio.
+	r._vez = "camera"
+	r._tentou = r.TENTATIVAS
+	r._ultimo_tipo = "camera"
+	r._proximo = Relogio.minutos
+	r.minuto()
+	conferir(r._vez != "camera" and r.atual().get("tipo", "") != "camera", "sorteou outro")
+	r.encerrar("cancelado")

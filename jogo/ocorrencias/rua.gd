@@ -15,10 +15,11 @@ const Denuncias := preload("res://ocorrencias/denuncias.gd")
 const Interativo := preload("res://comum/componentes/interativo.gd")
 const TIPOS := ["denuncia", "roubado_parado", "flagrante", "camera"]
 ## O roubado parado não entra no sorteio: ele já está na rua, à espera de quem ler a placa.
-const PESOS := {"denuncia": 6.0, "flagrante": 2.0, "camera": 2.0}
+const PESOS := {"denuncia": 5.0, "flagrante": 3.5, "camera": 2.0}
 const INTERVALO := [60, 120] ## minutos de jogo entre um acontecimento e o próximo
 const DEPOIS_DE_OCORRENCIA := 30
 const TENTA_DE_NOVO := 6 ## não achou lugar ou gente agora
+const TENTATIVAS := 3 ## quantas vezes o tipo sorteado insiste, se ninguém chegou a vê-lo, antes de outro sorteio
 const VISTO_ATE := 78.0
 const ENTRA_NA_CENA := 22.0
 const PERTO_DEMAIS := 40.0 ## flagrante largado a menos que isso rende fala do colega
@@ -35,6 +36,8 @@ var _proximo_id := 1
 var _crimes_seguidos := 0
 var _ultimo_motivo := ""
 var _ultimo_tipo := ""
+var _vez := "" ## tipo sorteado que ainda não aconteceu
+var _tentou := 0
 var _ensaio: RefCounted ## roteiro montado do flagrante, antes de virar ocorrência
 var _alca: Node3D
 var _parado_ha := 0.0
@@ -87,9 +90,10 @@ func encerrar(motivo: String = "cancelado") -> void:
 	_geracao += 1
 	_ev = {}
 	_comecou = false
-	_ultimo_tipo = ev.tipo
+	if avisar:
+		_ultimo_tipo = ev.tipo
 	_limpar(ev)
-	# O que ninguém chegou a ver não gasta a vez.
+	# O que ninguém chegou a ver não gasta a vez: o mesmo tipo tenta de novo daqui a pouco.
 	_marcar(_rng.randi_range(INTERVALO[0], INTERVALO[1]) if avisar else TENTA_DE_NOVO * 2)
 	if avisar:
 		terminou.emit(ev, motivo)
@@ -131,6 +135,7 @@ func novo_jogo() -> void:
 	_crimes_seguidos = 0
 	_ultimo_motivo = ""
 	_ultimo_tipo = ""
+	_vez = ""
 	_placa_camera = ""
 
 
@@ -163,10 +168,14 @@ func minuto() -> void:
 		return
 	if not ligada or Relogio.minutos < _proximo or not Ocorrencias.livre_para_rua() or not Jogo.controle_livre():
 		return
-	var pesos := PESOS.duplicate()
-	if _ultimo_tipo in ["flagrante", "camera"]:
-		pesos.erase(_ultimo_tipo)
-	if not forcar(_sortear(pesos)):
+	if _vez == "" or _tentou >= TENTATIVAS:
+		var pesos := PESOS.duplicate()
+		if _ultimo_tipo in ["flagrante", "camera"]:
+			pesos.erase(_ultimo_tipo)
+		_vez = _sortear(pesos)
+		_tentou = 0
+	_tentou += 1
+	if not forcar(_vez):
 		_marcar(TENTA_DE_NOVO)
 
 
@@ -228,6 +237,7 @@ func _process(delta: float) -> void:
 
 func _comecar() -> void:
 	_comecou = true
+	_vez = ""
 	comecou.emit(_ev)
 
 
@@ -616,6 +626,7 @@ func _avisar_camera(v: Node3D) -> void:
 		return
 	if not vai:
 		_comecou = true
+		_vez = ""
 		encerrar("recusado")
 		return
 	_ev.fase = "busca"
