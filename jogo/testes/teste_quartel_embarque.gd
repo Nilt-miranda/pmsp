@@ -191,3 +191,43 @@ func teste_conduz_a_delegacia() -> void:
 	var dp := Dados.vetor(Dados.lugar("delegacia").porta)
 	conferir(Dados.vetor(Quartel.patrulha.rumo.get("pos", [0, 0, 0])).distance_to(dp) < 3.0, "rumo à delegacia")
 	Ocorrencias.ativa = {}
+
+
+func _correr(alvo: Node3D) -> void:
+	await Operacoes.perseguir(alvo, _vtr, {"motivo": "Teste", "natureza": "Receptação", "roubado": true, "condutor": null})
+
+
+## Perseguição com a equipe completa: o jogador vai no banco dele, o colega dirige e ninguém sai sem o jogador.
+func teste_perseguicao_com_a_equipe() -> void:
+	if not await _turno("P3"):
+		return
+	var r: PackedVector3Array = Veiculos.rota(Vector3(-100, 0, 2), Vector3(-10, 0, 2))
+	var rumo: Vector3 = (r[1] - r[0]).slide(Vector3.UP).normalized()
+	var t := Transform3D(Basis.looking_at(rumo), r[0] + Vector3.UP * 0.1)
+	_vigiando = false
+	_vtr.teleportar(t)
+	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, _vtr.ponto_porta("tras_dir") + Vector3.UP * 0.1))
+	await quadros(30)
+	_andou_sem_ele = 0.0
+	_pos_antes = Vector3.INF
+	_vigiando = true
+	var alvo: Node3D = Veiculos.criar("hatch", t.translated(rumo * 16.0))
+	alvo.tem_condutor = true
+	_correr(alvo)
+	await quadros(3)
+	conferir(Operacoes.em_perseguicao(), "em perseguição")
+	igual(Jogo.jogador.assento, "tras_dir", "no banco do P3")
+	conferir(_vtr.motorista == _colega("motorista"), "o colega está ao volante")
+	conferir(await ate(func(): return _vtr.velocidade_kmh() > 15.0, 20.0), "vai atrás")
+	igual(_vtr.ia.modo, "seguir", "atrás do fugitivo, não do cartão")
+	_parada("perseguição", "ao começar")
+	_vtr.sair(Jogo.jogador)
+	conferir(await ate(func(): return _vtr.parado(), 8.0), "para quando ele desce")
+	_andou_sem_ele = 0.0
+	await quadros(180)
+	_parada("perseguição", "a pé")
+	Operacoes.perseguicao().abortar()
+	await quadros(5)
+	_vtr.entrar(Jogo.jogador, "tras_dir")
+	conferir(await ate(func(): return _vtr.velocidade_kmh() > 6.0, 40.0), "volta à patrulha")
+	_vigiando = false

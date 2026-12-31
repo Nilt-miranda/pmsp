@@ -336,7 +336,7 @@ func _decidir() -> void:
 
 ## Todos a bordo e colega sentado ao volante: segue. Fora disso a viatura não sai.
 func _partir() -> void:
-	if not _embarcando.is_empty() or not _embarcado() or not _ao_volante() or _em_perseguicao():
+	if not _embarcando.is_empty() or not _embarcado() or not _ao_volante() or Operacoes.em_perseguicao():
 		return
 	var t: Dictionary = Quartel.turno_atual
 	if rumo.get("tipo", "") == "pedido":
@@ -370,14 +370,9 @@ func _destino_da_ocorrencia() -> Variant:
 	return Ocorrencias.ativa.pos
 
 
-## `operacoes` está conduzindo a viatura atrás de alguém: o cartão espera.
-func _em_perseguicao() -> bool:
-	return viatura.ia != null and viatura.ia.modo == "seguir"
-
-
 ## Colega parado ao volante com serviço a fazer: perdeu a vez de sair ou parou longe do ponto.
 func _retomar_marcha() -> void:
-	if not _embarcado() or not _embarcando.is_empty() or Operacoes.atual != "" or Abordagem.em_andamento:
+	if not _embarcado() or not _embarcando.is_empty() or Operacoes.atual != "" or Operacoes.em_perseguicao() or Abordagem.em_andamento:
 		return
 	if _alguem_fora():
 		_decidir()
@@ -388,6 +383,8 @@ func _retomar_marcha() -> void:
 		var pos: Variant = _destino_da_ocorrencia()
 		if pos != null and (rumo.get("tipo", "") != "ocorrencia" or Dados.vetor(rumo.pos).distance_to(pos) > 3.0):
 			_partir()
+	elif rumo.get("tipo", "") == "livre":
+		_partir()
 	elif rumo.get("tipo", "") == "cartao" and viatura.global_position.distance_to(Dados.vetor(rumo.pos)) > RAIO_META:
 		_partir()
 
