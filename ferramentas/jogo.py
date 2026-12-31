@@ -1,6 +1,8 @@
 """Ferramenta única dos agentes. Fila: no máximo 3 Godot (1 vaga só para testes sem janela) e 1 Blender ao mesmo tempo (PC com 16 GB).
   python D:/pmsp/ferramentas/jogo.py importar                    reimporta assets (sozinho na fila)
-  ... jogar                        abre o jogo de verdade, do menu, com os saves em D:/pmsp/saves (Jogar.bat faz isso)
+  ... jogar                        abre a última versão fechada (etiqueta v* do git), com os saves em D:/pmsp/saves (Jogar.bat faz isso)
+  ... jogar --atual                o mesmo, mas da pasta de trabalho como está agora
+  ... preparar                     deixa pronta a cópia da última versão fechada; rode depois de criar a etiqueta
   ... checar arq.gd [...]          verifica sintaxe e tipos dos scripts
   ... testar area [area...]        roda testes/teste_<area>.gd sem janela
   ... tudo                         todos os teste_*.gd em commit, uma área por vez; mostra só as falhas
@@ -127,7 +129,7 @@ def espelhar(de, para):
         sys.exit(f"não copiou {de}: " + r.stdout.decode("cp850", "replace"))
 
 
-def projeto(nome_vaga, a):
+def projeto(nome_vaga, a, versao="HEAD"):
     """Devolve (--path ..., resto dos argumentos). Com --gravado/--so monta uma cópia própria da vaga, com índice
     do git separado: não encosta na pasta de trabalho nem no índice compartilhado."""
     so = [p for x in a if x.startswith("--so=") for p in x[5:].split(",") if p]
@@ -137,7 +139,7 @@ def projeto(nome_vaga, a):
     copia = F / "isolado" / nome_vaga
     copia.mkdir(parents=True, exist_ok=True)
     amb = dict(os.environ, GIT_DIR=str(RAIZ / ".git"), GIT_WORK_TREE=str(copia), GIT_INDEX_FILE=str(F / "isolado" / (nome_vaga + ".indice")))
-    for g in (["read-tree", "--reset", "-u", "HEAD"], ["clean", "-fdxq", "-e", ".godot"]):
+    for g in (["read-tree", "--reset", "-u", versao], ["clean", "-fdxq", "-e", ".godot"]):
         subprocess.run(["git", *g], cwd=copia, env=amb, check=True)
     if not (copia / "jogo/.godot").exists():
         espelhar(RAIZ / "jogo/.godot", copia / "jogo/.godot")
@@ -160,6 +162,19 @@ def projeto(nome_vaga, a):
     return proj, resto
 
 
+def versao_fechada():
+    """(--path ...) da última etiqueta v*, em cópia própria: o diretor nunca abre arquivo que um agente está gravando."""
+    etiquetas = subprocess.run(["git", "tag", "-l", "v*", "--sort=-v:refname"], cwd=RAIZ, capture_output=True, text=True).stdout.split()
+    if not etiquetas:
+        return PROJ
+    marca = F / "isolado/jogar.versao"
+    if not marca.exists() or marca.read_text() != etiquetas[0]:
+        proj, _ = projeto("jogar", ["--gravado"], etiquetas[0])
+        marca.write_text(etiquetas[0])
+        return proj
+    return ["--path", str(F / "isolado/jogar/jogo")]
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf8", errors="replace")
     if len(sys.argv) < 2:
@@ -172,8 +187,12 @@ def main():
         print("importado")
     elif cmd == "jogar":
         amb = dict(os.environ, TMP=str(F / "tmp"), TEMP=str(F / "tmp"), APPDATA=str(DADOS), LOCALAPPDATA=str(DADOS))
-        amb.pop("OPERACAO_SAVES", None)
-        sys.exit(subprocess.run([GODOT, *PROJ, *a], env=amb, cwd=RAIZ).returncode)
+        amb["OPERACAO_SAVES"] = str(RAIZ / "saves").replace("\\", "/")
+        proj = PROJ if "--atual" in a else versao_fechada()
+        sys.exit(subprocess.run([GODOT, *proj, *[x for x in a if x != "--atual"]], env=amb, cwd=RAIZ).returncode)
+    elif cmd == "preparar":
+        with vaga("godot1", "godot2"):
+            print("pronta:", versao_fechada()[1])
     elif cmd == "checar":
         cod = 0
         with vaga("godot3", "godot2", "godot1"):

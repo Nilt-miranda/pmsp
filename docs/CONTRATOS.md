@@ -55,6 +55,7 @@ Marcador no chão, onde se fica em pé, −Z olhando para o objeto (0,5–0,9 m 
 - **Canto inferior esquerdo** (31/12): é do minimapa e das barras da `interface`. O que for registrado em `"inf_esq"` empilha acima deles; o rádio e as falas não passam por cima. `Interface.altura_das_falas()` diz até onde as falas sobem agora (0 = nenhuma). `Interface.marca` é `{nome, pos, chegada}` ou `{}`; `chegada` é a calçada mais próxima.
 - **Sirene** (31/12): é do jogador (tecla G, em qualquer banco). Bots ligam só o giroflex.
 - **Turno nos testes** (31/12): `Ocorrencias._proxima = 1 << 40` desliga o chamado sorteado (`Ocorrencias.criar` continua valendo); `novo_jogo` religa. Saltar dias com `Relogio.avancar` conta falta e pode terminar em expulsão: quem simula muitos dias sem trabalhar chama também `Carreira.novo_jogo()` a cada turno.
+- **O que o diretor joga** (31/12): `Jogar.bat` abre a última versão fechada (etiqueta `v*` do git), numa cópia própria, com os saves de `D:/pmsp/saves`. Fechar versão: subir `config/version`, criar a etiqueta e rodar `jogo.py preparar`. A pasta de trabalho abre com `jogo.py jogar --atual`.
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.
