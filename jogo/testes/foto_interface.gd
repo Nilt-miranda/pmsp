@@ -194,14 +194,18 @@ func _folha() -> void:
 	Interface.abrir_painel(f)
 
 
-# ---------- Com partida=1: telas=pe,pe_objetivo,dirigindo,dirigindo_marca,operacao ----------
+# ---------- Com partida=1: telas=pe,pe_objetivo,dirigindo,dirigindo_marca,mapa_partida,operacao ----------
 
 func _na_rua(onde: Vector3, olhar: Vector3) -> void:
 	if Mundo.interior_atual != "":
 		Mundo.sair_interior()
 	Relogio.correndo = false
 	Jogo.jogador.teleportar(Transform3D(Basis.looking_at(olhar), onde))
-	Jogo.jogador.virar_para(onde + olhar * 10.0)
+	if is_instance_valid(Quartel.patrulha.viatura):
+		Veiculos.remover(Quartel.patrulha.viatura)
+	for i in 20: # a câmera vem do interior, lá embaixo: só mira depois de chegar
+		await get_tree().process_frame
+	Jogo.jogador.virar_para(onde + olhar * 10.0 + Vector3.UP * 1.5)
 	for i in 60:
 		await get_tree().process_frame
 
@@ -251,3 +255,15 @@ func _mapa_partida() -> void:
 	e.pressed = true
 	e.position = Interface._painel._p(-60, -170)
 	Interface._painel._mapa.gui_input.emit(e)
+
+
+func _operacao() -> void:
+	await _dirigindo_marca()
+	var p: Control = load("res://operacoes/painel.gd").new()
+	Interface.registrar_hud("operacao", p, "inf_esq")
+	p.set_process(false)
+	p.visible = true
+	p._barra.value = 60.0
+	p._titulo.text = "Risco para terceiros: médio"
+	p._linhas.text = "muita gente na calçada\nCerco a caminho"
+	p._teclas.text = "1 passar QTH   2 pedir cerco   3 interromper"
