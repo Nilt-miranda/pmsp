@@ -65,6 +65,8 @@ func _ao_passar_minuto(m: int) -> void:
 		avisar(_baralho.pop_back())
 	elif fase == "busca" and m - _desde > 50:
 		Copom.transmitir("COPOM", "Sem mais informação da moto placa %s. Prossigam em patrulha." % ficha_procurada.placa)
+		if is_instance_valid(alvo):
+			alvo.circular(38.0)
 		_voltar_a_patrulha()
 
 
@@ -162,7 +164,9 @@ func mandar_parar() -> void:
 
 
 func _parada_calma(minha: Node3D) -> void:
-	alvo.mandar_encostar()
+	if alvo.mandar_encostar() == "fugiu":
+		await _perseguir(minha)
+		return
 	Interface.definir_objetivo("Desça e fale com o condutor (F)", alvo.global_position)
 	fase = "parada"
 	var t := 0.0
@@ -177,7 +181,10 @@ func _parada_calma(minha: Node3D) -> void:
 			break
 	if minha and is_instance_valid(minha):
 		minha.apagar_emergencia()
-	if not is_instance_valid(alvo) or t >= 90.0:
+	if not is_instance_valid(alvo):
+		return
+	if t >= 90.0:
+		alvo.liberar_abordagem()
 		return
 	var r := await abordar(alvo, {"motivo": "Moto com as características informadas pelo COPOM"})
 	if morto:
@@ -197,6 +204,7 @@ func _parada_calma(minha: Node3D) -> void:
 func _perseguir(minha: Node3D) -> void:
 	fase = "perseguicao"
 	contas.acompanhamentos += 1
+	var roubada := tipo_alvo == "roubada"
 	var fugitivo := alvo
 	alvo = null
 	_soltos.erase(fugitivo)
@@ -205,12 +213,13 @@ func _perseguir(minha: Node3D) -> void:
 	if is_instance_valid(_moto_parceiro) and minha:
 		_moto_parceiro.seguir_veiculo(minha, 14.0)
 	_esperas += 1
-	var r: Dictionary = await Operacoes.perseguir(fugitivo, minha, {"motivo": "Moto roubada", "natureza": "Receptação", "roubado": true, "condutor": null})
+	var r: Dictionary = await Operacoes.perseguir(fugitivo, minha, {"motivo": "Moto roubada" if roubada else "Fugiu da ordem de parada",
+		"natureza": "Receptação" if roubada else "Desobediência", "roubado": roubada, "condutor": null})
 	_fim_espera()
 	if morto:
 		return
 	contas.presos += int(r.preso)
-	contas.recuperadas += int(r.preso)
+	contas.recuperadas += int(r.preso and roubada)
 	contas.boas_decisoes += int(r.boa_decisao)
 	contas.excessos += int(r.get("excessos", 0))
 	match r.desfecho:
@@ -249,4 +258,7 @@ func desmontar() -> void:
 	if morto:
 		return
 	Interface.definir_objetivo("")
+	var minha := _minha_moto()
+	if _ocupado and minha and minha.eh_viatura():
+		minha.apagar_emergencia()
 	super()

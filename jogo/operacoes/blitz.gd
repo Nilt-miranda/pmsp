@@ -43,6 +43,8 @@ var _proximo := 0
 var _longe_desde := -1
 var _retornos := [] ## [{"minuto", "texto"}]
 var _ultima_fala := 0
+var _volta: Node3D ## viatura que traz o jogador de volta ao ponto depois de uma perseguição
+var _t_volta := 0.0
 
 
 func iniciar(id: String, salvo: Dictionary = {}) -> void:
@@ -261,7 +263,11 @@ func _comecar_fluxo() -> void:
 
 
 func _objetivo_fluxo() -> void:
-	if fase == "fluxo":
+	if fase != "fluxo":
+		return
+	if is_instance_valid(_volta):
+		Interface.definir_objetivo("Volte para a blitz", local(-9.5, 3.2))
+	else:
 		Interface.definir_objetivo("Escolha quem parar", local(-9.5, 3.2))
 
 
@@ -321,7 +327,7 @@ func _atrasou() -> void:
 
 
 func _vigiar_abandono(m: int, dist: float) -> void:
-	if dist < 90.0 or ocupado:
+	if dist < 90.0 or ocupado or (is_instance_valid(_volta) and Jogo.jogador.veiculo == _volta):
 		_longe_desde = -1
 	elif _longe_desde < 0:
 		_longe_desde = m
@@ -398,6 +404,7 @@ func _process(delta: float) -> void:
 		return
 	if fase == "deslocamento" and _chegou():
 		_comecar_montagem()
+	_trazer_de_volta(delta)
 	candidato = {}
 	for c in carros.duplicate():
 		if not is_instance_valid(c.v):
@@ -432,16 +439,42 @@ func _mover(c: Dictionary, delta: float) -> void:
 			elif f >= ZONA_FIM:
 				_passou(c)
 		"encostando":
-			if f > BAIA.x - 2.5 and (c.v.parado() or f > BAIA.x + 1.0) or c.t > 14.0:
-				c.v.parar_ia()
-				c.estado = "baia"
-				_alvo_condutor.ativo = true
-				Interface.definir_objetivo("Fale com o condutor", local(BAIA.x, BAIA.y, 1.0))
+			c.quieto = c.get("quieto", 0.0) + delta if c.v.parado() else 0.0
+			if f > BAIA.x - 2.5 and (c.v.parado() or f > BAIA.x + 1.0) or c.t > 30.0:
+				_parou_na_baia(c)
+			elif c.quieto > 1.0:
+				# Um carro passando fechou a entrada e o motorista parou antes da baia: termina a manobra.
+				c.quieto = 0.0
+				c.v.seguir_rota(_rota_baia(f), 14.0)
 		"saindo":
 			if f > 70.0 and dist_plana(c.v.global_position, Jogo.jogador.global_position) > 60.0 or c.t > 45.0:
 				carros.erase(c)
 				soltar_pessoa(c.npc)
 				soltar_veiculo(c.v)
+
+
+## O alvo da conversa fica onde o carro parou de fato, mesmo que não tenha chegado ao meio da baia.
+func _parou_na_baia(c: Dictionary) -> void:
+	c.v.parar_ia()
+	c.estado = "baia"
+	var onde: Vector3 = c.v.global_position
+	_alvo_condutor.global_position = Vector3(onde.x, _base.y + 1.0, onde.z)
+	_alvo_condutor.ativo = true
+	Interface.definir_objetivo("Fale com o condutor", _alvo_condutor.global_position)
+
+
+## Da posição `f` na faixa até o meio da baia.
+func _rota_baia(f: float) -> PackedVector3Array:
+	var r := PackedVector3Array()
+	while f + 5.0 < -11.0:
+		f += 5.0
+		r.append(local(f, 0.0))
+	for p: Vector2 in [Vector2(-9.0, 0.4), Vector2(-5.5, 1.5), Vector2(-2.5, 2.4), Vector2(0.0, BAIA.y), BAIA]:
+		if p.x > f + 1.0:
+			r.append(local(p.x, p.y))
+	if r.size() < 2:
+		r.append(local(BAIA.x + 1.0, BAIA.y))
+	return r
 
 
 func _cantar_pneu(v: Node3D) -> void:
@@ -489,13 +522,7 @@ func mandar_encostar(c: Dictionary) -> void:
 	c.estado = "encostando"
 	c.t = 0.0
 	_criar_condutor(c)
-	var f := adiante(c.v.global_position)
-	var r := PackedVector3Array()
-	while f + 5.0 < -11.0:
-		f += 5.0
-		r.append(local(f, 0.0))
-	r.append_array([local(-9.0, 0.4), local(-5.5, 1.5), local(-2.5, 2.4), local(0.0, BAIA.y), local(BAIA.x, BAIA.y)])
-	c.v.seguir_rota(r, 14.0)
+	c.v.seguir_rota(_rota_baia(adiante(c.v.global_position)), 14.0)
 
 
 func _criar_condutor(c: Dictionary) -> void:
@@ -745,9 +772,8 @@ func _mostrar_aparelho() -> void:
 		return
 	var a: Node3D = load("res://operacoes/modelos/bafometro.glb").instantiate()
 	mao.add_child(a)
-	get_tree().create_timer(3.0, false).timeout.connect(func() -> void:
-		if is_instance_valid(a):
-			a.queue_free())
+	# Preso ao aparelho: se ele sumir antes (carregar partida, fim), a contagem some junto.
+	a.create_tween().tween_callback(a.queue_free).set_delay(3.0)
 
 
 ## Confere a decisão, aplica as consequências e tira o carro da baia.
@@ -856,6 +882,7 @@ func _furou(c: Dictionary) -> void:
 	c.v.seguir_rota(_rota_faixa(adiante(c.v.global_position) + 3.0), 75.0)
 	_cantar_pneu(c.v)
 	var placa: String = c.v.ficha.placa
+	var descricao := Casos.descrever(c.v.ficha)
 	var viatura := viatura_para_perseguir()
 	var i := await perguntar("Furou a blitz!", "%s, placa %s." % [_descrever(c), placa], [
 		{"texto": "Transmitir a placa pelo rádio", "dica": "Outra equipe fecha o caminho."},
@@ -864,7 +891,7 @@ func _furou(c: Dictionary) -> void:
 	if morto:
 		return
 	match i:
-		0: await _transmitir_placa(c, placa)
+		0: await _transmitir_placa(c, placa, descricao)
 		1:
 			if is_instance_valid(c.v) and is_instance_valid(viatura):
 				await _perseguir(c, viatura)
@@ -889,8 +916,7 @@ func viatura_para_perseguir() -> Node3D:
 
 
 ## A placa ficou na memória: quem não olhou, erra.
-func _transmitir_placa(c: Dictionary, placa: String) -> void:
-	var descricao := Casos.descrever(c.v.ficha)
+func _transmitir_placa(c: Dictionary, placa: String, descricao: String) -> void:
 	var opcoes := [placa, _embaralhar(placa, 1), _embaralhar(placa, 2)]
 	opcoes.shuffle()
 	var i := await perguntar("COPOM na escuta", "Qual é a placa?", opcoes.map(func(p: String) -> Dictionary: return {"texto": p}), 9.0)
@@ -946,6 +972,26 @@ func _perseguir(c: Dictionary, viatura: Node3D) -> void:
 		contas.conduzidos += 1
 		contas.recuperados += int(c.caso.situacao == "roubado")
 	_longe_desde = -1
+	if is_instance_valid(viatura) and dist_plana(Jogo.jogador.global_position, _base) > 60.0:
+		_volta = viatura
+		_t_volta = 0.0
+
+
+## Quem foi de carona na perseguição volta de carona: a viatura leva o jogador até antes da placa da blitz.
+func _trazer_de_volta(delta: float) -> void:
+	if _volta == null:
+		return
+	var j := Jogo.jogador
+	if not is_instance_valid(_volta) or dist_plana(j.global_position, _base) < 60.0:
+		_volta = null
+		_objetivo_fluxo()
+		return
+	_t_volta -= delta
+	if j.veiculo != _volta:
+		_t_volta = 0.0
+	elif j.assento != "motorista" and _t_volta <= 0.0 and _volta.parado():
+		_t_volta = 6.0
+		_volta.dirigir_ate(local(-44.0, 0.0))
 
 
 # ---------- Trecho fraco ----------

@@ -179,3 +179,27 @@ func teste_blitz_medidas_e_vista_grossa() -> void:
 		classes[r.classe] = classes.get(r.classe, 0) + 1
 	conferir(classes.get("recusou", 0) > 5 and classes.get("infracao", 0) > 5, "recusa e sopro acontecem: %s" % classes)
 	Operacoes.encerrar()
+
+
+## Um carro passando já fez o motorista parar antes da baia e a blitz travava: F não alcançava o condutor.
+func teste_carro_fechado_termina_de_encostar() -> void:
+	await _na_rua(SEXTA + 22 * 60)
+	Operacoes.iniciar_blitz("av_sul")
+	var b: Node = Operacoes.controle()
+	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, b.local(-6, 5, 0.3)))
+	await quadros(5)
+	for item in b._faltam.duplicate():
+		item.alvo.interagir(Jogo.jogador)
+	b._proximo = 1 << 40
+	var c: Dictionary = b.criar_carro(Casos.criar("comum"))
+	conferir(await ate(func() -> bool: return b.candidato == c, 40.0), "entrou na zona")
+	conferir(Operacoes.usar_tecla_abordar(), "mandou encostar")
+	conferir(await ate(func() -> bool: return b.adiante(c.v.global_position) > -5.0, 25.0), "vem para a baia")
+	c.v.parar_ia()
+	conferir(await ate(func() -> bool: return c.estado == "baia", 20.0), "terminou de encostar (%s)" % c.estado)
+	var falta: float = b.dist_plana(c.v.global_position, b.local(3.0, 2.75))
+	conferir(falta < 2.6, "chegou à baia: a %.1f m" % falta)
+	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, b.local(3, 5, 0.3)))
+	conferir(Operacoes.usar_tecla_abordar(), "F fala com o condutor")
+	conferir(await ate(func() -> bool: return c.estado == "saindo", 60.0), "fiscalizou e liberou")
+	Operacoes.encerrar()

@@ -45,6 +45,10 @@ var _placa := ""
 var _prendendo := false
 var _vel := 60.0
 var _t_captura := 0.0
+var _a_bordo := false
+var _seguindo := false
+var _espera_sair := 0.0 ## segundos que a viatura já esperou o fugitivo passar por ela
+var _travado := 0.0 ## segundos com o fugitivo sem sair do lugar
 
 
 func iniciar(v: Node3D, da_equipe: Node3D, dados: Dictionary) -> void:
@@ -64,6 +68,7 @@ func iniciar(v: Node3D, da_equipe: Node3D, dados: Dictionary) -> void:
 	for r in ruas.leste_oeste:
 		_zs.append(float(r.z))
 		_meia_z.append(r.largura / 2.0)
+	fugitivo.parar_ia() # a fuga agora é conduzida por aqui
 	_embarcar()
 	Eventos.colisao_veiculo.connect(_ao_colidir)
 	_planejar()
@@ -79,12 +84,36 @@ func _embarcar() -> void:
 	if j.veiculo != viatura:
 		if j.veiculo != null:
 			j.veiculo.sair(j)
-		viatura.entrar(j, "motorista" if Carreira.pode_dirigir_viatura() else "passageiro")
-	if j.assento != "motorista":
-		viatura.seguir_veiculo(fugitivo, 11.0)
+		var banco := "motorista" if Carreira.pode_dirigir_viatura() else "passageiro"
+		if viatura == Quartel.viatura:
+			banco = Quartel.assento_do_jogador()
+		if not viatura.entrar(j, banco):
+			viatura.entrar(j) # banco ocupado por colega: vai no que estiver livre
+	_vigiar_viatura(0.0)
 	viatura.ligar_giroflex(true)
 	if not viatura.sirene:
 		Interface.notificar("Sirene: tecla G.")
+
+
+## A viatura só persegue com o jogador dentro. Se ele desce ela para em silêncio; se volta, retoma.
+func _vigiar_viatura(delta: float) -> void:
+	if not is_instance_valid(viatura):
+		return
+	var dentro: bool = Jogo.jogador.veiculo == viatura
+	if _a_bordo and not dentro:
+		viatura.ligar_sirene(false)
+		viatura.parar_ia()
+	if dentro != _a_bordo:
+		_a_bordo = dentro
+		_seguindo = false
+		_espera_sair = 0.0
+	if not dentro or _seguindo or Jogo.jogador.assento == "motorista":
+		return
+	# Saindo antes de ele passar, a viatura daria a volta no quarteirão e cruzaria na frente dele; com ele ao lado, daria ré.
+	_espera_sair += delta
+	if viatura.to_local(fugitivo.global_position).z < -12.0 or _espera_sair > 6.0:
+		_seguindo = true
+		viatura.seguir_veiculo(fugitivo, 11.0)
 
 
 func centro(n: Vector2i) -> Vector3:
@@ -106,7 +135,7 @@ func _planejar() -> void:
 		_contramao_trechos.append(randf() < 0.08 + pressao / 500.0)
 	contramao = _contramao_trechos[0]
 	_vel = (58.0 if not moto else 64.0) + pressao * 0.12 + randf_range(-6.0, 8.0)
-	fugitivo.seguir_rota(_pontos(), _vel, {"ignorar_semaforo": true, "desviar": true})
+	fugitivo.seguir_rota(_pontos(), _vel, {"ignorar_semaforo": true, "desviar": true, "urgente": true})
 
 
 func _mais_perto(p: Vector3) -> Vector2i:
@@ -210,7 +239,11 @@ func _physics_process(delta: float) -> void:
 	var p := fugitivo.global_position
 	var eu: Vector3 = Jogo.jogador.global_position
 	var dist := dist_plana(p, eu)
+	_vigiar_viatura(delta)
 	_vigiar_visao(delta, dist)
+	if fase != "fuga":
+		return
+	_vigiar_travado(delta, dist)
 	if fase != "fuga":
 		return
 	_vigiar_cruzamento(p, dist)
@@ -240,6 +273,21 @@ func _vigiar_visao(delta: float, dist: float) -> void:
 	_perdido = 0.0 if _ve else _perdido + delta
 	if _perdido > TEMPO_PERDIDO:
 		_concluir("fuga")
+
+
+## Fechado no trânsito: com a polícia perto acabou a fuga; longe, procura outro caminho.
+func _vigiar_travado(delta: float, dist: float) -> void:
+	if fugitivo.velocidade_kmh() > 6.0:
+		_travado = 0.0
+		return
+	_travado += delta
+	if _travado > 4.5 and dist < 35.0:
+		Interface.notificar("Ficou sem saída no trânsito.")
+		_concluir("rendicao")
+	elif _travado > 8.0:
+		_travado = 0.0
+		_nos.clear()
+		_planejar()
 
 
 func _linha_livre() -> bool:
@@ -293,7 +341,8 @@ func _ao_colidir(v: Node3D, com: Node, forca: float) -> void:
 	if fase != "fuga" or forca < 3.0:
 		return
 	if v == fugitivo or com == fugitivo:
-		queda_por_contato = v == viatura or com == viatura
+		# Só responde pelo contato quem está ao volante.
+		queda_por_contato = (v == viatura or com == viatura) and Jogo.jogador.veiculo == viatura and Jogo.jogador.assento == "motorista"
 		if moto:
 			_concluir("queda")
 		elif forca > 7.0:
@@ -418,7 +467,7 @@ func _concluir(qual: String) -> void:
 
 func _sumir() -> void:
 	if is_instance_valid(fugitivo):
-		fugitivo.seguir_rota(_pontos(), 60.0, {"ignorar_semaforo": true})
+		fugitivo.circular(50.0) # some no trânsito em vez de parar no fim da rota
 
 
 func _comecar_captura() -> void:
@@ -534,5 +583,7 @@ func desmontar() -> void:
 		desfecho = "cancelada"
 		if is_instance_valid(viatura):
 			viatura.apagar_emergencia()
+			if Jogo.jogador and Jogo.jogador.veiculo == viatura and Jogo.jogador.assento != "motorista":
+				viatura.parar_ia()
 		terminou.emit({"desfecho": "cancelada", "boa_decisao": false, "preso": false, "placa": _placa})
 	super()
