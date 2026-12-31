@@ -26,7 +26,7 @@ MATS = {
     "pintura": (.82, 0, None, None, 1, ""), "brilho": (.38, 0, None, None, 1, ""),
     "metal": (.36, .85, None, None, 1, ""), "inox": (.22, 1, None, None, 1, ""), "espelho": (.02, 1, None, None, 1, ""),
     "tecido": (.95, 0, "tecido", "tecido_n", .25, ""), "madeira": (.5, 0, "madeira", None, 1.0, ""),
-    "parede": (.9, 0, "parede", "parede_n", 1.6, "normal_scale = 0.5\n"), "ceramica": (.3, 0, "ceramica", "ceramica_n", .9, ""),
+    "parede": (.9, 0, "parede", "parede_n", 1.6, "normal_scale = 0.22\n"), "ceramica": (.3, 0, "ceramica", "ceramica_n", .9, ""),
     "azulejo": (.18, 0, "azulejo", "azulejo_n", .6, "normal_scale = 0.6\n"), "granilite": (.34, 0, "granilite", None, 1.0, ""),
     "taco": (.42, 0, "taco", "taco_n", 1.0, ""), "cimento": (.7, 0, "cimento", "cimento_n", 2.4, "normal_scale = 0.5\n"),
     "borracha": (.88, 0, "borracha", "borracha_n", 1.0, ""), "vinilico": (.35, 0, "vinilico", None, 1.8, ""),
@@ -45,7 +45,7 @@ for nome, (rug, met, tex, nor, per, extra) in MATS.items():
     t = "[gd_resource type=\"StandardMaterial3D\" format=3]\n\n" + "\n".join(r) + "\n\n[resource]\n" + extra
     t += "vertex_color_use_as_albedo = true\nvertex_color_is_srgb = true\n"
     if nome == "vidro":
-        t += "albedo_color = Color(0.86, 0.95, 0.96, 0.2)\n"
+        t += "albedo_color = Color(0.86, 0.95, 0.96, 0.1)\n"
     if tex:
         t += 'albedo_texture = ExtResource("t")\n'
     if nor:
@@ -219,7 +219,7 @@ def cena(id):
         x0, z0, x1, z1 = d["r"]
         no(f"Reflexo_{s}", "ReflectionProbe", "Reflexos", transform=trans((x0 + x1) / 2, alt / 2, (z0 + z1) / 2),
            size=f"Vector3({f(x1 - x0 + .1)}, {f(alt + .1)}, {f(z1 - z0 + .1)})", box_projection="true", interior="true",
-           ambient_mode="0", blend_distance="0.05", max_distance="18", cull_mask=1 | 1 << (camada[s] - 1))
+           ambient_mode="2", ambient_color_energy="0.3", blend_distance="0.05", max_distance="18", cull_mask=1 | 1 << (camada[s] - 1))
     cab = f'''[gd_scene format=3]
 
 [ext_resource type="Script" path="res://interiores/interior.gd" id="script"]

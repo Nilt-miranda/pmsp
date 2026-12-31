@@ -19,8 +19,8 @@ def casa(o):
         rack_tv(m)
         with m.em(.55, .46, .02):
             vaso_planta(m, .35, "#E4DFD2")
-    s.almofada("tecido", "#7A4A3A", (2.1, .014, 1.4), (-1.9, 0, 1.75), .006, 1)
-    s.almofada("tecido", "#C9A878", (1.8, .016, 1.1), (-1.9, 0, 1.75), .006, 1)
+    s.caixa("tecido", "#7A4A3A", (2.1, .014, 1.4), (-1.9, 0, 1.75), .004)
+    s.caixa("tecido", "#C9A878", (1.8, .016, 1.1), (-1.9, 0, 1.75), .004)
     with o.parede("sala", "s", -1.7) as m:
         m.tubo("inox", CROMO, [(-1.05, 2.25, .07), (1.05, 2.25, .07)], .01, 8)
         cortina(m, .5, .85, 2.24, "#A9B7A6", -.8, .07, 6)
@@ -102,7 +102,7 @@ def casa(o):
     with o.parede("quarto", "o", -3.0) as m:
         farda(m)
     ventilador(q, o, "coluna", -2.6, -4.72, 60)
-    q.almofada("tecido", "#6E7F86", (.7, .014, 1.3), (-1.25, 0, -3.75), .006, 1)
+    q.caixa("tecido", "#6E7F86", (.7, .014, 1.3), (-1.25, 0, -3.75), .004)
     with o.parede("quarto", "n", -1.95) as m:
         m.tubo("inox", CROMO, [(-.85, 2.25, .07), (.85, 2.25, .07)], .01, 8)
         cortina(m, .4, .85, 2.24, "#C7B99A", -.62, .07, 5)
@@ -145,7 +145,7 @@ def casa(o):
     with o.parede("banheiro", "o", -2.75) as m:
         m.tubo("inox", CROMO, [(-.28, 1.35, 0), (-.28, 1.35, .06), (.28, 1.35, .06), (.28, 1.35, 0)], .009, 8)
         m.almofada("tecido", "#4E7F95", (.42, .7, .035), (0, .68, .062), .015)
-    b.almofada("tecido", "#8FA7A9", (.6, .016, .4), (3.0, 0, -2.72), .007, 1)
+    b.caixa("tecido", "#8FA7A9", (.6, .016, .4), (3.0, 0, -2.72), .004)
     with o.parede("banheiro", "s", 2.5) as m:
         interruptor(m, 0)
         o.marca("interruptor_banheiro", m, 0, 1.2, .1)
@@ -184,9 +184,8 @@ def batalhao(o):
     with o.parede("saguao", "o", 7.4) as m:
         with m.em(0, 1.75, .01):
             m.quad("logomarca", BR, 1.15, 1.15, (0, 0, .004))
-    for x, mat in ((3.55, "bandeira_sp"),):
-        with s.em(x, 0, 3.55, ry=200) as m:
-            bandeira(m, mat)
+    with s.em(3.62, 0, 4.45, ry=-100) as m:
+        bandeira(m, "bandeira_sp")
     with s.em(3.62, 0, 6.3, ry=-90) as m:
         longarina(m, 4)
     with s.em(3.6, 0, 8.55) as m:
@@ -194,7 +193,7 @@ def batalhao(o):
     with s.em(-3.6, 0, 8.55) as m:
         vaso_planta(m, 1.15)
     relogio(s, o, "saguao", 0, 2.72, 8.995, 180)
-    s.almofada("tecido", "#2F3133", (1.6, .014, .9), (0, 0, 8.1), .006, 1)
+    s.caixa("tecido", "#2F3133", (1.6, .014, .9), (0, 0, 8.1), .004)
     # corredor
     with o.parede("corredor", "n", 1.2) as m:
         cartaz(m, "codigo_q", .62, -.12, 1.6, moldura=PRETO)
@@ -751,7 +750,7 @@ def esteira_ergometrica(m):
     m.caixa("brilho", "#2B2E31", (.74, .3, .06), (0, 1.08, .74), .02, rx=-25)
     m.quad("tela", "#9BC27E", .3, .1, (0, 1.27, .70), (.5, .985, .505, .99), ry=180, rx=25)
     m.caixa("brilho", "#B3202A", (.05, .05, .02), (.22, 1.12, .70), .006, rx=-25)
-    m.col((.74, .3, .5), (0, 0, .55))
+    m.col((.74, .15, 1.65), (0, 0, 0))
     m.col((.74, 1.4, .1), (0, 0, .76))
 
 
@@ -1119,9 +1118,8 @@ def mercado(o):
         m.caixa("brilho", VERM_, (1.64, .38, .018), (0, -.19, 0), .004)
         for xx in (-.6, .6):
             m.tubo("metal", ACO, [(xx, .18, 0), (xx, .8, 0)], .004, 5)
-    for i, z in enumerate((-3.2, -1.0)):
-        with o.parede("salao", "l", z) as m:
-            cartaz(m, f"oferta_{4 - i * 3}", .7, 0, 1.75)
+    with o.parede("salao", "l", -2.0) as m:
+        cartaz(m, "oferta_4", .75, 0, 1.7)
     # caixas
     for x, aberto in ((.72, True), (-2.6, False)):
         with s.em(x, 0, 3.3) as m:
@@ -1144,9 +1142,12 @@ def mercado(o):
                     m.quad("impresso", BR, .115, .19, (.0908, .936, -.75 + q * .2), REG[f"rotulo_{p}"][:4], ry=90)
             else:
                 m.tubo("metal", ACO, [(.4, .75, -.9), (.75, .7, -.9), (1.1, .75, -.9)], .008, 5)
-            for q in range(5):  # chicletes e doces
-                for k in range(3):
-                    m.caixa("brilho", ("#B3202A", "#2F6B4A", "#E3B23C", "#5B2F86")[(q + k) % 4], (.02, .1, .1), (.372, .12 + k * .14, -.6 + q * .14), .004)
+            for k in range(3):  # gôndola de doces, ao alcance da criança
+                y = .1 + k * .15
+                m.caixa("inox", INOX, (.12, .008, .84), (.42, y, -.42), .002)
+                m.caixa("brilho", VERM_, (.008, .03, .84), (.48, y, -.42), .002)
+                for q in range(9):
+                    m.caixa("brilho", ("#5A2B17", "#2F6B4A", "#E3B23C", "#5B2F86", "#D9722B")[(q // 2 + k * 2) % 5], (.09, .055 + .02 * (q % 2), .078), (.42, y + .008, -.79 + q * .093), .008)
     for x in (-.35, -3.6):
         with s.em(x, 0, 3.85, ry=170) as m:
             m.cil("brilho", PRETO, .16, .03, (0, 0, 0), 18)

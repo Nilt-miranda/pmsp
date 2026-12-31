@@ -25,6 +25,7 @@ class Obra:
         self.id, self.p = id, PLANTAS[id]
         self.salas = {s: Malha(i + 3) for i, s in enumerate(self.p["salas"])}
         self.comum = Malha(1)
+        self.luzes = {s: Malha(9) for s in self.p["salas"]}  # luminárias à parte: não fazem sombra
         self.soltos = {}
         self.colisoes = []
         self.marcas = []  # (nome, x, y, z, giro): lugares em que o jogo escreve ou prende algo
@@ -151,7 +152,7 @@ def vao(o, v):
 def sombra(o, raios=28, alcance=1.3):
     """Sombra de contato por vértice (oclusão), misturada à cor."""
     vs, fs, partes = [], [], []
-    todas = list(o.salas.values()) + [o.comum]
+    todas = list(o.salas.values()) + list(o.luzes.values()) + [o.comum]
     for m in todas:
         for mat, s in m.s.items():
             if mat in SEM_SOMBRA:
@@ -221,10 +222,11 @@ def fazer(id):
     o = Obra(id)
     casca(o)
     for s, modelo, x, z, c, _, _, _, giro in LUZES[id]:
-        pecas.luminaria(o.salas[s], modelo, x, o.p["altura"], z, c, giro)
+        pecas.luminaria(o.luzes[s], modelo, x, o.p["altura"], z, c, giro)
     getattr(moveis, id)(o)
     sombra(o)
     tri = sum(objeto("sala_" + n, m) for n, m in o.salas.items())
+    tri += sum(objeto("luz_" + n, m) for n, m in o.luzes.items())
     if o.comum.s:
         tri += objeto("comum", o.comum)
     for n, (m, pos, ry) in o.soltos.items():

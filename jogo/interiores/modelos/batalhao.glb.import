@@ -47,8 +47,14 @@ _subresources={
 "use_external/fallback_path": "res://interiores/materiais/azulejo.tres",
 "use_external/path": "res://interiores/materiais/azulejo.tres"
 },
+"bandeira_sp": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/bandeira_sp.tres",
+"use_external/path": "res://interiores/materiais/bandeira_sp.tres"
+},
 "borracha": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/borracha.tres",
 "use_external/path": "res://interiores/materiais/borracha.tres"
 },
 "brilho": {
@@ -68,6 +74,7 @@ _subresources={
 },
 "espelho": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/espelho.tres",
 "use_external/path": "res://interiores/materiais/espelho.tres"
 },
 "granilite": {
@@ -77,18 +84,27 @@ _subresources={
 },
 "impresso": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/impresso.tres",
 "use_external/path": "res://interiores/materiais/impresso.tres"
 },
 "inox": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/inox.tres",
 "use_external/path": "res://interiores/materiais/inox.tres"
 },
 "janela": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/janela.tres",
 "use_external/path": "res://interiores/materiais/janela.tres"
+},
+"logomarca": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/logomarca.tres",
+"use_external/path": "res://interiores/materiais/logomarca.tres"
 },
 "luz": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/luz.tres",
 "use_external/path": "res://interiores/materiais/luz.tres"
 },
 "madeira": {
@@ -98,6 +114,7 @@ _subresources={
 },
 "metal": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/metal.tres",
 "use_external/path": "res://interiores/materiais/metal.tres"
 },
 "parede": {
@@ -107,6 +124,7 @@ _subresources={
 },
 "pintura": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/pintura.tres",
 "use_external/path": "res://interiores/materiais/pintura.tres"
 },
 "taco": {
@@ -116,10 +134,17 @@ _subresources={
 },
 "tecido": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/tecido.tres",
 "use_external/path": "res://interiores/materiais/tecido.tres"
+},
+"tela": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/tela.tres",
+"use_external/path": "res://interiores/materiais/tela.tres"
 },
 "vidro": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://interiores/materiais/vidro.tres",
 "use_external/path": "res://interiores/materiais/vidro.tres"
 },
 "vinilico": {

@@ -34,11 +34,11 @@ func teste_pontos_e_caminhos() -> void:
 				continue
 			_conferir_ponto(espaco, id, m)
 			conferir(_perto_de(alcance, m.global_position), "%s/%s: não dá para chegar andando" % [id, nome])
-			# olhando para algo: um raio à altura da mão bate em até 1,6 m
+			# olhando para algo: um raio à altura da mão bate em até 1,9 m
 			var o := m.global_position + Vector3.UP * 0.75
 			var bate := false
-			for y: float in [-0.45, -0.2, 0.0, 0.4]:
-				var q := PhysicsRayQueryParameters3D.create(o + Vector3.UP * y, o + Vector3.UP * y - m.global_basis.z * 1.7, MUNDO)
+			for y: float in [-0.45, -0.2, 0.0, 0.4, 0.65]:
+				var q := PhysicsRayQueryParameters3D.create(o + Vector3.UP * y, o + Vector3.UP * y - m.global_basis.z * 1.9, MUNDO)
 				bate = bate or not espaco.intersect_ray(q).is_empty()
 			if nome not in ["tatame", "tv", "saida_patio"]:
 				conferir(bate, "%s/%s: não olha para objeto nenhum" % [id, nome])

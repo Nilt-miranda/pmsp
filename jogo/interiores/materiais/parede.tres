@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://interiores/texturas/parede_n.png" id="n"]
 
 [resource]
-normal_scale = 0.5
+normal_scale = 0.22
 vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
 albedo_texture = ExtResource("t")

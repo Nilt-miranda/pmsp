@@ -448,12 +448,12 @@ def panela(m, r=.1, h=.11, c=INOX, y=0.0):
 
 
 def bancada(m, w, d=.56, h=.88, c="#E4DFD2", tampo=("granilite", "#6E6A64"), portas=None, cuba=None, col=True):
-    m.caixa("madeira", c, (w, h - .12, d - .04), (0, .09, -.02), .006)
+    m.caixa("brilho", c, (w, h - .12, d - .04), (0, .09, -.02), .006)
     m.caixa("brilho", "#4B4844", (w - .02, .1, d - .1), (0, 0, -.03), .003)
     n = portas or max(1, round(w / .45))
     for i in range(n):
         x = -w / 2 + w * (i + .5) / n
-        m.caixa("madeira", c, (w / n - .01, h - .15, .018), (x, .105, d / 2 - .035), .005)
+        m.caixa("brilho", c, (w / n - .01, h - .15, .018), (x, .105, d / 2 - .035), .005)
         m.caixa("inox", CROMO, (.09, .01, .014), (x, h - .1, d / 2 - .022), .003)
     m.caixa(*tampo, (w + .02, .03, d + .02), (0, h - .03, 0), .008)
     if cuba is not None:
@@ -465,11 +465,11 @@ def bancada(m, w, d=.56, h=.88, c="#E4DFD2", tampo=("granilite", "#6E6A64"), por
 
 
 def armario_aereo(m, w, h=.55, d=.32, c="#E4DFD2", n=None):
-    m.caixa("madeira", c, (w, h, d), (0, 0, d / 2), .006)
+    m.caixa("brilho", c, (w, h, d), (0, 0, d / 2), .006)
     n = n or max(1, round(w / .45))
     for i in range(n):
         x = -w / 2 + w * (i + .5) / n
-        m.caixa("madeira", c, (w / n - .01, h - .02, .018), (x, .01, d + .008), .005)
+        m.caixa("brilho", c, (w / n - .01, h - .02, .018), (x, .01, d + .008), .005)
         m.caixa("inox", CROMO, (.09, .01, .014), (x, .05, d + .022), .003)
 
 

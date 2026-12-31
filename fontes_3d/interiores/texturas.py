@@ -79,7 +79,7 @@ cinza("taco", (.55 + .40 * h) - t + (veio - .5) * .28)
 normal("taco", h, 1.0)
 # madeira
 v = ruido(6, ex=11, ey=.6) * .6 + ruido(2, ex=22, ey=.7) * .4
-cinza("madeira", .86 + (v - .5) * .5)
+cinza("madeira", .90 + (v - .5) * .3)
 # cimento queimado
 c = .82 + (ruido(70) - .5) * .34 + (ruido(16) - .5) * .12 + (ruido(2) - .5) * .08
 cinza("cimento", c)

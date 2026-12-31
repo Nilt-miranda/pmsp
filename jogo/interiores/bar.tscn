@@ -11,6 +11,42 @@ size = Vector3(9.3, 3.1, 0.15)
 size = Vector3(0.15, 3.1, 10.3)
 
 [sub_resource type="BoxShape3D" id="f2"]
+size = Vector3(5.8, 1.11, 0.66)
+
+[sub_resource type="BoxShape3D" id="f3"]
+size = Vector3(0.32, 0.76, 0.32)
+
+[sub_resource type="BoxShape3D" id="f4"]
+size = Vector3(3.9, 2.3, 0.42)
+
+[sub_resource type="BoxShape3D" id="f5"]
+size = Vector3(0.8, 0.9, 0.6)
+
+[sub_resource type="BoxShape3D" id="f6"]
+size = Vector3(0.7, 1.95, 0.62)
+
+[sub_resource type="BoxShape3D" id="f7"]
+size = Vector3(0.42, 1.1, 0.34)
+
+[sub_resource type="BoxShape3D" id="f8"]
+size = Vector3(0.42, 0.825, 0.34)
+
+[sub_resource type="BoxShape3D" id="f9"]
+size = Vector3(0.42, 1.375, 0.34)
+
+[sub_resource type="BoxShape3D" id="f10"]
+size = Vector3(0.42, 0.55, 0.34)
+
+[sub_resource type="BoxShape3D" id="f11"]
+size = Vector3(1.25, 0.84, 2.2)
+
+[sub_resource type="BoxShape3D" id="f12"]
+size = Vector3(0.7, 0.74, 0.7)
+
+[sub_resource type="BoxShape3D" id="f13"]
+size = Vector3(0.48, 0.85, 0.48)
+
+[sub_resource type="BoxShape3D" id="f14"]
 size = Vector3(10, 0.4, 11)
 
 [node name="Interior" type="Node3D"]
@@ -40,12 +76,92 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.575, 1.55, 0)
 shape = SubResource("f1")
 
 [node name="C4" type="CollisionShape3D" parent="Colisao"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.555, -2.41)
 shape = SubResource("f2")
 
 [node name="C5" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 0.38, -1.72)
+shape = SubResource("f3")
+
+[node name="C6" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.38, -1.72)
+shape = SubResource("f3")
+
+[node name="C7" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0.38, -1.72)
+shape = SubResource("f3")
+
+[node name="C8" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.38, -1.72)
+shape = SubResource("f3")
+
+[node name="C9" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 1.15, -4.79)
+shape = SubResource("f4")
+
+[node name="C10" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.05, 0.45, -4.62)
+shape = SubResource("f5")
+
+[node name="C11" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.35, 0.975, -4.66)
+shape = SubResource("f6")
+
+[node name="C12" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.15, 0.975, -4.66)
+shape = SubResource("f6")
+
+[node name="C13" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(0.9976, 0, 0.0698, 0, 1, 0, -0.0698, 0, 0.9976, 3, 0.55, -4.7)
+shape = SubResource("f7")
+
+[node name="C14" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(0.9945, 0, -0.1045, 0, 1, 0, 0.1045, 0, 0.9945, 3.5, 0.4125, -4.72)
+shape = SubResource("f8")
+
+[node name="C15" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(0.0349, 0, 0.9994, 0, 1, 0, -0.9994, 0, 0.0349, 4.2, 0.6875, -2.9)
+shape = SubResource("f9")
+
+[node name="C16" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(-0.0872, 0, 0.9962, 0, 1, 0, -0.9962, 0, -0.0872, 4.2, 0.275, -2.4)
+shape = SubResource("f10")
+
+[node name="C17" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0.42, 0.25)
+shape = SubResource("f11")
+
+[node name="C18" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.37, 0.75)
+shape = SubResource("f12")
+
+[node name="C19" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(0.9945, 0, 0.1045, 0, 1, 0, -0.1045, 0, 0.9945, -3.5, 0.425, 0.09)
+shape = SubResource("f13")
+
+[node name="C20" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(-0.9945, 0, -0.1045, 0, 1, 0, 0.1045, 0, -0.9945, -3.5, 0.425, 1.41)
+shape = SubResource("f13")
+
+[node name="C21" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.37, 3.2)
+shape = SubResource("f12")
+
+[node name="C22" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(0.9945, 0, 0.1045, 0, 1, 0, -0.1045, 0, 0.9945, -3.5, 0.425, 2.54)
+shape = SubResource("f13")
+
+[node name="C23" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(-0.9945, 0, -0.1045, 0, 1, 0, 0.1045, 0, -0.9945, -3.5, 0.425, 3.86)
+shape = SubResource("f13")
+
+[node name="C24" type="CollisionShape3D" parent="Colisao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
+shape = SubResource("f14")
+
+[node name="C25" type="CollisionShape3D" parent="Colisao"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, 0)
-shape = SubResource("f2")
+shape = SubResource("f14")
 
 [node name="Entrada" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0, 4)
@@ -70,6 +186,11 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.6, 0, -3.55)
 [node name="sinuca_2" type="Marker3D" parent="Pontos"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.9, 0, -1.35)
 
+[node name="Marcas" type="Node3D" parent="."]
+
+[node name="folhinha" type="Marker3D" parent="Marcas"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.15, 1.521, 4.986)
+
 [node name="Porta" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 1.1, 4.85)
 script = ExtResource("interativo")
@@ -89,7 +210,7 @@ shadow_bias = 0.04
 shadow_blur = 1.6
 omni_range = 5.5
 omni_attenuation = 0.9
-light_size = 0.12
+omni_shadow_mode = 0
 metadata/sala = "salao"
 
 [node name="Lampada1" type="OmniLight3D" parent="Luzes"]
@@ -103,7 +224,7 @@ shadow_bias = 0.04
 shadow_blur = 1.6
 omni_range = 6
 omni_attenuation = 0.9
-light_size = 0.12
+omni_shadow_mode = 0
 metadata/sala = "salao"
 
 [node name="Lampada2" type="OmniLight3D" parent="Luzes"]
@@ -117,7 +238,7 @@ shadow_bias = 0.04
 shadow_blur = 1.6
 omni_range = 5
 omni_attenuation = 0.9
-light_size = 0.12
+omni_shadow_mode = 0
 metadata/sala = "salao"
 
 [node name="Lampada3" type="OmniLight3D" parent="Luzes"]
@@ -131,7 +252,7 @@ shadow_bias = 0.04
 shadow_blur = 1.6
 omni_range = 4.8
 omni_attenuation = 0.9
-light_size = 0.12
+omni_shadow_mode = 0
 metadata/sala = "salao"
 
 [node name="Janela0" type="SpotLight3D" parent="Luzes"]
@@ -163,7 +284,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 size = Vector3(9.1, 3.2, 10.1)
 box_projection = true
 interior = true
-ambient_mode = 0
+ambient_mode = 2
+ambient_color_energy = 0.3
 blend_distance = 0.05
 max_distance = 18
 cull_mask = 1025
