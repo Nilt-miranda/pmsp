@@ -4,7 +4,7 @@ Cada agente faz só a sua linha, na sua pasta. Donos das pastas: `docs/EQUIPE.md
 ## Regras desta rodada
 - **Limite curto.** Vá direto ao seu item. Leia só o que precisa. Não refaça o que já está pronto e não invente recurso extra.
 - **PC compartilhado e o jogo do diretor pode estar aberto.** Nunca encerre processos. Uma chamada do `jogo.py` por vez por agente, e só a sua área: `python ferramentas/jogo.py testar <area>`. Nunca `tudo` nem `desempenho` (só o `pm`). Se faltar memória ou a fila demorar, espere.
-- **Não edite arquivo de outro dono.** Precisa de algo lá? SendMessage para o dono (o nome do agente é o da tabela), curto: função, o que mudar, por quê. Se o nome não resolver, use ListAgents.
+- **Não edite arquivo de outro dono.** Precisa de algo lá? SendMessage para o dono (o nome do agente é o da tabela), curto: função, o que mudar, por quê. O endereço de cada um está em `capturas/enderecos.txt`.
 - Erro de compilação em arquivo alheio: provavelmente o dono está no meio da edição. Espere um minuto e repita antes de avisar.
 - Aparência se confere por foto (`jogo.py foto`, saída em `capturas/`) e olhando a foto com Read. Não declare pronto sem ter olhado.
 - Commit só dos seus arquivos com `jogo.py salvar`. Sem linha de coautoria.
