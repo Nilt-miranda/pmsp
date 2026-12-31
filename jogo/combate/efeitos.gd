@@ -5,8 +5,8 @@ const N_CAPSULAS := 14
 const N_MARCAS := 28
 const N_POEIRAS := 4
 
-var _clarao: MeshInstance3D
-var _t_clarao := 0.0
+var _acesos: Array[Array] = [] ## [clarão da arma, segundos que faltam]
+var _ejetar: Array[Array] = [] ## [nó da janela, embalo] esperando o esqueleto terminar o quadro
 var _capsulas: Array[MeshInstance3D] = []
 var _voo: Array[Dictionary] = []
 var _marcas: Array[MeshInstance3D] = []
@@ -17,12 +17,6 @@ var _i_poeira := 0
 
 
 func _ready() -> void:
-	_clarao = _peca(_malha_clarao(), 80.0)
-	var luz := OmniLight3D.new()
-	luz.light_color = Color("#FFC873")
-	luz.light_energy = 2.2
-	luz.omni_range = 6.0
-	_clarao.add_child(luz)
 	var latao := StandardMaterial3D.new()
 	latao.albedo_color = Color("#B08B46")
 	latao.metallic = 0.9
@@ -79,30 +73,6 @@ func _peca(malha: Mesh, alcance: float) -> MeshInstance3D:
 	return m
 
 
-## Labareda: três folhas cruzadas abrindo para a frente (-Z).
-func _malha_clarao() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 3:
-		var lado := Vector3.UP.rotated(Vector3.FORWARD, PI * k / 3.0)
-		for par: Array in [[0.055, 0.17, Color(1, 0.72, 0.3, 0.75)], [0.026, 0.1, Color(1, 0.96, 0.8, 1)]]:
-			for s: float in [-1.0, 1.0]:
-				st.set_color(par[2])
-				st.add_vertex(Vector3.ZERO)
-				st.set_color(Color(par[2], 0.0))
-				st.add_vertex(Vector3(0, 0, -par[1] * 0.35) + lado * par[0] * s)
-				st.set_color(Color(par[2], 0.0))
-				st.add_vertex(Vector3(0, 0, -par[1]))
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.vertex_color_use_as_albedo = true
-	st.set_material(mat)
-	return st.commit()
-
-
 ## Furo com borda lascada, no plano XY olhando para +Z.
 func _malha_furo() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -129,18 +99,36 @@ func _malha_furo() -> ArrayMesh:
 	return st.commit()
 
 
-func clarao(onde: Transform3D) -> void:
-	_clarao.global_transform = onde.orthonormalized().rotated_local(Vector3.FORWARD, randf() * TAU)
-	_clarao.scale = Vector3.ONE * randf_range(0.8, 1.25)
-	_clarao.show()
-	_t_clarao = 0.045
-
-
-func capsula(onde: Transform3D, embalo: Vector3) -> void:
-	var c := _capsulas[_i_capsula]
-	c.global_transform = onde.orthonormalized().rotated_local(Vector3.RIGHT, PI / 2.0)
+## O clarão mora na boca da arma (ver armas.gd): assim acompanha a mão no quadro exato.
+func clarao(arma: Node3D) -> void:
+	var c: Node3D = arma.get_node_or_null("Boca/Clarao")
+	if c == null:
+		return
+	c.rotation.z = randf() * TAU
+	c.scale = Vector3.ONE * randf_range(0.8, 1.25)
 	c.show()
-	var b := onde.basis.orthonormalized()
+	_acesos.append([c, 0.045])
+
+
+func capsula(janela: Node3D, embalo: Vector3) -> void:
+	if _ejetar.is_empty():
+		RenderingServer.frame_pre_draw.connect(_soltar_capsulas, CONNECT_ONE_SHOT)
+	_ejetar.append([janela, embalo])
+
+
+## Depois da animação e da mira, a janela de ejeção está onde aparece na tela.
+func _soltar_capsulas() -> void:
+	for e in _ejetar:
+		if is_instance_valid(e[0]) and e[0].is_inside_tree():
+			_lancar(e[0].global_transform.orthonormalized(), e[1])
+	_ejetar.clear()
+
+
+func _lancar(onde: Transform3D, embalo: Vector3) -> void:
+	var c := _capsulas[_i_capsula]
+	c.global_transform = onde.rotated_local(Vector3.RIGHT, PI / 2.0)
+	c.show()
+	var b := onde.basis
 	_voo[_i_capsula] = {"v": embalo + b.x * randf_range(1.6, 2.4) + Vector3.UP * randf_range(1.2, 2.0) + b.z * 0.4,
 		"giro": randf_range(12, 26), "eixo": Vector3(randf(), randf(), 0.2).normalized(), "chao": _chao(onde.origin), "t": 0.0}
 	_i_capsula = (_i_capsula + 1) % N_CAPSULAS
@@ -177,10 +165,12 @@ func limpar() -> void:
 
 
 func _process(delta: float) -> void:
-	if _t_clarao > 0.0:
-		_t_clarao -= delta
-		if _t_clarao <= 0.0:
-			_clarao.hide()
+	for i in range(_acesos.size() - 1, -1, -1):
+		_acesos[i][1] -= delta
+		if _acesos[i][1] <= 0.0:
+			if is_instance_valid(_acesos[i][0]):
+				_acesos[i][0].hide()
+			_acesos.remove_at(i)
 	for i in N_CAPSULAS:
 		var v := _voo[i]
 		if v.is_empty():

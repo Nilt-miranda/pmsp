@@ -1,65 +1,9 @@
-extends "res://testes/caso.gd"
-## Combate: julgamento do tiro, armas na mão, luta em massa, refém, retorno no tempo e pronto-socorro.
+extends "res://testes/combate_base.gd"
+## Julgamento do tiro, arma na mão, regras da luta e tamanho do save.
 
 const Forca := preload("res://combate/forca.gd")
 const Regras := preload("res://combate/luta_regras.gd")
 
-const LUGAR := Vector3(0, 0, -60)
-
-
-func _exit_tree() -> void:
-	Combate.luta_automatica = -1.0
-	Ocorrencias.ativa = {}
-	for a in ["atirar", "mirar", "interagir", "pular"]:
-		Input.action_release(a)
-
-
-## Policial fardado, armado e descansado no meio da avenida, virado para o norte.
-func _na_rua() -> Node3D:
-	await iniciar_partida()
-	Mundo.sair_interior()
-	await quadros(5)
-	var j := Jogo.jogador
-	j.teleportar(Transform3D(Basis.IDENTITY, LUGAR + Vector3.UP * 0.2))
-	j.vestir(true)
-	Vida.energia = 100.0
-	Vida.estresse = 0.0
-	Combate.receber_arma("pistola", 16, 32)
-	await quadros(20)
-	return j
-
-
-func _pessoa(papel: String, onde: Vector3, extra := {}) -> Node3D:
-	var f := {"papel": papel, "idade": 30, "temperamento": "calmo", "armado": "", "embriaguez": 0.0, "procurado": false}
-	f.merge(extra, true)
-	var n := Populacao.criar(f, onde + Vector3.UP * 0.1, "teste")
-	await quadros(3)
-	return n
-
-
-func _mirar_em(npc: Node3D, altura := 1.2) -> void:
-	Jogo.jogador.virar_para(npc.global_position + Vector3.UP * altura)
-	await quadros(3)
-
-
-## Tira a sorte da conta: só importa o que o tiro faz quando acerta.
-func _tiro_certo(npc: Node3D, altura := 1.2) -> Dictionary:
-	for i in 12:
-		await _mirar_em(npc, altura)
-		Combate._abertura = 0.0
-		Input.action_press("mirar")
-		await quadros(16)
-		Jogo.jogador.virar_para(npc.global_position + Vector3.UP * altura)
-		await quadros(2)
-		var r := Combate.atirar()
-		if r.get("acertou", "nada") != "nada":
-			Input.action_release("mirar")
-			return r
-	Input.action_release("mirar")
-	return {}
-
-
-# --- Avaliação ---------------------------------------------------------------
 
 func teste_avaliacao_cada_caso() -> void:
 	var casos := [
@@ -88,8 +32,6 @@ func teste_avaliacao_cada_caso() -> void:
 	igual(Forca.avaliar_desvio({}).classe, "indevido", "acertou inocente sem agressão")
 
 
-# --- Arma --------------------------------------------------------------------
-
 func teste_arma_na_mao() -> void:
 	var j: Node3D = await _na_rua()
 	igual(Combate.atirar(), {}, "guardada não atira")
@@ -98,6 +40,8 @@ func teste_arma_na_mao() -> void:
 	Combate.sacar("pistola")
 	await quadros(40)
 	conferir(j.ponto_mao().get_node_or_null("Arma") != null, "arma presa na mão")
+	for peca in ["Boca/Clarao", "Ejecao", "Ferrolho", "Carregador"]:
+		conferir(j.ponto_mao().get_node_or_null("Arma/" + peca) != null, "a pistola tem " + peca)
 	conferir(not Combate.atirar().is_empty(), "atira")
 	igual(Combate.municao.pistola[0], 15, "gastou um cartucho")
 	await quadros(20)
@@ -144,115 +88,6 @@ func teste_dispersao_e_recuo() -> void:
 	Input.action_release("mirar")
 
 
-# --- Consequências -----------------------------------------------------------
-
-func teste_matar_civil_encerra_e_volta_ao_dia() -> void:
-	var j: Node3D = await _na_rua()
-	conferir(Combate.tem_inicio_do_dia(), "há fotografia do começo do dia")
-	var manha: int = int(Combate.retorno.dia.sistemas.Relogio.minutos)
-	Relogio.avancar(120)
-	var motivos := []
-	var f := func(m: String) -> void: motivos.append(m)
-	Eventos.fim_de_jogo.connect(f)
-	var n: Node3D = await _pessoa("civil", LUGAR + Vector3(0, 0, -7))
-	Combate.sacar("pistola")
-	await quadros(35)
-	for i in 6:
-		if is_instance_valid(n) and n.estado != "morto":
-			await _tiro_certo(n, 1.2 if n.estado != "caido" else 0.3)
-	igual(n.estado, "morto", "civil morreu")
-	conferir(await ate(func() -> bool: return Jogo.estado == Jogo.Estado.FIM, 5.0), "fim de jogo")
-	Eventos.fim_de_jogo.disconnect(f)
-	conferir(motivos.size() == 1 and String(motivos[0]).contains("preso"), "a tela explica")
-	conferir(await Combate.voltar_ao_inicio_do_dia(), "voltou")
-	igual(Jogo.estado, Jogo.Estado.JOGANDO, "jogando de novo")
-	conferir(absi(Relogio.minutos - manha) <= 1, "hora do começo do dia")
-	igual(Mundo.interior_atual, "casa", "em casa")
-	conferir(Combate.tem_inicio_do_dia(), "pode voltar de novo")
-	conferir(j != Jogo.jogador, "jogador remontado")
-
-
-func teste_tiro_legitimo_nao_encerra() -> void:
-	await _na_rua()
-	Ocorrencias.ativa = {"id": 7, "estado": "no_local", "pos": LUGAR, "tipo": "teste"}
-	var n: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -8), {"armado": "revolver", "temperamento": "agressivo"})
-	igual(Combate.avaliar_forca(n).classe, "indevido", "armado escondido não é agressão")
-	Combate.sacar("pistola")
-	n.agredir(Jogo.jogador)
-	await quadros(2)
-	conferir(Combate.npc_controlado(n), "o combate assumiu")
-	conferir(Combate.avaliar_forca(n).legitimo, "apontou: legítimo")
-	var contexto := {}
-	var f := func(_n: Node3D, _a: Node, c: Dictionary) -> void: contexto.merge(c, true)
-	Eventos.npc_ferido.connect(f)
-	Vida.saude = 100.0
-	var r := await _tiro_certo(n)
-	Eventos.npc_ferido.disconnect(f)
-	conferir(r.get("legitimo", false), "registro legítimo: %s" % r.get("motivo", "sem acerto"))
-	conferir(contexto.get("legitimo", false), "contexto chega em npc_ferido")
-	conferir(Combate.disparos_da_ocorrencia().size() >= 1, "disparos guardados para o BO")
-	await quadros(150)
-	conferir(Jogo.estado == Jogo.Estado.JOGANDO, "o jogo segue")
-
-
-func teste_suspeito_se_rende_e_vira_indevido() -> void:
-	await _na_rua()
-	var n: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -8), {"armado": "revolver", "temperamento": "assustado"})
-	n.agredir(Jogo.jogador)
-	await quadros(3)
-	for i in 6:
-		Combate.verbalizou(n)
-		await quadros(60)
-		Vida.saude = 100.0
-	conferir(n.estado in ["rendido", "fugindo"], "ordem repetida quebra o assustado: " + n.estado)
-	if n.estado == "rendido":
-		igual(n.ficha.get("arma_largada", ""), "revolver", "largou a arma")
-		await quadros(80)
-		igual(Combate.avaliar_forca(n).classe, "indevido", "rendido não se atira")
-
-
-func teste_saque_sem_motivo() -> void:
-	await _na_rua()
-	for i in 3:
-		await _pessoa("civil", LUGAR + Vector3(2.0 + i, 0, -4))
-	var pontos: int = Carreira.pontos
-	Combate.sacar("pistola")
-	await quadros(60 * 4)
-	igual(Carreira.pontos, pontos, "alguns segundos não custam nada")
-	await quadros(60 * 3)
-	conferir(Carreira.pontos < pontos, "arma na mão à toa custa pontos")
-	var depois: int = Carreira.pontos
-	await quadros(60 * 7)
-	igual(Carreira.pontos, depois, "não cobra toda hora")
-
-
-# --- NPC atira ---------------------------------------------------------------
-
-func teste_npc_armado_erra_e_acerta() -> void:
-	await _na_rua()
-	var ferido := [0]
-	var tiros := [0]
-	var f1 := func(_d: float, _a: Node) -> void: ferido[0] += 1
-	var f2 := func(_a: Node, _o: Vector3) -> void: tiros[0] += 1
-	Eventos.jogador_ferido.connect(f1)
-	Eventos.tiro_disparado.connect(f2)
-	for k in 6:
-		var n: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -12), {"armado": "pistola", "temperamento": "agressivo"})
-		n.agredir(Jogo.jogador)
-		for i in 10:
-			await quadros(60)
-			Vida.saude = 100.0
-		n.queue_free()
-		await quadros(2)
-	Eventos.jogador_ferido.disconnect(f1)
-	Eventos.tiro_disparado.disconnect(f2)
-	print("       NPC a 12 m: %d tiros, %d acertos" % [tiros[0], ferido[0]])
-	conferir(tiros[0] >= 12, "atira")
-	conferir(ferido[0] >= 1 and ferido[0] < tiros[0] * 0.6, "acerta parte, erra a maioria")
-
-
-# --- Luta --------------------------------------------------------------------
-
 func _taxa(forca: float, defesa: float, folego: float, faixa: int, colegas: int, acerto: float, temperamento := "folgado") -> Dictionary:
 	var c := {"venceu": 0, "perdeu": 0, "fugiu": 0, "trocas": 0}
 	for i in 2000:
@@ -292,22 +127,6 @@ func teste_luta_em_massa() -> void:
 	conferir(_taxa(1.0, 1.0, 1.0, 0, 0, 0.35).perdeu > 40.0, "mediano que responde mal perde")
 
 
-func teste_luta_no_mundo() -> void:
-	await _na_rua()
-	Vida.atributos.forca = 90.0
-	Vida.atributos.defesa_pessoal = 90.0
-	Vida.faixas.jiu_jitsu = 5
-	Combate.luta_automatica = 1.0
-	var n: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -5), {"temperamento": "assustado"})
-	var r: String = await Combate.lutar(n)
-	conferir(r in ["venceu", "fugiu"], "preta não perde do assustado: " + r)
-	conferir(not Combate.em_luta() and Jogo.controle_livre(), "controle devolvido")
-	igual(Combate.ultima_luta.get("excesso", -1), 0, "sem excesso")
-	await quadros(3)
-	if r == "venceu":
-		igual(n.estado, "rendido", "imobilizado fica entregue")
-
-
 func teste_excesso_em_rendido() -> void:
 	var r := Regras.new()
 	r.preparar_jogador(1.0, 1.0, 1.0, 0, 0, 100.0)
@@ -318,99 +137,6 @@ func teste_excesso_em_rendido() -> void:
 	r.intencao = "rendido"
 	r.resolver(Regras.IMOBILIZAR)
 	igual(r.fim, "venceu", "imobilizar encerra")
-
-
-# --- Refém -------------------------------------------------------------------
-
-func _montar_refem() -> Array:
-	var s: Node3D = await _pessoa("suspeito", LUGAR + Vector3(0, 0, -10), {"armado": "revolver", "temperamento": "nervoso"})
-	var v: Node3D = await _pessoa("vitima", LUGAR + Vector3(0, 0, -9.4), {"temperamento": "assustado"})
-	Ocorrencias.ativa = {"id": 9, "estado": "no_local", "pos": LUGAR, "tipo": "refem"}
-	return [s, v]
-
-
-func teste_refem_negociado() -> void:
-	await _na_rua()
-	Vida.atributos.comunicacao = 90.0
-	var p: Array = await _montar_refem()
-	var saida := {}
-	var tarefa := func() -> void: saida.merge(await Combate.cena_refem(p[0], p[1], {"calma": 40.0}), true)
-	tarefa.call()
-	await quadros(30)
-	conferir(Combate.eh_refem(p[1]) and Combate.avaliar_forca(p[0]).legitimo, "agressão atual contra o refém")
-	for i in 14:
-		if not saida.is_empty():
-			break
-		var ops: Array = Combate._cena._opcoes()
-		var quer := "soltar" if Combate._cena.calma >= 60.0 else "ouvir"
-		for o in ops.size():
-			if ops[o].id == quer or (ops[o].id == "nome" and quer == "ouvir"):
-				Interface.respostas_teste.append(o)
-				break
-		await Combate.negociar()
-		await quadros(80)
-	igual(saida.get("resultado", ""), "rendido", "conversa resolve")
-	conferir(saida.get("negociou", false), "registrou a negociação")
-	igual(p[0].estado, "rendido", "sequestrador entregue")
-
-
-func teste_atirar_no_refem_volta_dez_minutos() -> void:
-	await _na_rua()
-	var p: Array = await _montar_refem()
-	await quadros(3)
-	for i in 9:
-		Relogio.avancar(3)
-		await quadros(3)
-	var agora: int = Relogio.minutos
-	var saida := {}
-	var tarefa := func() -> void: saida.merge(await Combate.cena_refem(p[0], p[1], {}), true)
-	tarefa.call()
-	Combate.sacar("pistola")
-	await quadros(40)
-	Interface.respostas_teste.append(0)
-	var antes: int = Jogo.jogador.get_instance_id()
-	await _tiro_certo(p[1], 1.0)
-	conferir(await ate(func() -> bool: return Jogo.jogador != null and Jogo.jogador.get_instance_id() != antes and Jogo.controle_livre(), 6.0), "partida remontada")
-	var voltou: int = agora - Relogio.minutos
-	conferir(voltou >= 8 and voltou <= 14, "voltou uns 10 minutos (%d)" % voltou)
-	igual(saida.get("resultado", ""), "cancelado", "a cena velha se encerra")
-	igual(Jogo.estado, Jogo.Estado.JOGANDO, "segue jogando")
-	igual(Combate.municao.pistola[0], 16, "munição de antes")
-
-
-func teste_tiro_no_sequestrador() -> void:
-	await _na_rua()
-	var p: Array = await _montar_refem()
-	var saida := {}
-	var tarefa := func() -> void: saida.merge(await Combate.cena_refem(p[0], p[1], {"calma": 70.0}), true)
-	tarefa.call()
-	await quadros(20)
-	# Pelo lado, com a linha limpa.
-	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, LUGAR + Vector3(0, 0.2, -4)))
-	Combate.sacar("pistola")
-	await quadros(40)
-	p[0].levar_dano(80.0, "tiro", Jogo.jogador)
-	conferir(await ate(func() -> bool: return not saida.is_empty(), 3.0), "cena terminou")
-	igual(saida.get("resultado", ""), "alvejado", "autor atingido, vivo")
-	conferir(p[1].saude > 99.0, "refém ileso")
-
-
-# --- Pronto-socorro e save ----------------------------------------------------
-
-func teste_pronto_socorro() -> void:
-	await _na_rua()
-	Vida.dinheiro = 200.0
-	var caiu := []
-	var f := func(m: String) -> void: caiu.append(m)
-	Eventos.jogador_caiu.connect(f)
-	var hora: int = Relogio.minutos
-	Combate.ferir_jogador(500.0, "tiro", null)
-	conferir(await ate(func() -> bool: return Mundo.interior_atual == "hospital" and Jogo.controle_livre(), 8.0), "acordou no hospital")
-	Eventos.jogador_caiu.disconnect(f)
-	igual(caiu.size(), 1, "avisou uma vez")
-	conferir(Relogio.minutos - hora >= 14 * 60, "passou o tempo de internação")
-	conferir(Vida.saude >= 50.0 and Jogo.estado == Jogo.Estado.JOGANDO, "vivo")
-	conferir(Vida.dinheiro < 200.0, "pagou os remédios")
 
 
 func teste_save_nao_cresce_com_a_foto_do_dia() -> void:

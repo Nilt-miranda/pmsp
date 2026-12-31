@@ -160,7 +160,7 @@ func sacar(arma: String) -> void:
 			_modelo = Armas.modelo(arma)
 			(j.ponto_mao() as Node3D).add_child(_modelo)
 			_t_ocupado = 0.45
-			_posar("sacar")
+			_posar("sacar", _t_ocupado)
 			Audio.tocar("arma_sacar", j.global_position)
 		else:
 			_mirar(false)
@@ -193,7 +193,7 @@ func recarregar() -> bool:
 		return false
 	_recarregando = 0.0
 	_mirar(false)
-	_posar("recarregar")
+	_posar("recarregar", Armas.DADOS[arma_atual].recarga)
 	Audio.tocar(Armas.DADOS[arma_atual].som_recarga, Jogo.jogador.global_position)
 	return true
 
@@ -288,10 +288,10 @@ func mirando() -> bool:
 	return j != null and arma_atual != "" and "mirando" in j and j.mirando
 
 
-func _posar(nome: String) -> void:
+func _posar(nome: String, duracao := 0.0) -> void:
 	if _pose != nome and Jogo.jogador:
 		_pose = nome
-		Jogo.jogador.animar(nome)
+		Jogo.jogador.animar(nome, duracao)
 
 
 func _atualizar_pose() -> void:
@@ -357,7 +357,7 @@ func atirar() -> Dictionary:
 	var reg := _registrar(visado, olho, reta)
 	var disp := dispersao()
 	_sofrer_recuo(j, d)
-	_clarao_do_jogador(j, d, olho, reta)
+	_clarao_do_jogador(j, d, olho)
 	Eventos.tiro_disparado.emit(j, olho)
 	Vida.mudar_estresse(10.0 if _tempo - _ultimo_disparo > 30.0 else 1.0)
 	_ultimo_disparo = _tempo
@@ -446,13 +446,11 @@ func efeitos() -> Efeitos:
 	return _efeitos
 
 
-func _clarao_do_jogador(j: Node3D, d: Dictionary, olho: Vector3, reta: Vector3) -> void:
-	var boca: Node3D = _modelo.get_node_or_null("Boca") if is_instance_valid(_modelo) else null
-	var janela: Node3D = _modelo.get_node_or_null("Ejecao") if is_instance_valid(_modelo) else null
-	var onde := Transform3D(Basis.looking_at(reta), boca.global_position if boca else olho + reta * 0.5)
-	efeitos().clarao(onde)
-	efeitos().capsula(Transform3D(onde.basis, janela.global_position if janela else olho), j.velocity)
-	Audio.tocar(d.som, onde.origin)
+func _clarao_do_jogador(j: Node3D, d: Dictionary, olho: Vector3) -> void:
+	if is_instance_valid(_modelo):
+		efeitos().clarao(_modelo)
+		efeitos().capsula(_modelo.get_node("Ejecao"), j.velocity)
+	Audio.tocar(d.som, olho)
 
 
 func _limpar_marcas() -> void:
@@ -914,7 +912,8 @@ func tiro_de_npc(npc: Node3D, alvo: Node3D, arma: String, disp: float) -> void:
 	var de := npc.global_position + Vector3.UP * 1.4
 	var reta := _desviar(de.direction_to(_peito(alvo)), disp)
 	var mao: Node3D = npc.ponto_mao() if npc.has_method("ponto_mao") else null
-	efeitos().clarao(Transform3D(Basis.looking_at(reta), mao.global_position + reta * 0.16 if mao else de + reta * 0.5))
+	if mao and mao.has_node("Arma"):
+		efeitos().clarao(mao.get_node("Arma"))
 	Audio.tocar(Armas.DADOS[arma].som, de)
 	Eventos.tiro_disparado.emit(npc, de)
 	var r := _raio(de, reta, [npc], MASCARA_TIRO | 0b10)
@@ -974,6 +973,8 @@ func lutar(npc: Node3D) -> String:
 	regras.preparar_jogador(_fator("fator_forca", "forca"), _fator("fator_defesa", "defesa_pessoal"), _fator("fator_folego", "resistencia"),
 		Vida.bonus_luta(), colegas.size(), Vida.saude)
 	regras.preparar_adversario(npc.ficha)
+	if "folego" in j: # chegou correndo atrás dele: já entra cansado
+		regras.folego *= 0.7 + 0.3 * float(j.folego)
 	var luta := Luta.new()
 	_luta = luta
 	luta.npc = npc

@@ -15,14 +15,17 @@ var npc: Node3D
 var jogador: Node3D
 var regras: Regras
 var tela: Control
+var _camera: Camera3D
+var _camera_antes: Camera3D
+var _lado := 1.0
 ## Chamada antes de `terminou`, para o estado do mundo já estar certo quando quem espera acordar.
 var ao_acabar: Callable
 
 
 func conduzir() -> void:
 	var r: String = await _lutar()
-	if is_instance_valid(tela):
-		tela.hide()
+	tela.hide()
+	_devolver_camera()
 	Jogo.destravar("luta")
 	ao_acabar.call(r)
 	terminou.emit(r)
@@ -39,6 +42,7 @@ func _lutar() -> String:
 		return "fugiu"
 	Jogo.travar("luta")
 	Combate.guardar()
+	_enquadrar()
 	while _vale() and npc.estado not in ["caido", "morto"] and Vida.saude > 0.0:
 		var intencao := regras.nova_intencao()
 		npc.animar(POSE_DELE[intencao])
@@ -113,6 +117,54 @@ func _encostar() -> void:
 		var passo: Vector3 = (jogador.global_position + d.normalized() * DISTANCIA - npc.global_position) * 0.12
 		passo.y = 0.0
 		(npc as CharacterBody3D).move_and_collide(passo)
+
+
+## Em 3ª pessoa o policial taparia o adversário: a câmera vai para o lado dos dois. Em 1ª, já está de frente para ele.
+func _enquadrar() -> void:
+	_camera_antes = get_viewport().get_camera_3d()
+	if jogador.get("primeira_pessoa") or _camera_antes == null:
+		return
+	_camera = Camera3D.new()
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_camera)
+	_camera.global_transform = _camera_antes.global_transform
+	_camera.fov = _camera_antes.fov
+	if _folga(1.0) < _folga(-1.0):
+		_lado = -1.0
+	_camera.make_current()
+
+
+func _meio() -> Vector3:
+	return (jogador.global_position + npc.global_position) / 2.0 + Vector3.UP * 1.05
+
+
+func _para_o_lado(lado: float) -> Vector3:
+	var d := (npc.global_position - jogador.global_position).slide(Vector3.UP).normalized()
+	return (d.cross(Vector3.UP) * lado * 0.88 - d * 0.42 + Vector3.UP * 0.12).normalized()
+
+
+## Metros livres para a câmera naquele lado (até 2,7).
+func _folga(lado: float) -> float:
+	var q := PhysicsRayQueryParameters3D.create(_meio(), _meio() + _para_o_lado(lado) * 3.0, 0b1001)
+	var r := jogador.get_world_3d().direct_space_state.intersect_ray(q)
+	return 2.7 if r.is_empty() else maxf(0.8, _meio().distance_to(r.position) - 0.3)
+
+
+func _process(delta: float) -> void:
+	if _camera == null or not _vale():
+		return
+	var olhar := _meio() + Vector3.DOWN * 0.18 # sobra espaço para a faixa de baixo
+	var quer := Transform3D(Basis.IDENTITY, _meio() + _para_o_lado(_lado) * _folga(_lado)).looking_at(olhar)
+	_camera.global_transform = _camera.global_transform.interpolate_with(quer, 1.0 - exp(-delta * 7.0))
+
+
+func _devolver_camera() -> void:
+	if _camera == null:
+		return
+	if is_instance_valid(_camera_antes) and _camera.is_current():
+		_camera_antes.make_current()
+	_camera.queue_free()
+	_camera = null
 
 
 func _alguma_tecla() -> bool:
