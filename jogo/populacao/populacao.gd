@@ -347,6 +347,14 @@ func contornar_veiculos(de: Vector3, rota: PackedVector3Array) -> PackedVector3A
 	var r := rota.duplicate()
 	var ini := de
 	var i := 0
+	# Encostado na lataria, nenhum canto serve de saída: primeiro descola do carro.
+	for v: Node3D in Veiculos.perto(de, 6.0):
+		var fora := _descolar(v, de)
+		if fora != de and v.velocidade_kmh() <= 4.0 and _cruza_veiculo(v, de, r[0]) >= 0.0:
+			r.insert(0, fora)
+			ini = fora
+			i = 1
+			break
 	# Só os primeiros trechos importam: o resto é recalculado quando chegar perto.
 	while i < mini(r.size(), 5):
 		var melhor := {}
@@ -394,6 +402,98 @@ func _cruza_veiculo(v: Node3D, de: Vector3, para: Vector3) -> float:
 		t0 = maxf(t0, minf(e, s))
 		t1 = minf(t1, maxf(e, s))
 	return t0 if t1 - t0 > 0.02 else -1.0
+
+
+## Ponto logo fora do contorno do veículo, pelo lado mais perto que não tenha parede; `de` se já está fora.
+func _descolar(v: Node3D, de: Vector3) -> Vector3:
+	var l := v.to_local(de)
+	var x := float(v.largura) / 2.0 + FOLGA_CARRO
+	var z := float(v.comprimento) / 2.0 + FOLGA_CARRO
+	if absf(l.y) > 2.5 or absf(l.x) >= x - 0.12 or absf(l.z) >= z - 0.12:
+		return de
+	var saidas := [Vector3(x, 0, l.z), Vector3(-x, 0, l.z), Vector3(l.x, 0, z), Vector3(l.x, 0, -z)]
+	saidas.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(l) < b.distance_squared_to(l))
+	for s: Vector3 in saidas:
+		var g := v.to_global(s)
+		g.y = de.y
+		if _livre(de, g):
+			return g
+	return de
+
+
+## Tem carro parado atravessado neste pedaço de caminho?
+func veiculo_no_meio(de: Vector3, para: Vector3, exceto: Node3D = null) -> bool:
+	for v: Node3D in Veiculos.perto(de, 7.0):
+		if v != exceto and v.velocidade_kmh() < 4.0 and _cruza_veiculo(v, de, para) >= 0.0:
+			return true
+	return false
+
+
+## Metros que o veículo pede livres à frente (x) e atrás (y); zero = não quer andar.
+func _caminho_pedido(v: Node3D, policial: bool) -> Vector2:
+	if v.motorista != null and v.motorista == Jogo.jogador:
+		# Jogador no volante: frente e traseira ficam livres mesmo com o carro parado, porque ele pode dar ré.
+		return Vector2(clampf(v.velocidade_longa * 1.8, 5.0, 24.0), clampf(-v.velocidade_longa * 1.8, 5.0, 14.0))
+	if v.ia == null or v.ia.modo == "" or (policial and Operacoes.atual == "blitz"):
+		return Vector2.ZERO # na blitz o policial fica na pista de propósito: quem para é o carro
+	var frente := 0.0
+	if v.ia.parado_ha > 0.6:
+		frente = 6.0 # parou por causa de alguém e quer seguir
+	elif v.velocidade_longa > 2.5:
+		frente = v.velocidade_longa * 0.45 # não vai dar para frear
+	return Vector2(frente, 3.5 if v.re else 0.0)
+
+
+## Sobra de cada lado que deixa o carro seguir. O motorista automático freia por gente a 0,75 m da lataria (condutor._obstaculo):
+## menos que isso e os dois ficam cedendo a vez para sempre.
+func _folga_lateral(v: Node3D) -> float:
+	return 0.45 if v.motorista == Jogo.jogador else 0.9
+
+
+## Veículo que quer passar por onde está `pos`, ou null.
+func carro_pedindo(pos: Vector3, policial := false) -> Node3D:
+	if pos.y < -250.0:
+		return null
+	for v: Node3D in Veiculos.perto(pos, 27.0):
+		var pede := _caminho_pedido(v, policial)
+		if pede == Vector2.ZERO:
+			continue
+		var l := v.to_local(pos)
+		var ponta := float(v.comprimento) / 2.0
+		if absf(l.y) > 2.5 or absf(l.x) > float(v.largura) / 2.0 + _folga_lateral(v) or -l.z > ponta + pede.x or l.z > ponta + pede.y:
+			continue
+		if absf(l.z) < ponta and absf(l.x) > float(v.largura) / 2.0:
+			continue # encostado na lateral não atrapalha
+		return v
+	return null
+
+
+## Ponto ao lado do carro, fora do caminho dele; `pos` se os dois lados estão fechados.
+func ao_lado_do_carro(v: Node3D, pos: Vector3) -> Vector3:
+	var l := v.to_local(pos)
+	var perto_ := 1.0 if l.x >= 0.0 else -1.0
+	for lado: float in [perto_, -perto_]:
+		var g := v.to_global(Vector3(lado * (float(v.largura) / 2.0 + _folga_lateral(v) + 0.45), 0, l.z))
+		g.y = pos.y
+		if _livre(pos, g) and not veiculo_no_meio(pos, g, v):
+			return g
+	return pos
+
+
+## O ponto pedido ou, se ele cai no caminho de um carro que quer andar, o lugar ao lado.
+func fora_do_caminho(pos: Vector3, policial := false) -> Vector3:
+	var v := carro_pedindo(pos, policial)
+	return pos if v == null else ao_lado_do_carro(v, pos)
+
+
+## O carro a quem se deu passagem ainda não passou? (depois que ele sai do lugar já não "pede", mas ainda vem)
+func ainda_vai_passar(v: Node3D, pos: Vector3) -> bool:
+	var dele: bool = v.motorista != null and v.motorista == Jogo.jogador
+	if not dele and (v.ia == null or v.ia.modo == ""):
+		return false
+	var l := v.to_local(pos)
+	var ponta := float(v.comprimento) / 2.0
+	return absf(l.x) < float(v.largura) / 2.0 + 3.0 and -l.z < ponta + 8.0 and l.z < ponta + (5.0 if dele else 0.5)
 
 
 ## Cantos do veículo por onde passar, escolhendo o lado mais curto.

@@ -254,3 +254,184 @@ func teste_legenda_nao_entrega_o_nome() -> void:
 	n.ficha.erase("rotulo")
 	n._passeio = true
 	igual(n._como_aparece(), "Homem", "quem só passa não tem nome")
+
+
+## Viatura num chão liso, sem trânsito. Devolve a viatura, de frente para -Z.
+func _viatura(desloca := Vector3(14, 0.1, 0)) -> Node3D:
+	Jogo.jogador.teleportar(Transform3D(Basis(), Vector3(11, 0.2, 60)))
+	Veiculos.transito.ligado = false
+	Populacao.pedestres_ligados = false
+	for v in Veiculos.lista():
+		if v.reciclavel:
+			Veiculos.remover(v)
+	for n in get_tree().get_nodes_in_group("npc"):
+		if n.dono == "":
+			n.queue_free()
+	var onde := Vector3(4, 0.05, 60) + desloca - Vector3(14, 0.1, 0)
+	var v: Node3D = Veiculos.criar("viatura_duster", Transform3D(Basis(), onde))
+	await quadros(10)
+	return v
+
+
+func _fora(n: Node3D, v: Node3D) -> bool:
+	return absf(v.to_local(n.global_position).x) > v.largura / 2.0 + 0.3
+
+
+func _limpar_viatura(v: Node3D, gente: Array) -> void:
+	for n in gente:
+		if is_instance_valid(n):
+			n.queue_free()
+	Veiculos.remover(v)
+	Populacao.pedestres_ligados = true
+	Veiculos.transito.ligado = true
+	await quadros(2)
+
+
+## Jogador ao volante com o carro ainda parado: quem está colado na frente e atrás abre caminho.
+func teste_sai_do_caminho_da_viatura() -> void:
+	await iniciar_partida()
+	Mundo.sair_interior()
+	var v := await _viatura()
+	var gente := []
+	for caso: Array in [["civil", Vector3(0, 0, 3.0)], ["policial", Vector3(0.4, 0, 3.6)], ["civil", Vector3(-0.2, 0, -3.2)], ["policial", Vector3(0.5, 0, -4.5)], ["vitima", Vector3(0, 0, 5.0)]]:
+		var n: Node3D = Populacao.criar({"papel": caso[0]}, v.to_global(caso[1]), "teste")
+		gente.append(n)
+	await quadros(60)
+	conferir(not gente.any(func(n): return _fora(n, v)), "carro sem motorista não incomoda ninguém")
+	v.entrar(Jogo.jogador, "motorista")
+	conferir(await ate(func(): return gente.all(func(n): return _fora(n, v)), 3.0), "abriram caminho: %s" % [gente.map(func(n): return v.to_local(n.global_position).snappedf(0.1))])
+	await quadros(240)
+	conferir(gente.all(func(n): return _fora(n, v)), "e não voltam para o caminho")
+	igual(gente[0].estado, "parado", "o estado não muda, quem deu a ordem não se perde")
+	# Rendido e algemado são da abordagem: não saem por conta própria.
+	var preso: Node3D = Populacao.criar({}, v.to_global(Vector3(0, 0, 4)), "teste")
+	preso.render()
+	await quadros(90)
+	conferir(not _fora(preso, v), "rendido fica onde mandaram")
+	gente.append(preso)
+	v.sair(Jogo.jogador)
+	await _limpar_viatura(v, gente)
+
+
+## Com o colega dirigindo e alguém parado na frente, a pessoa sai e a viatura segue sem encostar nela.
+func teste_sai_da_frente_de_quem_quer_andar() -> void:
+	await iniciar_partida()
+	Mundo.sair_interior()
+	var v := await _viatura()
+	var n: Node3D = Populacao.criar({"papel": "policial"}, v.to_global(Vector3(0, 0, -4.4)), "teste")
+	v.circular(30.0)
+	var z: float = v.global_position.z
+	conferir(await ate(func(): return absf(v.global_position.z - z) > 12.0, 12.0), "a viatura andou (%.1f m)" % absf(v.global_position.z - z))
+	igual(n.saude, 100.0, "ninguém atropelado")
+	await _limpar_viatura(v, [n])
+
+
+## Encostado na lataria e com o destino do outro lado: dá a volta em vez de ficar empurrando o carro.
+func teste_nao_gruda_no_carro() -> void:
+	await iniciar_partida()
+	Mundo.sair_interior()
+	var v := await _viatura()
+	var gente := []
+	for caso: Array in [[Vector3(-1.25, 0, 0), Vector3(3, 0, 0)], [Vector3(0.2, 0, 2.7), Vector3(0, 0, -5)], [Vector3(1.25, 0, 1), Vector3(-3, 0, -1)]]:
+		var n: Node3D = Populacao.criar({"papel": "policial", "idade": 30, "embriaguez": 0.0}, v.to_global(caso[0]), "teste")
+		n.ir_para(v.to_global(caso[1]))
+		var destino := v.to_global(caso[1])
+		conferir(await ate(func(): return n.global_position.slide(Vector3.UP).distance_to(destino.slide(Vector3.UP)) < 0.6, 11.0),
+			"de %s chegou a %s (parou em %s)" % [caso[0], caso[1], v.to_local(n.global_position).snappedf(0.1)])
+		n.queue_free()
+	# Colega que segue o jogador já embarcado espera ao lado, fora da frente e da traseira.
+	var c: Node3D = Populacao.criar({"papel": "policial"}, v.to_global(Vector3(0.3, 0, 9)), "teste")
+	c.seguir(Jogo.jogador)
+	v.entrar(Jogo.jogador, "motorista")
+	await quadros(420)
+	conferir(_fora(c, v) and c.global_position.distance_to(v.global_position) < 6.0, "colega espera ao lado: %s" % v.to_local(c.global_position).snappedf(0.1))
+	gente.append(c)
+	v.sair(Jogo.jogador)
+	await _limpar_viatura(v, gente)
+
+
+## Pedestre parado por ordem é dispensado quando o jogador vai para o carro e não volta.
+func teste_abordado_esquecido_vai_embora() -> void:
+	await iniciar_partida()
+	Mundo.sair_interior()
+	var v := await _viatura()
+	var n: Node3D = Populacao.criar({"reacao_forcada": "obedeceu"}, v.to_global(Vector3(0, 0, 4)))
+	igual(n.mandar_parar(Jogo.jogador), "obedeceu", "parou")
+	v.entrar(Jogo.jogador, "motorista")
+	conferir(await ate(func(): return not is_instance_valid(n) or n.estado != "abordado", 8.0), "foi dispensado")
+	conferir(await ate(func(): return not is_instance_valid(n) or _fora(n, v), 5.0), "saiu de trás da viatura")
+	v.sair(Jogo.jogador)
+	await _limpar_viatura(v, [n])
+
+
+## Viatura largada em cima da calçada: o pedestre dá a volta nela e segue o passeio.
+func teste_pedestre_contorna_viatura_na_calcada() -> void:
+	await iniciar_partida()
+	Mundo.sair_interior()
+	var v := await _viatura()
+	var c: RefCounted = Populacao.calcadas()
+	var a := -1
+	var b := -1
+	for i: int in c.pontos.size():
+		if c.pontos[i].distance_to(v.global_position) > 60.0:
+			continue
+		for k: int in c.ligacoes[i]:
+			if not c.e_travessia(i, k) and c.pontos[i].distance_to(c.pontos[k]) > 14.0:
+				a = i
+				b = k
+	conferir(a >= 0, "achou uma calçada comprida")
+	if a < 0:
+		return
+	var sentido: Vector3 = (c.pontos[b] - c.pontos[a]).normalized()
+	v.teleportar(Transform3D(Basis.looking_at(sentido), c.pontos[a].lerp(c.pontos[b], 0.5) + Vector3.UP * 0.1))
+	Jogo.jogador.teleportar(Transform3D(Basis(), c.pontos[a] + Vector3.UP * 0.2))
+	await quadros(30)
+	var n: Node3D = Populacao.criar({"idade": 30, "embriaguez": 0.0}, v.global_position - sentido * 6.0)
+	n.passear(a, b)
+	var dentro := 0
+	var passou := false
+	for i in 200:
+		await quadros(6)
+		var l: Vector3 = v.to_local(n.global_position)
+		if absf(l.x) < v.largura / 2.0 - 0.1 and absf(l.z) < v.comprimento / 2.0 - 0.1:
+			dentro += 1
+		if l.z < -v.comprimento / 2.0 - 0.5:
+			passou = true
+			break
+	conferir(passou, "passou pela viatura (parou em %s)" % v.to_local(n.global_position).snappedf(0.1))
+	igual(dentro, 0, "sem atravessar a lataria")
+	await _limpar_viatura(v, [n])
+
+
+## Pedestre atravessando na frente da viatura que quer seguir: ninguém fica cedendo a vez para sempre.
+func teste_pedestre_e_viatura_nao_se_travam() -> void:
+	limite_segundos = 150.0
+	await iniciar_partida()
+	Mundo.sair_interior()
+	var v := await _viatura()
+	var partida: Transform3D = v.global_transform
+	# [de onde, para onde] em relação à viatura; o segundo é o caso que travou no portão do batalhão.
+	for caso: Array in [[Vector3(-2.5, 0, -4), Vector3(4, 0, -4)], [Vector3(-1.5, 0, -3), Vector3(2.8, 0, -3.9)], [Vector3(1.4, 0, -4.5), Vector3(-4, 0, -4)], [Vector3(0.2, 0, -3.5), Vector3(0.3, 0, -14)]]:
+		v.parar_ia()
+		v.teleportar(partida)
+		await quadros(10)
+		var n: Node3D = Populacao.criar({"idade": 30, "embriaguez": 0.0}, v.to_global(caso[0]), "teste")
+		n._no = Populacao.calcadas().mais_perto(n.global_position)
+		n._passeio = true
+		n._rota = PackedVector3Array([v.to_global(caso[1])])
+		n._mudar("andando")
+		v.circular(30.0)
+		var z: float = v.global_position.z
+		conferir(await ate(func(): return absf(v.global_position.z - z) > 12.0, 15.0), "caso %s: a viatura seguiu (%.1f m; pessoa em %s)" % [caso, absf(v.global_position.z - z), v.to_local(n.global_position).snappedf(0.1)])
+		igual(n.saude, 100.0, "ninguém atropelado")
+		n.queue_free()
+	# Jogador parado ao volante: o pedestre espera um pouco e depois passa.
+	v.parar_ia()
+	v.teleportar(partida)
+	v.entrar(Jogo.jogador, "motorista")
+	await quadros(10)
+	var p: Node3D = Populacao.criar({"idade": 30, "embriaguez": 0.0}, v.to_global(Vector3(-0.9, 0, -4)), "teste")
+	p.ir_para(v.to_global(Vector3(5, 0, -4)))
+	conferir(await ate(func(): return v.to_local(p.global_position).x > 3.0, 15.0), "atravessou na frente do carro parado (%s)" % v.to_local(p.global_position).snappedf(0.1))
+	v.sair(Jogo.jogador)
+	await _limpar_viatura(v, [p])

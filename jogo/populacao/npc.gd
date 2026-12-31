@@ -16,6 +16,8 @@ const PASSO := 1.35
 const CORRIDA := 4.7
 const GRAVIDADE := 9.8
 const FORA_DE_ACAO := ["caido", "morto"]
+## Poses de quem não pode simplesmente dar um passo para o lado.
+const POSES_FIXAS := ["ajoelhado", "sentar_chao", "refem", "imobilizado", "imobilizar", "algemar", "revistado", "dormir", "caido", "mirar", "atirar", "bloquear", "sentar"]
 
 var ficha := {}
 var estado := "parado"
@@ -48,6 +50,11 @@ var _t_preso := 0.0
 var _pos_preso := Vector3.ZERO
 var _lutando := false
 var _destino := Vector3.INF
+var _sair_para := Vector3.INF ## saindo da frente de um carro; o estado e a rota ficam como estavam
+var _t_sair := 0.0
+var _cedeu_para: Node3D ## carro que está deixando passar
+var _t_ceder := 0.0 ## quanto ainda espera por ele
+var _t_cruzar := 0.0 ## esperou e o carro não foi: atravessa na frente dele parado
 # Passeio pelas calçadas
 var _passeio := false
 var _no := -1
@@ -357,7 +364,10 @@ func _physics_process(delta: float) -> void:
 		var ritmo := 0.2 if _distancia < 30.0 or not _passeio else 0.5
 		_pensar(ritmo - _t_pensar)
 		_t_pensar = ritmo
-	var v := _direcao_rota() * _velocidade()
+	if _t_sair > 0.0:
+		_passo_de_saida(delta)
+		return
+	var v := _direcao_rota() * _velocidade() if _t_ceder <= 0.0 else Vector3.ZERO
 	if _passeio:
 		_passo_de_passeio(delta, v)
 	elif v.length_squared() < 0.01 and velocity.length_squared() < 0.01 and is_on_floor():
@@ -367,6 +377,18 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3(h.x, velocity.y - GRAVIDADE * delta, h.z)
 		move_and_slide()
 		_virar(delta, v)
+	_animar_corpo()
+
+
+func _passo_de_saida(delta: float) -> void:
+	_t_sair -= delta
+	var d := (_sair_para - global_position).slide(Vector3.UP)
+	if d.length_squared() < 0.04:
+		_t_sair = 0.0
+	var v := d.normalized() * 2.6 * (0.7 if ficha.idade > 62 or algemado else 1.0)
+	velocity = Vector3(v.x, velocity.y - GRAVIDADE * delta, v.z)
+	move_and_slide()
+	_virar(delta, v)
 	_animar_corpo()
 
 
@@ -483,6 +505,8 @@ func _pensar(passou: float) -> void:
 		if estado in ["seguindo", "agredindo"]:
 			_rota.clear()
 			_mudar("algemado" if algemado else "parado")
+	if estado in ["parado", "andando", "seguindo"] and _distancia < 60.0 and _dar_passagem(passou):
+		return
 	match estado:
 		"seguindo":
 			_pensar_seguir()
@@ -494,8 +518,9 @@ func _pensar(passou: float) -> void:
 			if j:
 				corpo.olhar = j.global_position
 			# Pedestre esquecido no meio da abordagem vai embora sozinho.
-			if dono == "" and _distancia > 25.0:
-				_t_ocioso -= passou
+			var foi_embora: bool = j != null and j.veiculo != null
+			if dono == "" and not Abordagem.em_andamento and (foi_embora or _distancia > 25.0):
+				_t_ocioso -= passou * (6.0 if foi_embora else 1.0)
 				if _t_ocioso <= 0.0:
 					soltar()
 		"caido":
@@ -514,10 +539,61 @@ func _pensar(passou: float) -> void:
 		_destravar(passou)
 
 
+## Carro querendo andar e a pessoa no caminho dele: sai para o lado e espera ele passar. Devolve se está cedendo.
+func _dar_passagem(passou: float) -> bool:
+	if _t_sair > 0.0:
+		return true
+	_t_cruzar -= passou
+	if _pose in POSES_FIXAS:
+		return false
+	var carro: Node3D = Populacao.carro_pedindo(global_position, ficha.papel == "policial")
+	if carro == null:
+		return _esperar_passar(passou)
+	var devagar: bool = carro.velocidade_kmh() < 5.0
+	if devagar and _t_cruzar > 0.0:
+		return false
+	var fora: Vector3 = Populacao.ao_lado_do_carro(carro, global_position)
+	if fora == global_position:
+		return false
+	# Quem já está atravessando na frente de carro parado termina de atravessar, em vez de voltar.
+	if _passeio and _pausa <= 0.0 and _freio > 0.0 and devagar and absf(velocity.dot((fora - global_position).normalized())) > 0.5:
+		_t_pressa = 1.0
+		return false
+	_sair_para = fora
+	_t_sair = 2.0
+	_cedeu_para = carro
+	_t_ceder = 4.0
+	_pausa = 0.0
+	if _pose in ["celular", "telefone", "filmar", "olhar_em_volta", "conversar"]:
+		_pose = ""
+	return true
+
+
+## Já ao lado: só retoma o caminho depois que o carro passa. Se ele não vai, atravessa.
+func _esperar_passar(passou: float) -> bool:
+	if _t_ceder <= 0.0:
+		return false
+	_t_ceder -= passou
+	if _rota.is_empty() or not is_instance_valid(_cedeu_para) or not Populacao.ainda_vai_passar(_cedeu_para, global_position):
+		_t_ceder = 0.0
+	elif _t_ceder <= 0.0:
+		_t_cruzar = 6.0
+	return _t_ceder > 0.0
+
+
 ## Acompanha de longe e do lado, sem ficar no caminho; se quem é seguido vem para cima, dá passagem.
 func _pensar_seguir() -> void:
 	var dele := alvo.global_position
 	var d := global_position.distance_to(dele)
+	var carro: Variant = alvo.get("veiculo")
+	if is_instance_valid(carro):
+		# Quem ele segue está num carro: espera ao lado da porta, nunca na frente nem atrás.
+		if d < 5.0:
+			_rota.clear()
+		else:
+			var lado := 1.0 if (carro as Node3D).to_local(global_position).x >= 0.0 else -1.0
+			_tracar((carro as Node3D).to_global(Vector3(lado * (float(carro.largura) / 2.0 + 1.1), 0, 0)), d > 9.0)
+		return
 	if d < 1.25:
 		var sai := (global_position - dele).slide(Vector3.UP).normalized()
 		if sai == Vector3.ZERO:
@@ -527,7 +603,7 @@ func _pensar_seguir() -> void:
 		var ponto := dele + alvo.global_basis * Vector3(lado_seguir * distancia_seguir * 0.75, 0, distancia_seguir * 0.65)
 		if lado_seguir == 0.0 or not Populacao.passagem_livre(dele, ponto):
 			ponto = dele + (global_position - dele).slide(Vector3.UP).normalized() * distancia_seguir * 0.8
-		_tracar(ponto, d > 6.5)
+		_tracar(Populacao.fora_do_caminho(ponto, ficha.papel == "policial"), d > 6.5)
 	elif d < distancia_seguir + 0.3:
 		_rota.clear()
 
@@ -598,6 +674,12 @@ func _pensar_passeio(passou: float, j: Node3D) -> void:
 			_olhar = null
 		return
 	if _distancia > 45.0:
+		return
+	# Carro parado em cima da faixa ou da calçada: dá a volta em vez de atravessar a lataria.
+	if _rota.size() == 1 and Populacao.veiculo_no_meio(global_position, global_position + (_rota[0] - global_position).limit_length(3.0)):
+		_passeio = false
+		_no_antes = -1
+		_tracar(Populacao.calcadas().pontos[_no], false)
 		return
 	var frente := -global_basis.z
 	# Desvia de gente à frente; o jogador conta.
@@ -806,12 +888,17 @@ func _mudar(novo: String) -> void:
 	if estado == novo:
 		return
 	estado = novo
+	if novo not in ["parado", "andando", "seguindo"]:
+		_t_sair = 0.0
+		_t_ceder = 0.0
 	estado_mudou.emit(novo)
 
 
 func _definir_veiculo(v: Node3D) -> void:
 	veiculo = v
 	_passeio = false
+	_t_sair = 0.0
+	_t_ceder = 0.0
 	_rota.clear()
 	velocity = Vector3.ZERO
 	# No banco, a origem do nó é o assento, que nas poses sentadas fica 0,45 m acima do chão do modelo.
