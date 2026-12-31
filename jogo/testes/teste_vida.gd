@@ -93,6 +93,24 @@ func teste_dormir_e_perder_a_hora() -> void:
 	igual(Relogio.texto_hora(), "05:10", "uma soneca de dez minutos")
 
 
+## Dois dias de uma vez com o jogador livre: apaga uma vez só, não centenas.
+func teste_apagar_de_cansaco() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	var sonos := [0]
+	var conta := func(_h: float) -> void: sonos[0] += 1
+	Eventos.dormiu.connect(conta)
+	conferir(Vida._pode_apagar(), "jogador livre em casa")
+	Relogio.avancar(2 * 1440)
+	var fim: int = Relogio.minutos
+	await quadros(30)
+	Eventos.dormiu.disconnect(conta)
+	igual(sonos[0], 1, "apagões depois do salto")
+	igual(Relogio.minutos, fim + 4 * 60, "dormiu quatro horas")
+	conferir(Vida.energia > 30.0, "acordou com alguma energia")
+	conferir(Jogo.controle_livre(), "destravou")
+
+
 func teste_sugestao_do_despertador() -> void:
 	Relogio.reiniciar(22, 0)
 	var s: Dictionary = Vida.casa.sugestao()

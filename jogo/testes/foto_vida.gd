@@ -1,4 +1,5 @@
 extends Node
+## uso_<ponto> mostra o corpo no lugar de uso.
 ## foto ... partida=1 codigo=res://testes/foto_vida.gd tela=despertador|compras|supino|agachamento|esteira|saco|judo|faixa|contas|condicao|aulas|cama|fogao
 
 
@@ -22,6 +23,12 @@ func preparar(_raiz: Node) -> void:
 	Vida.contas._emitir("luz", 118.35, -2)
 	var r: Dictionary = Vida.academia.regras()
 	match tela:
+		"uso_cama", "uso_tv", "uso_chuveiro":
+			await _corpo(Vida.casa, tela.trim_prefix("uso_"), {"cama": "dormir", "tv": "sentar", "chuveiro": "parado"})
+		"uso_supino", "uso_esteira", "uso_agachamento", "uso_saco", "uso_tatame":
+			Mundo.entrar_interior("academia")
+			await _corpo(Vida.academia, tela.trim_prefix("uso_"),
+				{"supino": "supino", "esteira": "correr", "agachamento": "agachamento", "saco": "soco", "tatame": "parado"})
 		"cama":
 			Vida.casa.fazer(Vida.casa.deitar)
 		"fogao":
@@ -51,3 +58,18 @@ func preparar(_raiz: Node) -> void:
 					t.espaco(true)
 				elif t.jogo in ["controle", "profundidade"]:
 					t.espaco(t.ponteiro < t.alvo and not t._subindo)
+
+
+## Corpo no lugar de uso, visto por uma câmera de lado.
+func _corpo(lugar: Node, ponto: String, animacoes: Dictionary) -> void:
+	await get_tree().physics_frame
+	lugar.posicionar(ponto, animacoes[ponto])
+	var j := Jogo.jogador
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	add_child(cam)
+	var olho: Vector3 = j.global_position + j.global_basis.x * 1.7 - j.global_basis.z * 1.3 + Vector3.UP * 1.9
+	cam.look_at_from_position(olho, j.global_position + Vector3.UP * 0.7)
+	for i in 30:
+		await get_tree().physics_frame
+	cam.make_current()

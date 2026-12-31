@@ -40,6 +40,7 @@ var _ganho_hoje := {}
 var _avisos_dados := {}
 var _segundos_correndo := 0.0
 var _em_abordagem := false
+var _apagao_pendente := false
 var _r: Dictionary
 var _l: Dictionary
 
@@ -106,6 +107,7 @@ func novo_jogo() -> void:
 	_avisos_dados = {}
 	_segundos_correndo = 0.0
 	_em_abordagem = false
+	_apagao_pendente = false
 	contas.novo_jogo()
 	academia.novo_jogo()
 	mercado.novo_jogo()
@@ -356,7 +358,8 @@ func _minuto(_total: int) -> void:
 	_avisar("fome", fome < _l.fome, fome > 45.0, "Barriga roncando.")
 	_avisar("faminto", fome < _l.faminto, fome > 25.0, "Fraco de fome. Coma alguma coisa.")
 	_avisar("estresse", estresse > 75.0, estresse < 55.0, "Cabeça quente. Qualquer coisa vira briga.")
-	if energia <= 0.0 and _pode_apagar():
+	if energia <= 0.0 and not _apagao_pendente and _pode_apagar():
+		_apagao_pendente = true
 		_apagar.call_deferred()
 
 
@@ -455,8 +458,10 @@ func _pode_apagar() -> bool:
 		and Jogo.jogador != null and Jogo.jogador.veiculo == null and sistema("Combate").arma_atual == ""
 
 
+## Chamado uma vez por crise: um salto longo do relógio passa por centenas de minutos sem energia no mesmo quadro.
 func _apagar() -> void:
-	if not _pode_apagar():
+	_apagao_pendente = false
+	if energia > 0.0 or not _pode_apagar():
 		return
 	var s: Dictionary = regras().sono
 	await dormir_ate(Relogio.minutos + int(s.apagao_horas) * 60, "Você apagou de cansaço")
