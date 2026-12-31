@@ -121,7 +121,7 @@ func pedir_cruzamento(no: Vector2i, v: Node3D, de: int, para: int, forcar: bool)
 			dentro.remove_at(k)
 		elif dentro[k].v == v:
 			return true
-	var agora := Time.get_ticks_msec()
+	var agora := Engine.get_physics_frames()
 	var fila: Array = _filas.get(no, []).filter(func(f): return is_instance_valid(f.v) and f.ate > agora)
 	_filas[no] = fila
 	var meu := fila.find_custom(func(f): return f.v == v)
@@ -129,7 +129,7 @@ func pedir_cruzamento(no: Vector2i, v: Node3D, de: int, para: int, forcar: bool)
 		if meu < 0:
 			fila.append({"v": v, "de": de, "para": para})
 			meu = fila.size() - 1
-		fila[meu].ate = agora + 1500
+		fila[meu].ate = agora + 90
 		for o: Dictionary in dentro:
 			if _conflito(de, para, o.de, o.para):
 				return false

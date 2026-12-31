@@ -364,6 +364,7 @@ func _perceber(delta: float) -> void:
 		if resta < 1.2 and vel < 0.35:
 			_chegar()
 			return
+	var o := _obstaculo(_lateral, minf(8.0 + vel * 2.4, 48.0))
 	# Cruzamento.
 	var c := _proximo_cruzamento()
 	if _reservado != NENHUM and (c.is_empty() or c.no != _reservado):
@@ -373,7 +374,11 @@ func _perceber(delta: float) -> void:
 		var ate: float = 0.0 if dentro else _comprimento_ate(c.ini) - v.comprimento / 2.0
 		if _urgente and ate < 30.0:
 			alvo = minf(alvo, (15.0 if modo == "fuga" else 9.5) + maxf(0.0, ate) * 0.45)
-		if ate < vel * vel / (2.0 * dec) + 9.0:
+		# Fila parada antes da linha: a vez é do primeiro. Quem está atrás e segura a vez tranca a esquina.
+		var na_fila: bool = not o.is_empty() and not o.pessoa and float(o.vel) < 1.5 and float(o.folga) < ate
+		if na_fila and not dentro and not _urgente:
+			_soltar_cruzamento()
+		elif ate < vel * vel / (2.0 * dec) + 9.0:
 			var pode := dentro or _urgente or _ignora_sinal or _sinal_aberto(c, ate, vel)
 			if pode and Veiculos.transito.pedir_cruzamento(c.no, v, c.de, c.para, dentro or _urgente):
 				_reservado = c.no
@@ -381,7 +386,6 @@ func _perceber(delta: float) -> void:
 				alvo = minf(alvo, 0.0 if ate < 0.6 else sqrt(2.0 * dec * maxf(0.0, ate - 0.3)))
 				livre = false
 	# Quem está no caminho.
-	var o := _obstaculo(_lateral, minf(8.0 + vel * 2.4, 48.0))
 	if o.is_empty():
 		_bloqueado_ha = 0.0
 	else:

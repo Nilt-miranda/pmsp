@@ -5,12 +5,13 @@ extends Node3D
 
 const PASTA := "res://veiculos/modelos/"
 const TINTA_PLACA := Color("16181a")
+const TINTA_OFICIAL := Color("123a86") ## carro oficial usa letra azul na placa Mercosul
 const PERTO_LUZ := 45.0
 const MARCHAS := [18.0, 36.0, 60.0, 90.0, 130.0] ## km/h em que cada marcha acaba
 
 static var _pinturas := {}
 static var _luzes := {}
-static var _placa_material: StandardMaterial3D
+static var _placas_base := {} ## moto? -> material
 
 var v: RigidBody3D
 var pegas: Array[Node3D] = []
@@ -19,6 +20,7 @@ var pedais: Array[Node3D] = []
 var _pecas := {}
 var _rodas: Array[Node3D] = []
 var _volante: Node3D
+var _volante_base := Basis.IDENTITY
 var _boneco: Node3D
 var _luz_farol: SpotLight3D
 var _luz_giro: OmniLight3D
@@ -35,7 +37,7 @@ var _rpm := 900.0
 
 func montar(veiculo: RigidBody3D) -> void:
 	v = veiculo
-	var modelo: Node3D = _carregar(v.tipo)
+	var modelo: Node3D = (load(PASTA + v.tipo + ".glb") as PackedScene).instantiate()
 	add_child(modelo)
 	for n: Node in modelo.find_children("*", "Node3D", true, false):
 		_pecas[String(n.name)] = n
@@ -46,9 +48,13 @@ func montar(veiculo: RigidBody3D) -> void:
 			var mat := m.mesh.surface_get_material(s)
 			if mat and mat.resource_name.begins_with("Pintura"):
 				m.set_surface_override_material(s, _pintura(cor, mat))
+	if _pecas.has("Interior"):
+		(_pecas["Interior"] as MeshInstance3D).visibility_range_end = 60.0
 	_montar_rodas()
 	_montar_placas()
 	_volante = _pecas.get("Volante")
+	if _volante:
+		_volante_base = _volante.basis
 	for nome: String in ["PegaE", "PegaD"]:
 		if _pecas.has(nome):
 			pegas.append(_pecas[nome])
@@ -56,66 +62,6 @@ func montar(veiculo: RigidBody3D) -> void:
 		if _pecas.has(nome):
 			pedais.append(_pecas[nome])
 	atualizar_luzes()
-
-
-func _carregar(nome: String) -> Node3D:
-	if ResourceLoader.exists(PASTA + nome + ".glb"):
-		return (load(PASTA + nome + ".glb") as PackedScene).instantiate()
-	return _provisorio(nome)
-
-
-## Volumes simples enquanto o modelo do Blender não existe.
-func _provisorio(nome: String) -> Node3D:
-	var raiz := Node3D.new()
-	if nome.begins_with("boneco"):
-		return raiz
-	var c: float = v.comprimento
-	var l: float = v.largura
-	var a: float = v.altura
-	var tinta := StandardMaterial3D.new()
-	tinta.resource_name = "Pintura"
-	tinta.metallic = 0.3
-	tinta.roughness = 0.35
-	var escuro := StandardMaterial3D.new()
-	escuro.albedo_color = Color("17191b")
-	var por := func(id: String, forma: Mesh, pos: Vector3, mat: Material) -> void:
-		var m := MeshInstance3D.new()
-		m.name = id
-		m.mesh = forma
-		forma.surface_set_material(0, mat)
-		m.position = pos
-		raiz.add_child(m)
-	var caixa := func(t: Vector3) -> BoxMesh:
-		var b := BoxMesh.new()
-		b.size = t
-		return b
-	por.call("Carroceria", caixa.call(Vector3(l * (0.4 if v.eh_moto() else 1.0), a * 0.4, c * 0.95)), Vector3(0, a * 0.42, 0), tinta)
-	if not v.eh_moto():
-		por.call("Vidros", caixa.call(Vector3(l * 0.86, a * 0.36, c * 0.5)), Vector3(0, a * 0.8, c * 0.08), escuro)
-	por.call("Farois", caixa.call(Vector3(l * 0.7, 0.12, 0.05)), Vector3(0, a * 0.45, -c * 0.48), escuro)
-	por.call("Lanternas", caixa.call(Vector3(l * 0.7, 0.12, 0.05)), Vector3(0, a * 0.5, c * 0.48), escuro)
-	if v.eh_viatura():
-		por.call("GiroE", caixa.call(Vector3(l * 0.35, 0.12, 0.25)), Vector3(-l * 0.2, a + 0.06, 0), escuro)
-		por.call("GiroD", caixa.call(Vector3(l * 0.35, 0.12, 0.25)), Vector3(l * 0.2, a + 0.06, 0), escuro)
-	var pneu := CylinderMesh.new()
-	pneu.top_radius = v.dados.raio
-	pneu.bottom_radius = v.dados.raio
-	pneu.height = 0.2
-	var roda := Node3D.new()
-	roda.name = "Roda"
-	raiz.add_child(roda)
-	var m := MeshInstance3D.new()
-	m.mesh = pneu
-	pneu.material = escuro
-	m.rotation.z = PI / 2.0
-	roda.add_child(m)
-	for lado: float in [-1.0, 1.0]:
-		var p := Node3D.new()
-		p.name = "PlacaD" if lado < 0.0 else "PlacaT"
-		p.position = Vector3(0, a * 0.36, lado * c * 0.51)
-		p.rotation.y = PI if lado < 0.0 else 0.0
-		raiz.add_child(p)
-	return raiz
 
 
 ## Uma pintura por cor, repartida por todos os carros daquela cor.
@@ -144,21 +90,21 @@ static func _luz(nome: String, cor: Color, energia: float) -> StandardMaterial3D
 
 
 func _montar_rodas() -> void:
-	var roda: Node3D = _pecas.get("Roda")
-	if roda == null:
-		return
-	var dianteira: Node3D = _pecas.get("RodaD", roda)
+	var roda: Node3D = _pecas["Roda"]
 	roda.position = Vector3.ZERO
-	dianteira.position = Vector3.ZERO
-	# Moto usa só uma roda por eixo, no centro.
+	# Moto usa só uma roda por eixo, no centro; a da frente vira junto com o guidão.
 	for i: int in ([0, 2] if v.eh_moto() else [0, 1, 2, 3]):
 		var pai := Node3D.new()
 		pai.position = v.rodas[i].pos
 		if v.eh_moto():
 			pai.position.x = 0.0
-		add_child(pai)
-		var c: Node3D = (dianteira if i < 2 else roda).duplicate()
-		c.visible = true
+		if v.eh_moto() and i == 0:
+			var guidao: Node3D = _pecas["Volante"]
+			pai.position -= guidao.position
+			guidao.add_child(pai)
+		else:
+			add_child(pai)
+		var c: Node3D = roda.duplicate()
 		if i % 2 == 0 and not v.eh_moto(): # a face de fora do modelo olha para a direita
 			c.rotation.y = PI
 		var eixo := Node3D.new()
@@ -167,15 +113,9 @@ func _montar_rodas() -> void:
 		pai.set_meta("i", i)
 		_rodas.append(pai)
 	roda.visible = false
-	dianteira.visible = false
 
 
 func _montar_placas() -> void:
-	if _placa_material == null:
-		_placa_material = StandardMaterial3D.new()
-		if ResourceLoader.exists(PASTA + "placa.png"):
-			_placa_material.albedo_texture = load(PASTA + "placa.png")
-		_placa_material.roughness = 0.45
 	for nome: String in ["PlacaD", "PlacaT"]:
 		if not _pecas.has(nome):
 			continue
@@ -187,16 +127,19 @@ func _montar_placas() -> void:
 		var q := MeshInstance3D.new()
 		var malha_q := QuadMesh.new()
 		malha_q.size = tam
-		malha_q.material = _placa_material
+		malha_q.material = _placa_base(moto)
 		q.mesh = malha_q
 		q.visibility_range_end = 90.0
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		base.add_child(q)
 		var p: String = v.ficha.placa
-		var t := _letreiro(base, p.left(3) + "\n" + p.substr(3) if moto else p, 0.062 if moto else 0.082, TINTA_PLACA)
+		var t := _letreiro(base, p.left(3) + "\n" + p.substr(3) if moto else p, 0.062 if moto else 0.075, TINTA_OFICIAL if v.eh_viatura() else TINTA_PLACA)
 		t.position = Vector3(0, -0.016, 0.004)
 		if moto:
 			t.line_spacing = -22.0
+		# Letras largas (W, M) não podem passar da borda.
+		var largura_texto := t.font.get_multiline_string_size(t.text, HORIZONTAL_ALIGNMENT_CENTER, -1, t.font_size).x * t.pixel_size
+		t.scale.x = minf(1.0, tam.x * 0.9 / largura_texto)
 		_placas.append(t)
 	for nome: String in _pecas:
 		if nome.begins_with("Prefixo"):
@@ -204,6 +147,15 @@ func _montar_placas() -> void:
 			t.position.z = 0.004
 			_prefixos.append(t)
 	atualizar_prefixo()
+
+
+static func _placa_base(moto: bool) -> StandardMaterial3D:
+	if not _placas_base.has(moto):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(PASTA + ("placa_moto.png" if moto else "placa.png"))
+		m.roughness = 0.45
+		_placas_base[moto] = m
+	return _placas_base[moto]
 
 
 func _letreiro(pai: Node3D, texto: String, altura_letra: float, cor: Color) -> Label3D:
@@ -230,7 +182,7 @@ static func _fonte_forte() -> FontVariation:
 	if _fonte == null:
 		_fonte = FontVariation.new()
 		_fonte.base_font = load("res://comum/fontes/Overpass.ttf")
-		_fonte.variation_opentype = {"wght": 800}
+		_fonte.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
 		_fonte.spacing_glyph = 4
 	return _fonte
 
@@ -243,7 +195,7 @@ func atualizar_prefixo() -> void:
 ## Boneco simples atrás do vidro, para o trânsito não rodar com carro vazio.
 func mostrar_boneco(sim: bool) -> void:
 	if sim and _boneco == null:
-		_boneco = _carregar("boneco_moto" if v.eh_moto() else "boneco")
+		_boneco = (load(PASTA + ("boneco_moto.glb" if v.eh_moto() else "boneco.glb")) as PackedScene).instantiate()
 		_boneco.position = v.assento_local("motorista")
 		add_child(_boneco)
 	if _boneco:
@@ -401,14 +353,14 @@ func passo(delta: float) -> void:
 	for r in _rodas:
 		var d: Dictionary = v.rodas[r.get_meta("i")]
 		r.position.y = (d.pos as Vector3).y + float(d.comp) - 0.097
-		if d.frente:
+		if d.frente and not v.eh_moto():
 			r.rotation.y = -v.angulo_rodas
 		(r.get_child(0) as Node3D).rotation.x = -fmod(float(d.giro), TAU)
 	if _volante:
 		if v.eh_moto():
 			_volante.rotation.y = -v.angulo_rodas
 		else:
-			_volante.rotation.z = v.angulo_rodas * 4.0
+			_volante.basis = _volante_base * Basis(Vector3.BACK, -v.angulo_rodas * 4.0)
 	if _motor:
 		# Câmbio de mentira: o giro sobe dentro de cada marcha e cai na troca.
 		var kmh := absf(float(v.velocidade_longa)) * 3.6
