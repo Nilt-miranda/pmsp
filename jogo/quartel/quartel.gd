@@ -249,6 +249,9 @@ func encerrar_servico(situacao: String = "cumprido") -> void:
 		Eventos.servico_encerrado.emit({})
 		return
 	var t := turno_atual
+	# O serviço que acaba com a operação ainda aberta também conta como dela.
+	if Operacoes.atual != "":
+		t.operacao = Operacoes.atual
 	patrulha.recolher()
 	# A sanção só sai depois da ouvida; o que conta para o turno é ter havido comunicação ou apuração nova.
 	var queixas := maxi(0, _queixas() - int(t.queixas_antes))

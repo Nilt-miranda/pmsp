@@ -27,6 +27,9 @@ var veiculo: Node3D: set = _definir_veiculo
 var assento := ""
 ## Quem está sendo seguido ou agredido.
 var alvo: Node3D
+## Distância que mantém de quem segue e lado em que fica (-1 esquerda, 1 direita, 0 atrás).
+var distancia_seguir := 2.2
+var lado_seguir := 0.0
 var corpo: Corpo
 
 var _rota := PackedVector3Array()
@@ -101,6 +104,10 @@ func seguir(quem: Node3D) -> void:
 	_pose = ""
 	_passeio = false
 	_destino = Vector3.INF
+	# Colega de farda nunca tranca o jogador numa porta nem contra a viatura.
+	if quem == Jogo.jogador and ficha.papel == "policial":
+		add_collision_exception_with(quem)
+		(quem as CharacterBody3D).add_collision_exception_with(self)
 	_mudar("seguindo")
 
 
@@ -478,11 +485,7 @@ func _pensar(passou: float) -> void:
 			_mudar("algemado" if algemado else "parado")
 	match estado:
 		"seguindo":
-			var d := global_position.distance_to(alvo.global_position)
-			if d > 2.4:
-				_tracar(alvo.global_position, d > 5.0)
-			elif d < 1.9:
-				_rota.clear()
+			_pensar_seguir()
 		"fugindo":
 			_pensar_fuga(passou)
 		"agredindo":
@@ -509,6 +512,24 @@ func _pensar(passou: float) -> void:
 					passear()
 	if not _passeio:
 		_destravar(passou)
+
+
+## Acompanha de longe e do lado, sem ficar no caminho; se quem é seguido vem para cima, dá passagem.
+func _pensar_seguir() -> void:
+	var dele := alvo.global_position
+	var d := global_position.distance_to(dele)
+	if d < 1.25:
+		var sai := (global_position - dele).slide(Vector3.UP).normalized()
+		if sai == Vector3.ZERO:
+			sai = alvo.global_basis.x
+		_tracar(global_position + sai * 1.6, false)
+	elif d > distancia_seguir + 1.4:
+		var ponto := dele + alvo.global_basis * Vector3(lado_seguir * distancia_seguir * 0.75, 0, distancia_seguir * 0.65)
+		if lado_seguir == 0.0 or not Populacao.passagem_livre(dele, ponto):
+			ponto = dele + (global_position - dele).slide(Vector3.UP).normalized() * distancia_seguir * 0.8
+		_tracar(ponto, d > 6.5)
+	elif d < distancia_seguir + 0.3:
+		_rota.clear()
 
 
 # --- Passeio --------------------------------------------------------------
@@ -749,6 +770,12 @@ func _destravar(passou: float) -> void:
 		var d := _direcao_rota()
 		if d == Vector3.ZERO:
 			return
+		# Enroscado num veículo: refaz o caminho por fora dele.
+		if Veiculos.perto(global_position, 6.0).size() > 0:
+			_rota = Populacao.contornar_veiculos(global_position, _rota.slice(_passo_rota))
+			_passo_rota = 0
+			if _rota.size() > 1:
+				return
 		var lado := d.cross(Vector3.UP) * (1.6 if randf() < 0.5 else -1.6)
 		_rota.insert(_passo_rota, global_position + lado - d * 0.3)
 
@@ -758,7 +785,7 @@ func _tracar(pos: Vector3, correndo: bool) -> void:
 	if not _rota.is_empty() and _destino.distance_to(pos) < 0.8:
 		return
 	_destino = pos
-	_rota = Populacao.caminho(global_position, pos)
+	_rota = Populacao.contornar_veiculos(global_position, Populacao.caminho(global_position, pos))
 	_passo_rota = 0
 
 

@@ -10,6 +10,8 @@ const RAIO_META := 26.0
 const MINUTOS_PARADO := 15
 const FORA_DE_ACAO := ["caido", "morto"]
 const ESPERA_EMBARQUE := 6.0
+const ESPERA_RECOLHER := 16.0 ## segundos para os colegas voltarem sozinhos à viatura
+const LONGE_DA_VIATURA := 35.0
 const ACELERADO := 14.0
 
 var viatura: Node3D
@@ -21,6 +23,8 @@ var _embarcando := {} ## id -> segundos que ainda espera antes de entrar de qual
 var _proximo_papo := 0
 var _acelera_ate := -1
 var _salvo := {}
+var _vindo_buscar := false
+var _avisou_sirene := -1 ## id da última ocorrência em que lembrou da sirene
 
 
 func _ready() -> void:
@@ -28,6 +32,7 @@ func _ready() -> void:
 	Eventos.veiculo_saiu.connect(_ao_desembarcar)
 	Eventos.ocorrencia_criada.connect(_calma_acabou.unbind(1))
 	Eventos.abordagem_iniciada.connect(_ao_abordar)
+	Eventos.abordagem_encerrada.connect(func(_a: Node3D, _r: Dictionary) -> void: _ao_encerrar_abordagem.call_deferred())
 	Eventos.jogador_ferido.connect(_calma_acabou.unbind(2))
 	Eventos.ocorrencia_aceita.connect(func(_oc: Dictionary) -> void: _decidir())
 	Eventos.operacao_iniciada.connect(_ao_iniciar_operacao)
@@ -41,6 +46,8 @@ func zerar() -> void:
 	_proximo_papo = 0
 	_acelera_ate = -1
 	_salvo = {}
+	_vindo_buscar = false
+	_avisou_sirene = -1
 
 
 # --- Saída e recolhimento ---------------------------------------------------
@@ -286,7 +293,7 @@ func _dirigir() -> void:
 	if rumo.urgente:
 		viatura.dirigir_ate(Dados.vetor(rumo.pos), {"urgente": true, "sirene": true})
 	else:
-		viatura.ligar_sirene(false)
+		viatura.apagar_emergencia()
 		viatura.dirigir_ate(Dados.vetor(rumo.pos))
 
 
@@ -303,8 +310,10 @@ func _seguir_cartao() -> void:
 
 ## Escolhe o que o colega faz agora. Chamado quando todos embarcam e quando a situação muda.
 func _decidir() -> void:
-	if not Quartel.em_servico or not Quartel.turno_atual.has("metas") or not _embarcado() \
-			or not _embarcando.is_empty() or colega_motorista() == "":
+	if not Quartel.em_servico or not Quartel.turno_atual.has("metas") or not _embarcado():
+		return
+	_lembrar_da_sirene()
+	if not _embarcando.is_empty() or colega_motorista() == "":
 		return
 	var t: Dictionary = Quartel.turno_atual
 	if rumo.get("tipo", "") == "pedido":
@@ -323,12 +332,27 @@ func _decidir() -> void:
 		_seguir_cartao()
 
 
+## Sirene é decisão do jogador, em qualquer banco. Uma lembrança por ocorrência.
+func _lembrar_da_sirene() -> void:
+	var oc: Dictionary = Ocorrencias.ativa
+	if oc.is_empty() or int(oc.get("prioridade", 1)) < 2 or int(oc.get("id", 0)) == _avisou_sirene or viatura.sirene:
+		return
+	_avisou_sirene = int(oc.get("id", 0))
+	Interface.notificar("Chamado urgente. Sirene: tecla G.")
+
+
 func replanejar() -> void:
 	rumo = {}
 	_decidir()
 
 
 func _ao_chegar() -> void:
+	if _vindo_buscar:
+		_vindo_buscar = false
+		_fala(colega_motorista(), "Cheguei. Embarca.")
+		return
+	if not _embarcado():
+		return
 	match rumo.get("tipo", ""):
 		"ocorrencia":
 			viatura.ligar_sirene(false)
@@ -339,7 +363,7 @@ func _ao_chegar() -> void:
 		"patio":
 			_fala(colega_motorista(), "Pronto. Batalhão.")
 		"pedido":
-			viatura.ligar_sirene(false)
+			viatura.apagar_emergencia()
 			rumo = {}
 
 
@@ -348,21 +372,34 @@ func _ao_chegar() -> void:
 func _ao_embarcar(v: Node3D) -> void:
 	if v != viatura or not is_instance_valid(viatura) or not Quartel.em_servico:
 		return
+	_vindo_buscar = false
 	_embarcando = {}
+	_chamar_a_bordo(ESPERA_EMBARQUE, true)
+	_decidir()
+	Quartel.atualizar_objetivo()
+
+
+## Manda quem está a pé voltar para o próprio lugar na viatura.
+func _chamar_a_bordo(espera: float, correndo: bool) -> void:
 	for m: Dictionary in Quartel.equipe:
 		var n := _corpo(m.id)
 		if n == null or n.veiculo == viatura or n.estado == "agredindo":
 			continue
-		n.ir_para(viatura.ponto_porta(ASSENTO[m.funcao]), true)
-		_embarcando[m.id] = ESPERA_EMBARQUE
-	_decidir()
-	Quartel.atualizar_objetivo()
+		n.ir_para(viatura.ponto_porta(ASSENTO[m.funcao]), correndo)
+		_embarcando[m.id] = espera
+
+
+## Sem nada acontecendo, colega espera dentro da viatura, não no pé do jogador.
+func _recolher_equipe() -> void:
+	if is_instance_valid(viatura) and Quartel.em_servico and Ocorrencias.ativa.is_empty() and Operacoes.atual == "" \
+			and not Abordagem.em_andamento and not _embarcado():
+		_chamar_a_bordo(ESPERA_RECOLHER, false)
 
 
 func _process(delta: float) -> void:
 	if _embarcando.is_empty() or not Quartel.em_servico:
 		return
-	if not _embarcado():
+	if not is_instance_valid(viatura):
 		_embarcando = {}
 		return
 	for id: String in _embarcando.keys():
@@ -390,25 +427,53 @@ func _ao_desembarcar(v: Node3D) -> void:
 	if v != viatura or not is_instance_valid(viatura) or not Quartel.em_servico:
 		return
 	parar_de_acelerar()
+	# Quem dirige espera: a viatura não sai do lugar sem o jogador dentro, e a sirene não fica tocando sozinha.
+	if colega_motorista() != "":
+		viatura.parar_ia()
+		viatura.freio_mao = true
+	viatura.ligar_sirene(false)
 	_embarcando = {}
 	var atendendo := not Ocorrencias.ativa.is_empty()
+	if not atendendo:
+		_recolher_equipe()
+		Quartel.atualizar_objetivo()
+		return
 	var omisso := ""
 	var parceiro := ""
 	for m: Dictionary in Quartel.equipe:
 		var n := _corpo(m.id)
-		if n == null or n.veiculo != viatura or (m.funcao == "motorista" and not atendendo):
+		if n == null or n.veiculo != viatura:
 			continue
 		if Convivio.relacao(m.id) <= Convivio.RELACAO_RUIM:
 			omisso = m.id
 			continue
 		viatura.sair(n)
-		n.seguir(Jogo.jogador)
-		parceiro = m.id
+		if m.funcao == "motorista":
+			n.ir_para(Mundo.calcada_perto(viatura.global_position)) # guarda a viatura
+		else:
+			_dar_cobertura(n)
+			parceiro = m.id
 	if atendendo and omisso != "":
 		_fala(omisso, Quartel.convivio.fala("omissao", omisso))
 	elif atendendo and parceiro != "" and randf() < 0.7:
 		_fala(parceiro, Quartel.convivio.fala("apoio", parceiro))
 	Quartel.atualizar_objetivo()
+
+
+## Acompanha o jogador de lado e com distância, um de cada lado.
+func _dar_cobertura(n: Node3D) -> void:
+	var lado := 1.0
+	for outro: Node3D in corpos_validos():
+		if outro != n and outro.estado == "seguindo" and outro.lado_seguir > 0.0:
+			lado = -1.0
+	n.lado_seguir = lado
+	n.distancia_seguir = 3.6
+	n.seguir(Jogo.jogador)
+
+
+func _ao_encerrar_abordagem() -> void:
+	if is_instance_valid(viatura):
+		_recolher_equipe()
 
 
 func _ao_iniciar_operacao(tipo: String) -> void:
@@ -467,8 +532,21 @@ func _reparar_placas() -> void:
 		return
 
 
+## Numa abordagem a pé, um colega desce para dar segurança; os outros ficam na viatura.
 func _ao_abordar(_alvo: Node3D) -> void:
 	parar_de_acelerar()
+	if not is_instance_valid(viatura) or not Quartel.em_servico or _embarcado() or Operacoes.atual != "" or not Ocorrencias.ativa.is_empty() \
+			or viatura.global_position.distance_to(Jogo.jogador.global_position) > LONGE_DA_VIATURA:
+		return
+	for m: Dictionary in Quartel.equipe:
+		var n := _corpo(m.id)
+		if n == null or m.funcao == "motorista" or n.estado == "agredindo" or Convivio.relacao(m.id) <= Convivio.RELACAO_RUIM:
+			continue
+		_embarcando.erase(m.id)
+		if n.veiculo == viatura:
+			viatura.sair(n)
+		_dar_cobertura(n)
+		return
 
 
 func reagir_a_excesso() -> void:
@@ -485,11 +563,12 @@ func reagir_a_excesso() -> void:
 func depois_da_ocorrencia(r: Dictionary) -> void:
 	if not is_instance_valid(viatura):
 		return
-	viatura.ligar_sirene(false)
+	viatura.apagar_emergencia()
 	rumo = {}
 	for m: Dictionary in Quartel.equipe:
 		Convivio.mudar(m.id, 1.0 if r.get("exito", false) else -0.5)
 	_alguem_fala.call_deferred("pos_ocorrencia")
+	_recolher_equipe.call_deferred()
 	_decidir.call_deferred()
 
 
@@ -553,6 +632,9 @@ func menu() -> void:
 		por.call("parar", "Pedir para parar aqui")
 	elif dirige and Ocorrencias.ativa.is_empty() and rumo.is_empty():
 		por.call("seguir", "Seguir viagem")
+	if not dentro and colega_motorista() != "" and Ocorrencias.ativa.is_empty() \
+			and viatura.global_position.distance_to(Jogo.jogador.global_position) > LONGE_DA_VIATURA:
+		por.call("buscar", "Chamar a viatura até aqui")
 	for m: Dictionary in Quartel.equipe:
 		var n := _corpo(m.id)
 		if n != null and Ocorrencias.ativa.is_empty() and n.global_position.distance_to(Jogo.jogador.global_position) < 7.0:
@@ -574,6 +656,8 @@ func menu() -> void:
 			viatura.parar_ia()
 		"seguir":
 			_decidir()
+		"buscar":
+			_buscar_jogador()
 		"refeicao":
 			t.pausa_ate = Relogio.minutos + 60
 			Copom.transmitir(t.viatura, "COPOM, %s em pausa para refeição." % t.viatura)
@@ -583,6 +667,20 @@ func menu() -> void:
 		_:
 			if acoes[i].begins_with("conversa:"):
 				await Quartel.convivio.conversar(acoes[i].get_slice(":", 1), "viatura")
+
+
+func _buscar_jogador() -> void:
+	var id := colega_motorista()
+	if id == "":
+		return
+	var n := _corpo(id)
+	_embarcando.erase(id)
+	if n.veiculo != viatura:
+		n.parar()
+		viatura.entrar(n, "motorista")
+	_vindo_buscar = true
+	viatura.dirigir_ate(Jogo.jogador.global_position)
+	_fala(id, "Estou indo te buscar.")
 
 
 func _segue() -> bool:
@@ -677,6 +775,8 @@ func recriar() -> void:
 		var sentado: bool = d.dentro.has(m.id) or Mundo.em_interior()
 		_criar_corpo(m, sentado)
 		if not sentado and corpos.has(m.id):
-			corpos[m.id].seguir(Jogo.jogador)
+			_dar_cobertura(corpos[m.id])
 	_decidir()
+	if Ocorrencias.ativa.is_empty():
+		_recolher_equipe()
 	Quartel.atualizar_objetivo()

@@ -334,6 +334,100 @@ func caminho(de: Vector3, para: Vector3) -> PackedVector3Array:
 	return r
 
 
+func passagem_livre(de: Vector3, para: Vector3) -> bool:
+	return _livre(de, para)
+
+
+const FOLGA_CARRO := 0.55
+
+## Refaz o começo do trajeto por fora dos veículos parados que estiverem no meio. Quem anda na rua não atravessa lataria.
+func contornar_veiculos(de: Vector3, rota: PackedVector3Array) -> PackedVector3Array:
+	if rota.is_empty() or de.y < -250.0:
+		return rota
+	var r := rota.duplicate()
+	var ini := de
+	var i := 0
+	# Só os primeiros trechos importam: o resto é recalculado quando chegar perto.
+	while i < mini(r.size(), 5):
+		var melhor := {}
+		for v: Node3D in Veiculos.perto(ini, 14.0):
+			if v.velocidade_kmh() > 4.0:
+				continue
+			var corte := _cruza_veiculo(v, ini, r[i])
+			if corte >= 0.0 and (melhor.is_empty() or corte < float(melhor.em)):
+				melhor = {"em": corte, "v": v}
+		if melhor.is_empty():
+			ini = r[i]
+			i += 1
+			continue
+		var desvio := _por_fora(melhor.v, ini, r[i])
+		if desvio.is_empty() or r.size() > 24:
+			break
+		for k in desvio.size():
+			r.insert(i + k, desvio[k])
+		ini = desvio[desvio.size() - 1]
+		i += desvio.size()
+	return r
+
+
+## Fração do segmento onde ele entra no contorno do veículo, ou -1 se não passa por dentro.
+func _cruza_veiculo(v: Node3D, de: Vector3, para: Vector3) -> float:
+	var a := v.to_local(de)
+	var b := v.to_local(para)
+	if absf(a.y) > 2.5:
+		return -1.0
+	var meia := Vector2(float(v.largura) / 2.0 + FOLGA_CARRO - 0.12, float(v.comprimento) / 2.0 + FOLGA_CARRO - 0.12)
+	var p := Vector2(a.x, a.z)
+	var d := Vector2(b.x, b.z) - p
+	# O destino dentro do contorno é a porta ou o próprio carro: deixa chegar.
+	if absf(b.x) < meia.x and absf(b.z) < meia.y and d.length() < 1.2:
+		return -1.0
+	var t0 := 0.0
+	var t1 := 1.0
+	for eixo in 2:
+		if absf(d[eixo]) < 0.0001:
+			if absf(p[eixo]) > meia[eixo]:
+				return -1.0
+			continue
+		var e := (-meia[eixo] - p[eixo]) / d[eixo]
+		var s := (meia[eixo] - p[eixo]) / d[eixo]
+		t0 = maxf(t0, minf(e, s))
+		t1 = minf(t1, maxf(e, s))
+	return t0 if t1 - t0 > 0.02 else -1.0
+
+
+## Cantos do veículo por onde passar, escolhendo o lado mais curto.
+func _por_fora(v: Node3D, de: Vector3, para: Vector3) -> PackedVector3Array:
+	var x := float(v.largura) / 2.0 + FOLGA_CARRO + 0.05
+	var z := float(v.comprimento) / 2.0 + FOLGA_CARRO + 0.05
+	var cantos := PackedVector3Array()
+	for c: Vector2 in [Vector2(-x, -z), Vector2(x, -z), Vector2(x, z), Vector2(-x, z)]:
+		var g: Vector3 = v.to_global(Vector3(c.x, 0, c.y))
+		cantos.append(Vector3(g.x, de.y, g.z))
+	var melhor := PackedVector3Array()
+	var custo := INF
+	for inicio in 4:
+		if _cruza_veiculo(v, de, cantos[inicio]) >= 0.0 and de.distance_to(cantos[inicio]) > 0.3:
+			continue
+		for sentido: int in [1, 3]:
+			var caminho := PackedVector3Array()
+			var total := 0.0
+			var antes := de
+			for k in 3:
+				var c := cantos[(inicio + k * sentido) % 4]
+				if not _livre(antes, c):
+					break
+				total += antes.distance_to(c)
+				caminho.append(c)
+				antes = c
+				if _cruza_veiculo(v, c, para) < 0.0:
+					if total + c.distance_to(para) < custo:
+						custo = total + c.distance_to(para)
+						melhor = caminho.duplicate()
+					break
+	return melhor
+
+
 func _livre(de: Vector3, para: Vector3) -> bool:
 	var espaco := get_viewport().find_world_3d().direct_space_state
 	var alto := Vector3.UP * 0.7
