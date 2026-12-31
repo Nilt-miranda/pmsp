@@ -113,7 +113,7 @@ def papel(nome, w, h, titulo, corpo, t=15, fundo=PAPEL, c_tit=TINTA, faixa=None)
     return im, d, y
 
 
-def tabela(d, x, y, larguras, linhas, t, cab=AZUL, alt=None):
+def tabela(d, x, y, larguras, linhas, t, cab=AZUL, alt=None, c_cab="#FFFFFF"):
     alt = alt or int(t * 1.7)
     for i, l in enumerate(linhas):
         cx = x
@@ -121,7 +121,7 @@ def tabela(d, x, y, larguras, linhas, t, cab=AZUL, alt=None):
             d.rectangle([x, y, x + sum(larguras), y + alt], fill=cab)
         for w, s in zip(larguras, l):
             d.rectangle([cx, y, cx + w, y + alt], outline="#8C8878")
-            txt(d, cx + 6, y + (alt - t * 1.2) / 2, s, t, "#FFFFFF" if i == 0 else TINTA, 700 if i == 0 else 500)
+            txt(d, cx + 6, y + (alt - t * 1.2) / 2, s, t, c_cab if i == 0 else TINTA, 700 if i == 0 else 500)
             cx += w
         y += alt
     return y
@@ -292,15 +292,28 @@ im, d = folha("letreiro_academia", 700, 150, "#1B1E21")
 txt(d, 350, 24, "Ferro Velho", 84, AMARELO, 900, True)
 txt(d, 350, 114, "academia de bairro desde 1994", 22, "#E8E2D3", 600, True)
 im, d, y = papel("aulas", 330, 330, "Aulas de luta", [], 22, faixa="#1B1E21")
-tabela(d, 14, 66, [150, 152], [("Judô", "Horário"), ("seg, qua, sex", "9h e 20h"), ("Jiu-jitsu", ""), ("ter, qui, sáb", "10h e 20h")], 20, "#B3202A", 46)
-txt(d, 165, 262, "Quimono limpo e unha cortada.", 17, TINTA, 600, True)
-txt(d, 165, 286, "Respeite quem está começando.", 17, TINTA, 600, True)
-im, d = folha("faixas", 330, 220, "#F1EDE2")
-txt(d, 165, 10, "Graduação", 24, TINTA, 800, True)
-for k, (s, c) in enumerate((("Branca", "#FFFFFF"), ("Azul", "#1F4E99"), ("Roxa", "#5B2F86"), ("Marrom", "#5E3A22"), ("Preta", "#15171A"))):
-    d.rectangle([110, 48 + k * 33, 310, 70 + k * 33], fill=c, outline="#8C8878")
-    d.rectangle([270, 48 + k * 33, 296, 70 + k * 33], fill="#15171A" if s != "Preta" else VERM)
-    txt(d, 16, 48 + k * 33, s, 19)
+for y, arte, dias, horas, c in ((70, "Judô", "seg, qua, sex", "9h e 20h", VERM), (160, "Jiu-jitsu", "ter, qui, sáb", "10h e 20h", AZUL)):
+    tabela(d, 14, y, [302], [(arte,)], 24, c, 36)
+    tabela(d, 14, y + 36, [160, 142], [(dias, horas)], 21, "#FFFFFF", 38, TINTA)
+txt(d, 165, 256, "Quimono limpo e unha cortada.", 17, TINTA, 600, True)
+txt(d, 165, 282, "Respeite quem está começando.", 17, TINTA, 600, True)
+CORES_FAIXA = {"Branca": "#FFFFFF", "Amarela": "#F0C62E", "Laranja": "#E0701E", "Verde": "#2C7A46", "Azul": "#1F4E99", "Roxa": "#5B2F86", "Marrom": "#5E3A22", "Preta": "#15171A"}
+
+
+def graduacao(nome, w, h, titulo, faixas, ponteira):
+    """Quadro com uma faixa por linha. A ponteira preta (vermelha na faixa preta) só existe no jiu-jitsu."""
+    im, d = folha(nome, w, h, "#F1EDE2")
+    txt(d, w / 2, 10, titulo, 24, TINTA, 800, True)
+    for k, s in enumerate(faixas):
+        y = 48 + k * 33
+        d.rectangle([110, y, w - 20, y + 22], fill=CORES_FAIXA[s], outline="#8C8878")
+        if ponteira:
+            d.rectangle([w - 60, y, w - 34, y + 22], fill="#15171A" if s != "Preta" else VERM)
+        txt(d, 16, y, s, 19)
+
+
+graduacao("faixas", 330, 220, "Graduação do jiu-jitsu", ("Branca", "Azul", "Roxa", "Marrom", "Preta"), True)
+graduacao("faixas_judo", 290, 286, "Graduação do judô", ("Branca", "Amarela", "Laranja", "Verde", "Roxa", "Marrom", "Preta"), False)
 placa("guarde_pesos", 340, 110, "Usou, guardou.", "#E3B23C", TINTA, 40, TINTA, sub="O chão não é suporte de anilha.")
 im, d = folha("cartaz_treino", 240, 340, "#B3202A")
 txt(d, 120, 22, "Sem\npressa.\nSem\nparar.", 54, "#F1EDE2", 900, True, entre=1.05)
@@ -362,20 +375,35 @@ for k in range(8):
     if k < 5:
         mao(im, 14, 8 + k * 14, rng.choice(["Prado", "Kimura", "Nogueira", "Tavares", "Luz"]) + f"  0{rng.randint(5, 7)}:{rng.randint(10, 59)}", 11, "#24406B", 400)
 
-# empacota em prateleiras
+# empacota em prateleiras; ENCAIXES vai na sobra do fim da 1ª prateleira, sem mudar o lugar (UV) dos outros impressos
+ENCAIXES = {"faixas_judo": (2266, 4)}
 folha_final = Image.new("RGB", (LADO, ALTURA), "#D8D4C8")
 regioes, x, y, alt = {}, 4, 4, 0
+
+
+def colar(nome, im, x, y):
+    w, h = im.size
+    folha_final.paste(im.resize((w + 6, h + 6)), (x - 3, y - 3))  # sangria contra vazamento de mipmap
+    folha_final.paste(im, (x, y))
+    regioes[nome] = [(x + 1) / LADO, (y + 1) / ALTURA, (x + w - 1) / LADO, (y + h - 1) / ALTURA, w / h]
+
+
 for nome, im in sorted(itens.items(), key=lambda i: -i[1].size[1]):
     w, h = im.size
+    if nome in ENCAIXES:
+        continue
     if x + w + 4 > LADO:
         x, y, alt = 4, y + alt + 8, 0
     if y + h + 4 > ALTURA:
         raise SystemExit(f"não coube: {nome}")
-    borda = im.resize((w + 6, h + 6))  # sangria contra vazamento de mipmap
-    folha_final.paste(borda, (x - 3, y - 3))
-    folha_final.paste(im, (x, y))
-    regioes[nome] = [(x + 1) / LADO, (y + 1) / ALTURA, (x + w - 1) / LADO, (y + h - 1) / ALTURA, w / h]
+    colar(nome, im, x, y)
     x, alt = x + w + 8, max(alt, h)
+for nome, (ex, ey) in ENCAIXES.items():
+    w, h = itens[nome].size
+    dentro = ex + w + 4 <= LADO and ey + h + 4 <= ALTURA
+    if not dentro or any(ex < b * LADO + 4 and ex + w > a * LADO - 4 and ey < f * ALTURA + 4 and ey + h > c * ALTURA - 4 for a, c, b, f, _ in regioes.values()):
+        raise SystemExit(f"encaixe ocupado: {nome}")
+    colar(nome, itens[nome], ex, ey)
 folha_final.save(RAIZ / "jogo/interiores/texturas/impresso.png")
 (AQUI / "regioes.json").write_text(json.dumps(regioes), "utf8")
 print(len(itens), "impressos; altura usada", y + alt)

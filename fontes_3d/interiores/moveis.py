@@ -784,7 +784,7 @@ def academia(o):
         for x, r in ((-.7, .2), (.7, .15)):
             for i in range(3):
                 anilha(m, x + (i * .04) * (1 if x > 0 else -1), .9, -.5, r)
-    barra(o.solto("barra_agachamento", -5.18, 1.43, 1.7, 90), 0, 0, 2.1, ((.22, .84), (.22, .885), (.15, .925)))
+    barra(o.solto("barra_agachamento", -5.18, 1.415, 1.7, 90), 0, 0, 2.1, ((.22, .84), (.22, .885), (.15, .925)))
     # halteres
     with s.em(-6.62, 0, 4.3, ry=90) as m:
         for y, z in ((.32, .1), (.72, -.02)):
@@ -825,7 +825,8 @@ def academia(o):
         m.quad("bandeira_sp", BR, .9, .59, (1.6, 2.5, .012))
         cartaz(m, "letreiro_academia", 3.0, -1.0, 2.6, .02, moldura=PRETO)
     with o.parede("salao", "l", -3.4) as m:
-        cartaz(m, "aulas", .95, -.6, 1.95, moldura=PRETO)
+        cartaz(m, "aulas", .95, -1.7, 1.95, moldura=PRETO)
+        cartaz(m, "faixas_judo", .88, -.55, 1.95, moldura=PRETO)  # mesma escala do quadro do jiu-jitsu
         cartaz(m, "faixas", 1.0, .6, 1.95, moldura=PRETO)
         for i, cc in enumerate(("#F1EDE2", "#1F4E99", "#5B2F86", "#5E3A22", PRETO)):  # faixas penduradas
             m.cil("inox", CROMO, .008, .05, (1.4 + i * .12, 1.9, 0), 8, rx=90)
