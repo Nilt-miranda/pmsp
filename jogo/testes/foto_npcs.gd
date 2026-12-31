@@ -1,5 +1,5 @@
 extends Node3D
-## Fotos da área: jogo.py foto saida.png codigo=res://testes/foto_npcs.gd modo=grupo|rostos|roupas|poses pos=... olhar=...
+## Fotos da área: jogo.py foto saida.png codigo=res://testes/foto_npcs.gd modo=grupo|rostos|roupas|mangas|poses pos=... olhar=...
 
 
 func preparar(raiz: Node) -> void:
@@ -20,6 +20,11 @@ func preparar(raiz: Node) -> void:
 				i += 1
 		lista.append({"genero": "f", "idade": 30, "id": 5, "aparencia": {"roupa": "vestido"}})
 		lista.append({"genero": "m", "idade": 70, "id": 6, "aparencia": {"roupa": "social"}})
+	elif modo == "mangas": # de perto: pele clara em roupa escura e o contrário, parado, andando e correndo
+		for r in a.get("roupas", "camiseta_calca,camiseta_bermuda,uniforme,avental").split(","):
+			for p in ["parado", "andar", "correr"]:
+				lista.append({"genero": a.get("genero", "m"), "idade": 30, "id": 3, "anim": p, "aparencia": {"roupa": r, "mochila": false, "bone": false,
+					"cabelo": "curto" if a.get("genero", "m") == "m" else "coque", "barba": false, "cor_pele": 0, "cor_cima": 1, "altura": 1.0, "largura": 1.0}})
 	elif modo == "rostos":
 		for g in ["m", "f"]:
 			for r in 4:
@@ -46,6 +51,12 @@ func preparar(raiz: Node) -> void:
 		n.rotation.y = PI + (float(a.get("giro", "0.3")) if a.get("giro", "") != "" else randf_range(-0.5, 0.5))
 		if a.has("anim") or f.has("anim"):
 			n.animar(a.get("anim", f.get("anim", "")))
+		if modo == "mangas": # congela no meio da passada, com o braço esticado para a frente ou para trás
+			n.set_physics_process(false)
+			n.corpo.tocar(f.anim, 1.4)
+			n.corpo.anim.advance(0.3)
+			n.corpo.anim.seek(float(a.get("fase", "0.0")) * n.corpo.anim.current_animation_length, true)
+			n.corpo.set_process(false)
 		i += 1
 
 

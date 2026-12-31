@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector
 from malha import *
 
-SAIDA = "D:/pmsp/jogo/populacao/modelos/pessoas.glb"
+SAIDA = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1 else "D:/pmsp/jogo/populacao/modelos/pessoas.glb"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath="D:/pmsp/jogo/jogador/modelos/policial.glb", bone_heuristic='BLENDER')
 ARM = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
@@ -63,6 +63,10 @@ def pesos_corpo(c):
     if not braco_: return w
     tr = max(0.0, min(1.0, 1 - (abs(c.x) - larg_tronco(c.z) - .004) / .028))
     if c.z < 1.0 and abs(c.x) < .30: tr = 1.0
+    # Perto da barra, manga e braço seguem só o braço, juntos: com pesos diferentes a pele furava o pano por dentro.
+    n = "Left" if c.x > 0 else "Right"; a = OSSOS[n + "UpperArm"][0]; d = OSSOS[n + "LowerArm"][0] - a
+    u = (c - a).dot(d) / d.length_squared; r = (c - a - d * u).length
+    tr *= 1 - max(0.0, min(1.0, (u - .50) / .12)) * max(0.0, min(1.0, (.073 - r) / .009))
     sobe = max(0.0, min(1.0, (c.z - 1.315) / .10)); sobe = sobe * sobe * (3 - 2 * sobe)
     m = 1 - tr * (1 - sobe); tira = sum(braco_.values()) * (1 - m)
     for k in braco_: w[k] *= m
@@ -83,8 +87,9 @@ def finalizar(objs, nome, pesos=None, contra=None, suave=2, manter_uv=False):
 def lado(s, p): return Vector((p[0] * s, p[1], p[2]))
 
 
-def braco(s, fem, ate_z=9.0):
-    """Braço original do policial (tem mão com dedos); some a parte que a manga esconde."""
+def braco(s, fem, ate=0.0):
+    """Braço original do policial (tem mão com dedos). `ate` é o mesmo da manga: a pele só começa 2 cm acima da barra,
+    senão fura o tecido quando o braço balança."""
     o = ilhas(P["Pele"], lambda lo, hi: hi.z < 1.4 and (lo.x > 0) == (s > 0), "pele")
     k = 0.80 if fem else 0.96
     for v in o.data.vertices:
@@ -95,10 +100,11 @@ def braco(s, fem, ate_z=9.0):
                 e = h + d * u; q = k if u < 1.0 else (0.90 if fem else 1.0)
                 if u < 1.35: v.co = e + (v.co - e) * q
                 break
-    if ate_z < 5:
-        bm = bmesh.new(); bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > ate_z], context='VERTS'); bm.to_mesh(o.data); bm.free()
-    return reduzir(o, 1000 if ate_z > 1.1 else 760)
+    reduzir(o, 1000 if ate <= .5 else 760)
+    if ate:
+        fim, d = barra_manga(s, ate)
+        cortar(o, fim - d * .022, -d, borda=0)
+    return o
 
 
 TORSO_M = [(.80, .186, .124, .134), (.90, .186, .124, .134), (.98, .174, .116, .120), (1.06, .163, .110, .104), (1.15, .167, .113, .104),
@@ -121,6 +127,52 @@ def torso(fem, folga=0.0, barriga=0.0, desde=.80):
     return o
 
 
+def barra_manga(s, ate):
+    """Ponto e direção do braço onde a manga termina."""
+    n = "Left" if s > 0 else "Right"
+    a, b, c = OSSOS[n + "UpperArm"][0], OSSOS[n + "LowerArm"][0], OSSOS[n + "Hand"][0]
+    return (a.lerp(b, ate * 2), (b - a).normalized()) if ate <= .5 else (b.lerp(c, ate * 2 - 1), (c - b).normalized())
+
+
+def cortar_manga(o, m):
+    """Só a manga: a lateral do tronco passa a 9 cm da barra e não pode ir junto."""
+    fim, d = m[1], m[2]
+    return cortar(o, fim, d, lambda c: (c - fim).length < .10 and ((c - fim) - d * (c - fim).dot(d)).length < .080)
+
+
+def raio_gola(fem): return .066 if fem else .074
+
+
+def abrir_gola(o, fem, cor="cima"):
+    """Abre o pescoço com um poço redondo na malha ainda fina. Cortar por plano depois de simplificar deixava dentes e buracos."""
+    r = raio_gola(fem)
+    c = loft([anel((0, .008, z), r, r, n=40) for z in (1.40, 1.60)], cor)
+    m = o.modifiers.new("m", 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c
+    ativar(o); bpy.ops.object.modifier_apply(modifier=m.name); bpy.data.objects.remove(c)
+    return pintar(o, cor)
+
+
+def debrum(o, fem, cor="detalhe"):
+    """Gola redonda: um rolinho na beira do poço. A beira é assentada numa curva lisa, senão a gola sai em bico."""
+    t = arvore([o]); r = raio_gola(fem); n = 48; zs = []
+    ang = [math.tau * i / n for i in range(n)]
+    for a in ang:
+        h = t.ray_cast(Vector((math.cos(a) * (r + .004), .008 + math.sin(a) * (r + .004), 1.7)), Vector((0, 0, -1)))
+        zs.append(h[0].z)
+    m0 = sum(zs) / n; m1 = 2 * sum(z * math.sin(a) for z, a in zip(zs, ang)) / n; m2 = 2 * sum(z * math.cos(2 * a) for z, a in zip(zs, ang)) / n
+    lisa = lambda a: m0 + m1 * math.sin(a) + m2 * math.cos(2 * a)
+    def real(a):
+        u = (a % math.tau) / math.tau * n; k = int(u) % n
+        return zs[k] + (zs[(k + 1) % n] - zs[k]) * (u - int(u))
+    for v in o.data.vertices:
+        d = math.hypot(v.co.x, v.co.y - .008)
+        if d > r + .045 or v.co.z < 1.405: continue
+        a = math.atan2(v.co.y - .008, v.co.x); q = 1 - max(0.0, d - r) / .045
+        v.co.z += (lisa(a) - real(a)) * q * q * (3 - 2 * q)
+    g = [Vector((math.cos(a) * (r + .001), .008 + math.sin(a) * (r + .001), lisa(a) + .006)) for a in [math.tau * i / 24 for i in range(25)]]
+    return tubo(g, [.0080] * 25, cor, 6)
+
+
 def manga(s, fem, ate, folga=0.0):
     """ate: fração do braço inteiro (0.5 = cotovelo, 1 = pulso)."""
     n = "Left" if s > 0 else "Right"
@@ -128,27 +180,22 @@ def manga(s, fem, ate, folga=0.0):
     k = .84 if fem else 1.0
     pts = [a + Vector((-.040 * s, 0, -.022)), a + Vector((-.004 * s, 0, -.030))]; ra = [.050 * k + folga, .054 * k + folga]
     for u, r in ((.25, .057), (.5, .057), (.8, .056), (1.0, .055)):
-        if u / 2 < ate: pts.append(a.lerp(b, u)); ra.append(r * k + folga)
+        if u / 2 < ate: pts.append(a.lerp(b, u)); ra.append(r * k + folga + (.007 * u if ate <= .5 else 0)) # manga curta abre na barra
     for u, r in ((.3, .053), (.65, .046), (1.0, .040), (1.12, .040)):
         if .5 + u / 2 < ate + .08: pts.append(b.lerp(c, u)); ra.append(r * k + folga)
     d = (pts[-1] - pts[-2]).normalized(); pts.append(pts[-1] + d * .05); ra.append(ra[-1])
-    fim = a.lerp(b, ate * 2) if ate <= .5 else b.lerp(c, ate * 2 - 1)
-    return tubo(pts, ra, n=16), fim, ((b - a) if ate <= .5 else (c - b)).normalized()
+    return (tubo(pts, ra, n=16), *barra_manga(s, ate))
 
 
 def blusa(fem, ate=.36, barra=.86, folga=0.0, barriga=0.0, cor="cima", tris_=2300, gola=True, vinco=.0035):
     ms = [manga(s, fem, ate, folga) for s in (1, -1)]
     o = fundir(torso(fem, folga, barriga, barra - .06) + [m[0] for m in ms], cor=cor)
     dobras(o, vinco, lambda c: 1.0 if c.z < 1.2 else .55, semente=3 if fem else 0)
+    abrir_gola(o, fem, cor)
     reduzir(o, tris_)
-    for s, m in zip((1, -1), ms):
-        cortar(o, m[1], m[2], lambda c, f=m[1]: (c - f).length < .10)
+    for m in ms: cortar_manga(o, m)
     cortar(o, (0, 0, barra), (0, 0, -1))
-    k = .9 if fem else 1.0
-    cortar(o, (0, -.02, 1.487), (0, -.32, 1), lambda c: abs(c.x) < .1 and c.z > 1.4, 0)
-    if gola:
-        g = [Vector((math.cos(a) * .072 * k, .008 + math.sin(a) * .072 * k, 1.488 + math.sin(a) * .024)) for a in [math.tau * i / 20 for i in range(21)]]
-        o = juntar([o, tubo(g, [.0085] * 21, "detalhe", 6)])
+    if gola: o = juntar([o, debrum(o, fem)])
     return o
 
 
@@ -224,8 +271,14 @@ def cinto_pano():
     return [loft([anel((0, .006, z), .136 + e, .094 + e, n=28, p=2.1, ry2=.090 + e) for z, e in ((1.075, .0), (1.078, .006), (1.106, .005), (1.110, -.001))], "detalhe", False)]
 
 
+def pescoco(fem):
+    """Pele que fecha o vão entre a gola e o pescoço, na frente e na nuca."""
+    r = raio_gola(fem)
+    return loft([anel((0, .008, z), r * q, r * q, n=24) for z, q in ((1.41, .97), (1.440, .97), (1.462, .90), (1.482, .80), (1.505, .70), (1.53, .62))], "pele")
+
+
 def colo():
-    """Pele do decote, por baixo da gola."""
+    """Pele do decote do vestido."""
     return loft([anel((0, .006, z), rx, f, n=20, ry2=t) for z, rx, f, t in ((1.36, .10, .066, .076), (1.42, .100, .062, .076), (1.462, .085, .055, .070), (1.50, .054, .047, .058))], "pele")
 
 
@@ -238,14 +291,15 @@ def aparar(o, sai):
 def corpo(nome, fem, tipo, barriga=0.0):
     """Monta uma roupa completa, com braços e pernas à mostra quando for o caso."""
     lados = (1, -1)
+    curta = .34 if fem else .40
     if tipo == "camiseta_calca":
-        pecas = [blusa(fem, .34 if fem else .40), calca(fem, justa=fem), *sapatos("tenis", fem), *[braco(s, fem, 1.34) for s in lados]]
+        pecas = [blusa(fem, curta), pescoco(fem), calca(fem, justa=fem), *sapatos("tenis", fem), *[braco(s, fem, curta) for s in lados]]
     elif tipo == "camiseta_bermuda":
-        pecas = [blusa(fem, .34 if fem else .40, folga=.004), calca(fem, .53 if fem else .47, .004, tris_=1300), *pernas(fem), *sapatos("tenis", fem), *[braco(s, fem, 1.34) for s in lados]]
+        pecas = [blusa(fem, curta, folga=.004), pescoco(fem), calca(fem, .53 if fem else .47, .004, tris_=1300), *pernas(fem), *sapatos("tenis", fem), *[braco(s, fem, curta) for s in lados]]
     elif tipo == "social":
         b = blusa(fem, .96, .86 if fem else .90, .002, barriga, tris_=2700, gola=False)
         pl = placa(b, [(-.014, .95), (.014, .95), (.014, 1.455), (-.014, 1.455)], "cima", .0025)
-        pecas = [b, calca(fem, folga=.002, topo=.905 if fem or barriga else .965), pl, gola_social(fem), *botoes(pl, [1.0 + .075 * i for i in range(6)]), *sapatos("social", fem), *[braco(s, fem, 1.0) for s in lados]]
+        pecas = [b, calca(fem, folga=.002, topo=.905 if fem or barriga else .965), pl, gola_social(fem), pescoco(fem), *botoes(pl, [1.0 + .075 * i for i in range(6)]), *sapatos("social", fem), *[braco(s, fem, .96) for s in lados]]
         if not fem and not barriga:
             pecas += cinto(.955, fem); cortar(b, (0, 0, .955), (0, 0, -1), borda=0)
     elif tipo == "vestido":
@@ -254,33 +308,34 @@ def corpo(nome, fem, tipo, barriga=0.0):
                      ((.50, .222, .176, .186), (.60, .215, .166, .178), (.72, .206, .148, .164), (.84, .196, .128, .146), (.94, .174, .108, .122), (1.04, .142, .094, .094))])
         b = fundir(torso(True, 0, 0, .95) + [m[0] for m in ms] + [saia])
         dobras(b, .010, lambda c: max(0, min(1, (.92 - c.z) / .3)), (30, 30, 2), 4); reduzir(b, 3000)
-        for s, m in zip(lados, ms): cortar(b, m[1], m[2], lambda c, f=m[1]: (c - f).length < .10)
+        for m in ms: cortar_manga(b, m)
         cortar(b, (0, 0, .55), (0, 0, -1)); cortar(b, (0, -.03, 1.462), (0, -.55, 1), lambda c: abs(c.x) < .12 and c.z > 1.36, .006)
-        pecas = [b, *cinto_pano(), *pernas(True, .72), *sapatos("sandalia", True), *[braco(s, True) for s in lados], colo()]
+        pecas = [b, *cinto_pano(), *pernas(True, .72), *sapatos("sandalia", True), *[braco(s, True, .24) for s in lados], colo()]
     elif tipo == "uniforme":
         b = blusa(fem, .42, .84, .006, tris_=2300, gola=False)
-        fx = [placa(b, [(-.30, 1.08), (.30, 1.08), (.30, 1.12), (-.30, 1.12)], "refletivo", .003, f, .02) for f in (True, False)]
-        for f in fx: aparar(f, lambda c: abs(c.x) > (.13 if fem else .165))
+        q = (.133, .092, .088) if fem else (.165, .112, .104) # faixa em volta do corpo todo
+        fx = loft([anel((0, .006, z), q[0] + e, q[1] + e, n=32, p=2.25, ry2=q[2] + e) for z, e in ((1.079, .004), (1.080, .015), (1.120, .015), (1.121, .004))], "refletivo", False)
         bolso = placa(b, [(.045, 1.27), (.115, 1.27), (.115, 1.36), (.045, 1.36)], "detalhe", .005, esp=.004)
-        pecas = [b, calca(fem, folga=.006, vinco=.005), gola_social(fem), bolso, *fx, *sapatos("bota", fem), *[braco(s, fem, 1.34) for s in lados]]
+        pecas = [b, calca(fem, folga=.006, vinco=.005), gola_social(fem), pescoco(fem), bolso, fx, *sapatos("bota", fem), *[braco(s, fem, .42) for s in lados]]
     elif tipo == "avental":
-        b = blusa(fem, .40); w = .13 if fem else .15
+        b = blusa(fem, curta); w = .13 if fem else .15
         av = placa(b, [(-w, .93), (w, .93), (w * 1.02, 1.08), (.085, 1.33), (-.085, 1.33), (-w * 1.02, 1.08)], "branco", .008, esp=.006)
         saia = loft([anel((0, .0, z), rx, f, n=28, p=2.2, ry2=f) for z, rx, f in ((.58, .200, .150), (.72, .196, .142), (.86, .190, .132), (.95, .182, .126))], "branco", False)
         aparar(saia, lambda c: c.y > .035)
-        alcas = [tubo([(s * .078, -.128 if fem else -.118, 1.32), (s * .085, -.105, 1.41), (s * .075, -.03, 1.492), (s * .055, .07, 1.485)], [.011] * 4, "branco", 6, .35) for s in lados]
-        pecas = [b, calca(fem), av, saia, *alcas, *sapatos("tenis", fem), *[braco(s, fem, 1.34) for s in lados]]
+        r = raio_gola(fem) + .010 # a alça dá a volta na nuca, por fora da gola
+        alcas = [tubo([(s * .078, -.128 if fem else -.118, 1.32), (s * .085, -.105, 1.41), (s * r, .0, 1.502), (s * r * .72, .008 + r * .72, 1.504), (0, .010 + r, 1.500)], [.011] * 5, "branco", 6, .35) for s in lados]
+        pecas = [b, pescoco(fem), calca(fem), av, saia, *alcas, *sapatos("tenis", fem), *[braco(s, fem, curta) for s in lados]]
     elif tipo == "jaleco":
         ms = [manga(s, fem, .97, .008) for s in lados]
         saia = loft([anel((0, .006, z), rx, f, n=32, p=2.2, ry2=t) for z, rx, f, t in ((.55, .212, .150, .160), (.70, .206, .142, .154), (.84, .198, .130, .146), (.96, .182, .122, .130))])
-        b = fundir(torso(fem, .010, 0, .92) + [m[0] for m in ms] + [saia], cor="branco"); dobras(b, .003); reduzir(b, 3000)
-        for s, m in zip(lados, ms): cortar(b, m[1], m[2], lambda c, f=m[1]: (c - f).length < .10)
-        cortar(b, (0, 0, .60), (0, 0, -1)); cortar(b, (0, -.02, 1.487), (0, -.32, 1), lambda c: abs(c.x) < .1 and c.z > 1.4, 0)
+        b = fundir(torso(fem, .010, 0, .92) + [m[0] for m in ms] + [saia], cor="branco"); dobras(b, .003); abrir_gola(b, fem, "branco"); reduzir(b, 3000)
+        for m in ms: cortar_manga(b, m)
+        cortar(b, (0, 0, .60), (0, 0, -1));
         v = placa(b, [(-.004, 1.17), (.004, 1.17), (.052, 1.47), (-.052, 1.47)], "cima", .003)
         lap = [placa(b, [(s * .002, 1.15), (s * .055, 1.33), (s * .085, 1.36), (s * .068, 1.475), (s * .050, 1.475)], "branco", .008, esp=.006) for s in lados]
         fresta = placa(b, [(-.003, .60), (.003, .60), (.003, 1.16), (-.003, 1.16)], "detalhe", .002)
         bol = [placa(b, [(s * .06, .80), (s * .14, .80), (s * .14, .92), (s * .06, .92)], "branco", .006, esp=.005) for s in lados]
-        pecas = [b, v, fresta, *lap, *bol, calca(fem, tris_=1500), *sapatos("tenis", fem), *[braco(s, fem, 1.0) for s in lados]]
+        pecas = [b, pescoco(fem), v, fresta, *lap, *bol, calca(fem, tris_=1500), *sapatos("tenis", fem), *[braco(s, fem, .97) for s in lados]]
     return finalizar(pecas, nome)
 
 
@@ -443,7 +498,7 @@ def farda(nome, fem):
         ("Camisa", tudo, "pm_camisa", 1500), ("Calca", baixo, "pm_calca", 1500), ("Colete", tudo, "pm_colete", 1500), ("Webbing", tudo, "pm_cadarco", 1000),
         ("Polimero", tudo, "pm_polimero", 700), ("Couro", tudo, "pm_couro", 1500), ("Sola", tudo, "pm_sola", 240), ("TxFrente", tudo, "pm_TxFrente", 160),
         ("TxCostas", tudo, "pm_TxCostas", 200), ("TxNome", tudo, "pm_TxNome", 48), ("BandeiraSP", tudo, "pm_BandeiraSP", 60), ("LogoPMESP", tudo, "pm_LogoPMESP", 120))]
-    pecas += [pintar(braco(s, fem, 1.30), "pm_pele") for s in (1, -1)]
+    pecas += [pintar(braco(s, fem, .30), "pm_pele") for s in (1, -1)]
     o = juntar(pecas, nome)
     if fem: # ombros e cintura mais estreitos, sem mexer nas juntas
         for v in o.data.vertices:
