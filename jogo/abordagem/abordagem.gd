@@ -15,6 +15,8 @@ var _atual: Sessao
 var _lembradas := {}
 ## placa -> resultado irregular já ouvido no rádio
 var _placas := {}
+## id do nó -> true: carros que fugiram de verdade e ainda não pararam
+var _fugas := {}
 
 
 func _ready() -> void:
@@ -70,6 +72,27 @@ func lembrar(chave: String, fatos: int) -> void:
 		if Relogio.minutos - int(_lembradas[k].minuto) >= LEMBRANCA_MINUTOS:
 			_lembradas.erase(k)
 	_lembradas[chave] = {"minuto": Relogio.minutos, "fatos": fatos}
+
+
+## Carro que acabou de fugir. Devolve false se essa fuga já era conhecida. avisar: diz ao jogador quando ela terminar.
+func acompanhar_fuga(v: Node3D, avisar: bool) -> bool:
+	var id := v.get_instance_id()
+	if _fugas.has(id):
+		return false
+	if v.has_signal("fuga_encerrada"):
+		_fugas[id] = true
+		v.connect("fuga_encerrada", _ao_terminar_fuga.bind(v, avisar), CONNECT_ONE_SHOT)
+	return true
+
+
+func _ao_terminar_fuga(como: String, v: Node3D, avisar: bool) -> void:
+	_fugas.erase(v.get_instance_id())
+	if not avisar or em_andamento: # com abordagem aberta, quem fala é ela
+		return
+	if como == "escapou":
+		Interface.notificar("O carro placa %s escapou." % v.ficha.get("placa", ""), "ruim")
+	else:
+		Interface.notificar("O carro que fugia parou: %s. Vá até a janela do motorista." % Mundo.endereco_em(v.global_position), "bom")
 
 
 func _cancelada() -> Dictionary:
@@ -137,6 +160,7 @@ func novo_jogo() -> void:
 	_abandonar()
 	_lembradas.clear()
 	_placas.clear()
+	_fugas.clear()
 
 
 func exportar() -> Dictionary:

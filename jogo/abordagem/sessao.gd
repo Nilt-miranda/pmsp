@@ -11,6 +11,10 @@ const FORA_DE_ACAO := ["caido", "morto"]
 const LIMITE_MENUS := 150
 const DISTANCIA_CONVERSA := 2.6
 const SOLTA := "Voltar"
+const LONGE_DEMAIS := 60.0
+## Metros que o carro precisa andar para a fuga ser fuga, e quanto tempo ele tem para conseguir.
+const ARRANCOU := 12.0
+const ESPERA_FUGA := 20.0
 
 var morta := false
 var anunciada := false ## Eventos.abordagem_iniciada já saiu
@@ -168,6 +172,8 @@ func _preparar_conversa() -> void:
 		"reabordagem": not _blitz and not ocorrencia and _dono.e_reabordagem(chave, fatos.size())}
 	_conversa = Conversa.new(_ficha, amb, fatos, _rng, _ficha_carro)
 	_dono.lembrar(chave, fatos.size())
+	if _veiculo and _ficha_carro.get("tentou_fugir", false):
+		_conversa.desistir_da_fuga()
 	_marcas = _marcadores()
 	_rotular()
 
@@ -207,7 +213,7 @@ func _fazer_parar() -> String:
 			{"id": "duro", "texto": "Gritar a ordem", "dica": "Encurta. Pode assustar quem não deve nada."}]
 		if tentativas == 0:
 			ops.append({"id": "calado", "texto": "Chegar sem dizer nada", "dica": "Ninguém sabe o que você quer."})
-		ops.append({"id": "desistir", "texto": "Deixar ir"})
+		ops.append({"id": "desistir", "texto": "Deixar ir", "dica": "Encerra sem abordar."})
 		var o := await _perguntar(_titulo(), _descricao_inicial() if tentativas == 0 else "Fez que não ouviu e continuou.", ops)
 		if not vale():
 			return "interrompida"
@@ -319,7 +325,7 @@ func _veiculo_todo() -> String:
 		{"id": "calmo", "texto": "Cumprimentar e se apresentar", "dica": "Abre conversa. Leva mais tempo."},
 		{"id": "firme", "texto": "Falar direto o que precisa", "dica": "Claro e sem grito."},
 		{"id": "duro", "texto": "Chegar gritando", "dica": "Encurta. Pode assustar quem não deve nada."},
-		{"id": "calado", "texto": "Parar na janela sem dizer nada"}])
+		{"id": "calado", "texto": "Parar na janela sem dizer nada", "dica": "Começa mal: ninguém sabe o que você quer."}])
 	if not vale():
 		return "interrompida"
 	if o in ["calmo", "firme", "duro"]:
@@ -331,42 +337,100 @@ func _veiculo_todo() -> String:
 
 ## "" = parou; "fugiu" / "liberado" / "interrompida" encerram.
 func _parar_veiculo() -> String:
-	if _veiculo.parado() and (_blitz or not _veiculo.has_method("abordado") or _veiculo.abordado() or not _veiculo.get("tem_condutor")):
+	if _blitz and _veiculo.parado() and not _veiculo.get("em_fuga"):
 		return ""
+	if _parou_de_vez() and (not _veiculo.has_method("abordado") or _veiculo.abordado() or not _veiculo.get("tem_condutor")):
+		return ""
+	var recado := ""
 	for tentativa in 3:
 		_dizer(_falas.pm("encostar", "", _marcadores()))
+		var fugia: bool = _veiculo.get("em_fuga") == true
 		var ordem: Variant = _veiculo.mandar_encostar()
 		var r: String = ordem if ordem is String else "obedeceu"
+		if r == "fugiu":
+			return await _confirmar_fuga()
 		if r == "ignorou":
+			recado = "O motorista ignorou a ordem."
 			await _esperar(2.0)
 			if not vale():
 				return "interrompida"
 			continue
-		if r == "obedeceu":
-			var espera := 25.0
-			Jogo.destravar("abordagem") # quem segue atrás do carro precisa dirigir
-			while vale() and espera > 0.0 and not _veiculo.parado() and not _veiculo.get("em_fuga"):
-				espera -= await _quadro()
-			if not vale():
-				return "interrompida"
-			Jogo.travar("abordagem")
-			if _veiculo.parado():
-				return ""
-			if not _veiculo.get("em_fuga"):
-				Interface.notificar("O carro seguiu e você o perdeu de vista.")
-				return "liberado"
-		return _carro_fugiu()
-	Interface.notificar("O motorista não parou.")
+		if fugia:
+			_ficha_carro["tentou_fugir"] = true
+		var espera := 25.0
+		Jogo.destravar("abordagem") # quem segue atrás do carro precisa dirigir
+		while vale() and espera > 0.0 and not _parou_de_vez() and not _veiculo.get("em_fuga"):
+			espera -= await _quadro()
+		if not vale():
+			return "interrompida"
+		Jogo.travar("abordagem")
+		if _veiculo.get("em_fuga"):
+			return await _confirmar_fuga()
+		if _parou_de_vez():
+			return ""
+		if _veiculo.global_position.distance_to(Jogo.jogador.global_position) > LONGE_DEMAIS:
+			Interface.notificar("O carro seguiu e você o perdeu de vista.")
+			return "liberado"
+		recado = "O motorista não achou onde encostar e seguiu."
+	Interface.notificar(recado)
 	return "liberado"
+
+
+## Parado no semáforo ou na fila não conta: quem ainda está dirigindo vai andar de novo.
+func _parou_de_vez() -> bool:
+	if not _veiculo.parado() or _veiculo.get("em_fuga"):
+		return false
+	var ia: Variant = _veiculo.get("ia")
+	return not is_instance_valid(ia) or ia.modo == ""
+
+
+## O motorista resolveu fugir, mas só é fuga quando o carro sai do lugar: preso no trânsito, ele desiste e se entrega.
+## "" = parou e se entregou; "fugiu" = foi embora de verdade.
+func _confirmar_fuga() -> String:
+	var origem: Vector3 = _veiculo.global_position
+	var espera := ESPERA_FUGA
+	var avisou := false
+	Jogo.destravar("abordagem")
+	while vale() and _veiculo.get("em_fuga"):
+		if _veiculo.global_position.distance_to(origem) > ARRANCOU or _veiculo.velocidade_kmh() > 25.0:
+			Jogo.travar("abordagem")
+			return _carro_fugiu()
+		espera -= await _quadro()
+		if not avisou and espera < ESPERA_FUGA - 1.0 and vale() and _veiculo.get("em_fuga") and _veiculo.velocidade_kmh() < 9.0:
+			avisou = true
+			Interface.notificar("O motorista quer fugir, mas está preso no trânsito. Fique perto do carro.", "ruim")
+		if espera <= 0.0 and vale() and _veiculo.get("em_fuga"):
+			_veiculo.parar_ia()
+			_veiculo.entregar_se()
+			_veiculo.fuga_encerrada.emit("desistiu")
+	# A ordem de parar já foi dada: espera o carro acabar de frear.
+	var freada := 4.0
+	while vale() and freada > 0.0 and not _parou_de_vez():
+		freada -= await _quadro()
+	if not vale():
+		return "interrompida"
+	Jogo.travar("abordagem")
+	if not _parou_de_vez():
+		Interface.notificar("Você perdeu o carro de vista.", "ruim")
+		return "fugiu"
+	_ficha_carro["tentou_fugir"] = true
+	Interface.notificar("Sem saída, o motorista se entregou.", "bom")
+	return ""
 
 
 func _prefixo() -> String:
 	return Copom.vtr() if Copom.has_method("vtr") and Quartel.em_servico else Jogo.nome_guerra.capitalize()
 
 
+## Só chega aqui com o carro indo embora. Quem já foi anunciado em fuga não é anunciado de novo.
 func _carro_fugiu() -> String:
-	Copom.transmitir(_prefixo(), "Copom, veículo placa %s não obedeceu à parada e segue em fuga. QTH %s." % [
-		_ficha_carro.get("placa", ""), Mundo.endereco_em(_veiculo.global_position)])
+	_ficha_carro["tentou_fugir"] = true
+	if _dono.acompanhar_fuga(_veiculo, not _blitz):
+		Copom.transmitir(_prefixo(), "Copom, veículo placa %s não obedeceu à parada e segue em fuga. QTH %s." % [
+			_ficha_carro.get("placa", ""), Mundo.endereco_em(_veiculo.global_position)])
+		Interface.notificar("O carro fugiu. Vá atrás: ele para se ficar sem saída.", "ruim")
+	else:
+		Interface.notificar("O carro ainda está em fuga.", "ruim")
 	return "fugiu"
 
 
@@ -405,10 +469,10 @@ func _estacionado() -> String:
 	for i in LIMITE_MENUS:
 		var roubado := _conversa.cabivel() == "detido"
 		var o := await _perguntar(_titulo_carro(), _descricao_inicial() + "\n" + _ultima_nota, [
-			{"id": "placa", "texto": "Consultar a placa no rádio", "bloqueada": "Já consultada." if _placa_vista else ""},
-			{"id": "sinais", "texto": "Conferir placa, lacre e chassi", "bloqueada": "Já conferiu." if _sinais_vistos else ""},
-			{"id": "recolher", "texto": "Registrar o achado e chamar o guincho", "bloqueada": "" if roubado else "Nada consta contra o carro."},
-			{"id": "sair", "texto": "Seguir a ronda"}])
+			{"id": "placa", "texto": "Consultar a placa no rádio", "dica": "Mostra se há queixa de roubo ou furto.", "bloqueada": "Já consultada." if _placa_vista else ""},
+			{"id": "sinais", "texto": "Conferir placa, lacre e chassi", "dica": "Número mexido é crime.", "bloqueada": "Já conferiu." if _sinais_vistos else ""},
+			{"id": "recolher", "texto": "Registrar o achado e chamar o guincho", "dica": "Para carro com queixa ou identificação mexida.", "bloqueada": "" if roubado else "Nada consta contra o carro."},
+			{"id": "sair", "texto": "Seguir a ronda", "dica": "Deixa o carro onde está."}])
 		if not vale():
 			return "interrompida"
 		match o:
@@ -480,31 +544,31 @@ func _tempo_para_pensar() -> float:
 
 func _opcoes() -> Array:
 	var c := _conversa
-	var ops: Array = [{"id": "tom", "texto": "Mudar o jeito de falar" if c.verbalizou else "Se apresentar", "dica": "Agora: %s." % c.tom}]
+	var ops: Array = [{"id": "tom", "texto": "Mudar o jeito de falar" if c.verbalizou else "Se apresentar", "dica": "Agora: %s. Calma baixa a tensão, dureza assusta." % c.tom}]
 	if not _veiculo:
-		ops.append({"id": "documento", "texto": "Pedir documento", "bloqueada": "" if c.identificacao == "" else "Já se identificou."})
+		ops.append({"id": "documento", "texto": "Pedir documento", "dica": "Com o nome, dá para consultar no rádio.", "bloqueada": "" if c.identificacao == "" else "Já se identificou."})
 	else:
-		ops.append({"id": "papeis", "texto": "Documentos e placa"})
-		ops.append({"id": "olhar_carro", "texto": "Olhar o carro"})
-	ops.append({"id": "perguntar", "texto": "Perguntar"})
-	ops.append({"id": "motivo", "texto": "Explicar o motivo da abordagem", "bloqueada": "" if c.motivo_dito in ["", "rotina"] else "Já explicou."})
+		ops.append({"id": "papeis", "texto": "Documentos e placa", "dica": "Comece por aqui: queixa do carro e da pessoa."})
+		ops.append({"id": "olhar_carro", "texto": "Olhar o carro", "dica": "Chassi, lacre e busca lá dentro."})
+	ops.append({"id": "perguntar", "texto": "Perguntar", "dica": "Resposta que não bate aumenta a suspeita."})
+	ops.append({"id": "motivo", "texto": "Explicar o motivo da abordagem", "dica": "Acalma a pessoa e evita reclamação.", "bloqueada": "" if c.motivo_dito in ["", "rotina"] else "Já explicou."})
 	if c.no_carro:
-		ops.append({"id": "descer", "texto": "Mandar descer"})
+		ops.append({"id": "descer", "texto": "Mandar descer", "dica": "Para poder revistar. Quem deve pode reagir."})
 	else:
 		ops.append({"id": "posicionar", "texto": "Mandar virar, mãos na cabeça", "dica": "Mais seguro. Constrange quem não deve nada.",
 			"bloqueada": "" if not c.posicionado else "Já está em posição."})
 		ops.append({"id": "busca", "texto": "Busca pessoal", "dica": _dica_busca(), "bloqueada": "" if not c.revistado else "Já revistou."})
 	if not _veiculo:
-		ops.append({"id": "radio", "texto": "Consultar o nome no rádio", "bloqueada": _veto_consulta()})
-	ops.append({"id": "apoio", "texto": "Pedir apoio", "bloqueada": "" if not _apoio else "Apoio já pedido."})
+		ops.append({"id": "radio", "texto": "Consultar o nome no rádio", "dica": "Mostra se é procurado pela Justiça.", "bloqueada": _veto_consulta()})
+	ops.append({"id": "apoio", "texto": "Pedir apoio", "dica": "Chama outra viatura até aqui.", "bloqueada": "" if not _apoio else "Apoio já pedido."})
 	ops.append({"id": "decidir", "texto": "Encerrar a abordagem", "dica": _dica_provas()})
 	return ops
 
 
 func _dica_busca() -> String:
 	if not _conversa.suspeita_fundada():
-		return "Você não tem fundada suspeita."
-	return "Feita por policial feminina. Demora mais." if _ficha.get("genero", "m") == "f" else ""
+		return "Ainda sem fundada suspeita: revistar agora é excesso."
+	return "Feita por policial feminina. Demora mais." if _ficha.get("genero", "m") == "f" else "Mostra se há arma, droga ou objeto de crime."
 
 
 func _veto_consulta() -> String:
@@ -563,10 +627,10 @@ func _executar(o: String) -> String:
 func _papeis() -> String:
 	var c := _conversa
 	var o := await _perguntar("Documentos e placa", "", [
-		{"id": "documento", "texto": "Habilitação do condutor", "bloqueada": "" if c.identificacao == "" else "Já conferida."},
-		{"id": "doc_carro", "texto": "Documento do carro"},
-		{"id": "placa", "texto": "Consultar a placa no rádio", "bloqueada": "" if not _placa_vista else "Já consultada."},
-		{"id": "radio", "texto": "Consultar o condutor no rádio", "bloqueada": _veto_consulta()},
+		{"id": "documento", "texto": "Habilitação do condutor", "dica": "Dá o nome para consultar. Sem habilitação é infração.", "bloqueada": "" if c.identificacao == "" else "Já conferida."},
+		{"id": "doc_carro", "texto": "Documento do carro", "dica": "Mostra se o licenciamento está em dia."},
+		{"id": "placa", "texto": "Consultar a placa no rádio", "dica": "Mostra se há queixa de roubo ou furto.", "bloqueada": "" if not _placa_vista else "Já consultada."},
+		{"id": "radio", "texto": "Consultar o condutor no rádio", "dica": "Mostra se é procurado pela Justiça.", "bloqueada": _veto_consulta()},
 		{"id": SOLTA, "texto": SOLTA}])
 	if not vale():
 		return "interrompida"
@@ -583,7 +647,7 @@ func _papeis() -> String:
 func _olhar_carro() -> String:
 	var c := _conversa
 	var o := await _perguntar("Olhar o carro", "", [
-		{"id": "sinais", "texto": "Conferir placa, lacre e chassi", "bloqueada": "" if not _sinais_vistos else "Já conferiu."},
+		{"id": "sinais", "texto": "Conferir placa, lacre e chassi", "dica": "Número mexido é crime.", "bloqueada": "" if not _sinais_vistos else "Já conferiu."},
 		{"id": "busca_carro", "texto": "Busca no veículo", "dica": _dica_busca() if not c.suspeita_fundada() else "Porta-malas e bancos.",
 			"bloqueada": "" if not c.carro_revistado else "Já revistou."},
 		{"id": SOLTA, "texto": SOLTA}])
@@ -606,9 +670,9 @@ func _olhar_carro() -> String:
 
 func _menu_perguntas() -> String:
 	var ops: Array = [
-		{"id": "destino", "texto": "De onde vem e para onde vai"},
-		{"id": "ilicito", "texto": "Se tem algo ilegal"},
-		{"id": "passagem", "texto": "Se tem pendência na Justiça"}]
+		{"id": "destino", "texto": "De onde vem e para onde vai", "dica": "Quem esconde algo costuma se enrolar."},
+		{"id": "ilicito", "texto": "Se tem algo ilegal", "dica": "Tratada com calma, a pessoa pode contar."},
+		{"id": "passagem", "texto": "Se tem pendência na Justiça", "dica": "Passagem antiga não é motivo para revistar."}]
 	var f := _fato_principal()
 	if not f.is_empty():
 		ops.append({"id": "fato", "texto": "Sobre o que você viu", "dica": f.texto})
@@ -640,10 +704,10 @@ func _marcar_fato(f: Dictionary) -> void:
 func _menu_motivo() -> String:
 	var ops: Array = []
 	for f in _conversa.fatos:
-		ops.append({"id": f.id, "texto": f.texto})
+		ops.append({"id": f.id, "texto": f.texto, "dica": "Motivo real: acalma e ajuda a conversa."})
 	if _blitz:
 		ops.append({"id": "fiscalizacao", "texto": "Fiscalização de trânsito", "dica": "Vale para parar e pedir documento."})
-	ops.append({"id": "rotina", "texto": "“É rotina.”", "dica": "Não explica nada."})
+	ops.append({"id": "rotina", "texto": "“É rotina.”", "dica": "Não explica nada e irrita."})
 	ops.append({"id": SOLTA, "texto": SOLTA})
 	var o := await _perguntar("Qual foi o motivo?", "Só entra o que você viu ou recebeu." if not _conversa.fatos.is_empty() else "Você não tem um fato para dar.", ops)
 	if not vale():
@@ -762,10 +826,10 @@ func _consultar_placa() -> String:
 func _decidir() -> String:
 	var c := _conversa
 	var o := await _perguntar("Encerrar a abordagem", _dica_provas(), [
-		{"id": "liberado", "texto": "Agradecer, orientar e liberar"},
-		{"id": "mandado_embora", "texto": "Mandar seguir, sem explicar"},
-		{"id": "autuado", "texto": "Registrar a autuação", "dica": ", ".join(c.provas.infracao) if not c.provas.infracao.is_empty() else "Você não tem infração constatada."},
-		{"id": "detido", "texto": "Deter, algemar e conduzir", "dica": ", ".join(c.provas.crime) if not c.provas.crime.is_empty() else "Você não tem crime constatado."},
+		{"id": "liberado", "texto": "Agradecer, orientar e liberar", "dica": "Cuidado: há motivo para agir." if c.cabivel() != "liberado" else "Encerra bem e evita reclamação."},
+		{"id": "mandado_embora", "texto": "Mandar seguir, sem explicar", "dica": "Rápido, mas pode virar reclamação."},
+		{"id": "autuado", "texto": "Registrar a autuação", "dica": "Por: %s." % ", ".join(c.provas.infracao) if not c.provas.infracao.is_empty() else "Você não tem infração constatada: seria excesso."},
+		{"id": "detido", "texto": "Deter, algemar e conduzir", "dica": "Por: %s." % ", ".join(c.provas.crime) if not c.provas.crime.is_empty() else "Você não tem crime constatado: seria abuso."},
 		{"id": SOLTA, "texto": SOLTA}])
 	if not vale():
 		return "interrompida"
@@ -901,8 +965,16 @@ func _apos_reacao(evento: String, ja_agiu: bool) -> String:
 	# Sem corpo fora do carro (na janela ou na hora de descer), a reação é com o veículo.
 	if _conversa.no_carro or _pessoa == null:
 		if evento == "fuga":
+			_ele_diz("fuga")
 			_veiculo.fugir_de(Jogo.jogador)
-			return _carro_fugiu()
+			var fim := await _confirmar_fuga()
+			if fim != "":
+				return fim
+			if not await _chegar_a_janela():
+				return "interrompida" if not vale() else "liberado"
+			_conversa.desistir_da_fuga()
+			_ele_diz("pego")
+			return ""
 		if not await _tirar_do_carro():
 			return "interrompida"
 		if _pessoa == null or _conversa.no_carro:
@@ -961,8 +1033,8 @@ func _arma_na_mao(ja_agiu: bool) -> bool:
 	Interface.notificar("%s na mão!" % Fatos.nome_arma(arma), "ruim")
 	var tem_arma: bool = not Combate.armas_cauteladas.is_empty() or Combate.arma_atual != ""
 	var o := await _perguntar("Arma na mão", "Você tem um instante.", [
-		{"id": "largar", "texto": "Mandar largar a arma"},
-		{"id": "sacar", "texto": "Sacar e dar a ordem", "bloqueada": "" if tem_arma else "Você está desarmado."},
+		{"id": "largar", "texto": "Mandar largar a arma", "dica": "Pode largar ou atacar."},
+		{"id": "sacar", "texto": "Sacar e dar a ordem", "dica": "Mais chance de a pessoa largar.", "bloqueada": "" if tem_arma else "Você está desarmado."},
 		{"id": "recuar", "texto": "Recuar e pedir apoio", "dica": "Distância é proteção."}], 5.0 * Vida.fator_paciencia())
 	if not vale():
 		return false
@@ -1061,6 +1133,8 @@ func _fechar(decisao: String) -> Dictionary:
 		"condutor": _pessoa if _pessoa and is_instance_valid(_pessoa) else null,
 		"veiculo": {"placa": _ficha_carro.get("placa", ""), "medidas": r.medidas} if _veiculo else {}}, true)
 	_ficha.erase("rotulo")
+	if not interrompida and r.decisao in ["liberado", "autuado", "detido"] and not sem_conversa:
+		_ficha_carro.erase("tentou_fugir")
 	if vale() and not interrompida:
 		if not sem_conversa:
 			_ultimas_palavras(r)

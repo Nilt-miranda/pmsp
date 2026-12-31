@@ -22,7 +22,7 @@ func preparar(_raiz: Node) -> void:
 	j.virar_para(alvo.global_position + Vector3.UP * 1.4)
 	await _quadros(5)
 	Abordagem.abordar(alvo)
-	for escolha in ["Cumprimentar", "motivo", "Olhava"]:
+	for escolha in ["Cumprimentar", "motivo", "Rodava" if OS.get_cmdline_user_args().has("caso=carro") else "Olhava"]:
 		await get_tree().create_timer(2.5).timeout
 		_apertar(escolha)
 	await get_tree().create_timer(3.0).timeout

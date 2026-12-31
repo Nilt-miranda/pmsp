@@ -4,6 +4,7 @@ extends "res://testes/caso.gd"
 const Conversa := preload("res://abordagem/conversa.gd")
 const Fatos := preload("res://abordagem/fatos.gd")
 const Falas := preload("res://abordagem/falas.gd")
+const TEMPERAMENTOS := ["calmo", "nervoso", "folgado", "agressivo", "assustado"]
 
 
 class PessoaFalsa extends Node3D:
@@ -60,6 +61,7 @@ class PessoaFalsa extends Node3D:
 
 
 class CarroFalso extends Node3D:
+	signal fuga_encerrada(como: String)
 	var ficha := {}
 	var motorista: Node3D
 	var tem_condutor := true
@@ -67,6 +69,10 @@ class CarroFalso extends Node3D:
 	var ordem := "obedeceu"
 	var liberado := false
 	var dono_pessoas: Node
+	func _physics_process(delta: float) -> void:
+		if em_fuga:
+			global_position.z += 14.0 * delta
+	func velocidade_kmh() -> float: return 50.0 if em_fuga else 0.0
 	func parado() -> bool: return ordem == "obedeceu" and not em_fuga
 	func abordado() -> bool: return false
 	func mandar_encostar() -> String:

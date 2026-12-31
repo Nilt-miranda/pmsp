@@ -21,6 +21,7 @@
     "resposta_nao_bate": {"texto": "As respostas não batem", "fala": "o que {sr} contou não bate", "peso": 1},
     "admitiu": {"texto": "Disse que está com algo irregular", "fala": "{sr} mesmo disse que tem algo irregular aí", "peso": 3},
     "tentou_fugir": {"texto": "Correu durante a abordagem", "fala": "{sr} correu da abordagem", "peso": 3},
+    "fuga_carro": {"texto": "Tentou fugir de carro da ordem de parada", "fala": "{sr} tentou fugir quando a gente mandou encostar", "peso": 3},
     "recusou_ordem": {"texto": "Recusou a mesma ordem várias vezes", "fala": "{sr} recusou a ordem mais de uma vez", "peso": 1},
     "adulteracao": {"texto": "Sinal de adulteração na placa ou no chassi", "fala": "a identificação deste veículo foi mexida", "peso": 3}
   },

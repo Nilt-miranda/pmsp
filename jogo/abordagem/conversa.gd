@@ -606,6 +606,14 @@ func conter(como: String) -> void:
 	recolher_arma()
 
 
+## Quis fugir de carro, ficou sem saída e se entregou. Continua ao volante.
+func desistir_da_fuga() -> void:
+	contido = true
+	tensao = minf(tensao, 55.0)
+	juntar_fato("fuga_carro")
+	_infracao("desobediência")
+
+
 ## Arma largada no chão é recolhida na hora, sem depender de busca.
 func recolher_arma() -> void:
 	if ficha.get("arma_largada", "") != "":
