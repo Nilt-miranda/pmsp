@@ -30,6 +30,8 @@ var aberto := false
 var pode_ler: Callable = func() -> bool: return true
 ## Situação da viatura, mostrada com o canal livre.
 var estado_rede := "QAP"
+## Linha fixa no pé do visor (a placa da câmera). "" = nenhuma.
+var lembrete := ""
 
 var _quadro := Control.new()
 var _texto: Font
@@ -216,7 +218,7 @@ func area() -> Rect2:
 
 
 func _area_visor() -> Rect2:
-	var h := 50.0 + _linhas_a_vista() * ALTURA_LINHA + (24.0 if _perguntando and _limite > 0.0 else 0.0) + 8.0
+	var h := 50.0 + _linhas_a_vista() * ALTURA_LINHA + (24.0 if _perguntando and _limite > 0.0 else 0.0) + (ALTURA_LINHA if lembrete != "" else 0.0) + 8.0
 	var base := _quadro.size.y - MARGEM.y - _talao + (1.0 - _subida) * 420.0
 	return Rect2(_quadro.size.x - MARGEM.x - LARGURA, base - h, LARGURA, h)
 
@@ -273,6 +275,10 @@ func _desenhar_visor(r: Rect2) -> void:
 			_fala.draw_line(_quadro.get_canvas_item(), Vector2(x, y + 14.0 + i * ALTURA_LINHA), primeira + i, Estilo.VERDE)
 		if paginas > 1:
 			_quadro.draw_string(_mono, Vector2(x, y), "%d/%d" % [primeira / LINHAS_VISOR + 1, paginas], HORIZONTAL_ALIGNMENT_CENTER, LARGURA_FALA, 20, Estilo.VERDE)
+	if lembrete != "":
+		var pe := y + 8.0 + _linhas_a_vista() * ALTURA_LINHA
+		_quadro.draw_line(Vector2(x, pe + 7.0), Vector2(x + LARGURA_FALA, pe + 7.0), Color(Estilo.VERDE, 0.4), 1.0)
+		_quadro.draw_string(_mono_forte, Vector2(x, pe + 28.0), lembrete, HORIZONTAL_ALIGNMENT_LEFT, LARGURA_FALA, 20, Estilo.VERDE)
 	if _perguntando and _limite > 0.0:
 		var blocos := 26
 		var passo := LARGURA_FALA / blocos

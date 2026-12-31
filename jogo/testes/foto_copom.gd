@@ -1,5 +1,5 @@
 extends Node
-## Fotos do rádio. Parâmetros: tela=menu|chamada|placa|despacho|longo|fala|apoio|190 [dirigindo=1] [completo=1] [grande=1]
+## Fotos do rádio. Parâmetros: tela=menu|chamada|placa|despacho|longo|fala|apoio|190|comunicar|camera|procurando [falou=1] [dirigindo=1] [completo=1] [grande=1]
 
 
 func preparar(_raiz: Node) -> void:
@@ -46,6 +46,23 @@ func preparar(_raiz: Node) -> void:
 			await get_tree().create_timer(0.8).timeout
 			Copom._radio._escolher(0)
 			await get_tree().create_timer(1.2).timeout
+		"comunicar", "camera", "procurando":
+			# comunicar: só o convite. camera: a pergunta. procurando: placa e convite com o rádio guardado.
+			var ficha: Dictionary = Veiculos.nova_ficha("sedan")
+			ficha.situacao = "roubado"
+			if tela != "camera":
+				if tela == "procurando":
+					Copom._ligar_camera(ficha, "Rua Coronel Lisboa", "norte")
+				Copom.comunicar({"id": 9, "natureza": "roubo a pedestre", "endereco": "Rua Coronel Lisboa", "dados": {"origem": "flagrante"}})
+				await get_tree().create_timer(0.4).timeout
+				if "falou=1" in pede:
+					Copom._apertou_comunicar = true
+					await get_tree().create_timer(1.8).timeout
+			else:
+				Copom.avisar_camera(ficha, "Rua Coronel Lisboa", "norte")
+				while not Copom._radio._perguntando:
+					await get_tree().process_frame
+				await get_tree().create_timer(0.4).timeout
 		"apoio":
 			# Viatura chegando com a equipe: relógio normal, câmera no jogador.
 			Copom.automatico = true
