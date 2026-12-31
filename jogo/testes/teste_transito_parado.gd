@@ -65,36 +65,43 @@ func teste_fila_passa_pelo_estacionado() -> void:
 
 
 ## Trânsito cheio com estacionados na frente da padaria e do bar, em ruas de 10 m, por 2 minutos em cada uma.
-func teste_transito_cheio_com_estacionados() -> void:
-	for id: String in ["padaria", "bar"]:
-		var porta := Dados.vetor(Dados.lugar(id).porta)
-		await _preparar(porta + Vector3(0, 0.1, -1.5))
-		var parados := []
-		for tipo: String in ["van", "sedan", "pickup"]:
-			var p: Node3D = Veiculos.estacionar_perto(Veiculos.nova_ficha(tipo), porta + Vector3(-30 + 30 * parados.size(), 0, 0))
-			conferir(p != null, "vaga perto de " + id)
-			if p:
-				parados.append(p)
-		Veiculos.transito.ligado = true
-		Veiculos.transito.encher()
-		var batidas := []
-		var ouvir := func(v, com, f): batidas.append("%s x %s %.0f km/h em %s" % [v.name, com.name, f, v.global_position.round()])
-		Eventos.colisao_veiculo.connect(ouvir)
-		var pior := 0.0
-		var onde := ""
-		var passaram := {}
-		for t in 120:
-			await quadros(60)
-			for v in Veiculos.lista():
-				if not v.reciclavel or v.ia == null or v.ia.modo == "":
-					continue
-				if parados.any(func(p): return p.global_position.distance_to(v.global_position) < 6.0):
-					passaram[v.ficha.placa] = true
-				if v.ia.parado_ha > pior:
-					pior = v.ia.parado_ha
-					onde = "%s em %s" % [v.tipo, v.global_position.round()]
-		Eventos.colisao_veiculo.disconnect(ouvir)
-		print("%s: %d passaram pelos estacionados, pior espera %.0f s (%s), batidas %s" % [id, passaram.size(), pior, onde, batidas])
-		conferir(pior < 30.0, "%s: ninguém engaveta (%.0f s, %s)" % [id, pior, onde])
-		conferir(parados.all(func(p): return p.dano < 1.0), id + ": ninguém bate no estacionado")
-		conferir(batidas.size() <= 1, "%s: não se batem (%s)" % [id, batidas])
+func teste_transito_cheio_com_estacionados_na_padaria() -> void:
+	await _cheio("padaria")
+
+
+func teste_transito_cheio_com_estacionados_no_bar() -> void:
+	await _cheio("bar")
+
+
+func _cheio(id: String) -> void:
+	var porta := Dados.vetor(Dados.lugar(id).porta)
+	await _preparar(porta + Vector3(0, 0.1, -1.5))
+	var parados := []
+	for tipo: String in ["van", "sedan", "pickup"]:
+		var p: Node3D = Veiculos.estacionar_perto(Veiculos.nova_ficha(tipo), porta + Vector3(-30 + 30 * parados.size(), 0, 0))
+		conferir(p != null, "vaga perto de " + id)
+		if p:
+			parados.append(p)
+	Veiculos.transito.ligado = true
+	Veiculos.transito.encher()
+	var batidas := []
+	var ouvir := func(v, com, f): batidas.append("%s x %s %.0f km/h em %s" % [v.name, com.name, f, v.global_position.round()])
+	Eventos.colisao_veiculo.connect(ouvir)
+	var pior := 0.0
+	var onde := ""
+	var passaram := {}
+	for t in 120:
+		await quadros(60)
+		for v in Veiculos.lista():
+			if not v.reciclavel or v.ia == null or v.ia.modo == "":
+				continue
+			if parados.any(func(p): return p.global_position.distance_to(v.global_position) < 6.0):
+				passaram[v.ficha.placa] = true
+			if v.ia.parado_ha > pior:
+				pior = v.ia.parado_ha
+				onde = "%s em %s" % [v.tipo, v.global_position.round()]
+	Eventos.colisao_veiculo.disconnect(ouvir)
+	print("%s: %d passaram pelos estacionados, pior espera %.0f s (%s), batidas %s" % [id, passaram.size(), pior, onde, batidas])
+	conferir(pior < 30.0, "%s: ninguém engaveta (%.0f s, %s)" % [id, pior, onde])
+	conferir(parados.all(func(p): return p.dano < 1.0), id + ": ninguém bate no estacionado")
+	conferir(batidas.size() <= 1, "%s: não se batem (%s)" % [id, batidas])
