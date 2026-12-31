@@ -2,6 +2,8 @@ extends "res://operacoes/controle.gd"
 ## Patrulha da ROCAM: dupla de moto, moto roubada no caminho, moto parecida que não é ela.
 
 
+const Casos := preload("res://operacoes/casos.gd")
+
 signal acabou(completa: bool)
 
 var contas := {"acompanhamentos": 0, "presos": 0, "abortadas": 0, "fugas": 0, "quedas": 0, "boas_decisoes": 0, "abordagens": 0,
@@ -84,9 +86,9 @@ func avisar(tipo: String) -> Node3D:
 	if alvo == null:
 		_voltar_a_patrulha()
 		return null
-	Copom.transmitir("COPOM", "ROCAM, moto roubada há pouco. Moto %s, placa %s. Vista por último na %s." % [ficha_procurada.cor,
+	Copom.transmitir("COPOM", "ROCAM, roubo há pouco. É uma %s, placa %s. Vista por último na %s." % [Casos.descrever(ficha_procurada),
 		Copom.fonetico(ficha_procurada.placa), Mundo.endereco_em(alvo.global_position)])
-	Interface.definir_objetivo("Procure a moto %s, placa %s" % [ficha_procurada.cor, ficha_procurada.placa], alvo.global_position)
+	Interface.definir_objetivo("Procure a %s, placa %s" % [Casos.descrever(ficha_procurada), ficha_procurada.placa], alvo.global_position)
 	return alvo
 
 
@@ -130,7 +132,7 @@ func _process(delta: float) -> void:
 	if d < 45.0:
 		Interface.definir_objetivo("Leia a placa. Se for %s, mande parar (F)" % ficha_procurada.placa, alvo.global_position)
 	else:
-		Interface.definir_objetivo("Procure a moto %s, placa %s" % [ficha_procurada.cor, ficha_procurada.placa], alvo.global_position)
+		Interface.definir_objetivo("Procure a %s, placa %s" % [Casos.descrever(ficha_procurada), ficha_procurada.placa], alvo.global_position)
 
 
 ## Tecla F montado: manda parar a moto à frente.
@@ -148,7 +150,7 @@ func mandar_parar() -> void:
 	contas.abordagens += 1
 	var minha := _minha_moto()
 	if minha:
-		minha.ligar_sirene(true)
+		minha.ligar_giroflex(true)
 	if tipo_alvo == "roubada" and randf() < 0.85:
 		await _perseguir(minha)
 	else:
@@ -174,7 +176,7 @@ func _parada_calma(minha: Node3D) -> void:
 		if Jogo.jogador.veiculo == null and dist_plana(alvo.global_position, Jogo.jogador.global_position) < 4.5 and alvo.parado():
 			break
 	if minha and is_instance_valid(minha):
-		minha.ligar_sirene(false)
+		minha.apagar_emergencia()
 	if not is_instance_valid(alvo) or t >= 90.0:
 		return
 	var r := await abordar(alvo, {"motivo": "Moto com as características informadas pelo COPOM"})

@@ -82,7 +82,9 @@ func _embarcar() -> void:
 		viatura.entrar(j, "motorista" if Carreira.pode_dirigir_viatura() else "passageiro")
 	if j.assento != "motorista":
 		viatura.seguir_veiculo(fugitivo, 11.0)
-	viatura.ligar_sirene(true)
+	viatura.ligar_giroflex(true)
+	if not viatura.sirene:
+		Interface.notificar("Sirene: tecla G.")
 
 
 func centro(n: Vector2i) -> Vector3:
@@ -394,7 +396,7 @@ func _concluir(qual: String) -> void:
 	desfecho = qual
 	fase = "fim"
 	if is_instance_valid(viatura):
-		viatura.ligar_sirene(false)
+		viatura.apagar_emergencia()
 		if Jogo.jogador.assento != "motorista":
 			viatura.parar_ia()
 	match qual:
@@ -531,6 +533,6 @@ func desmontar() -> void:
 		fase = "acabou"
 		desfecho = "cancelada"
 		if is_instance_valid(viatura):
-			viatura.ligar_sirene(false)
+			viatura.apagar_emergencia()
 		terminou.emit({"desfecho": "cancelada", "boa_decisao": false, "preso": false, "placa": _placa})
 	super()

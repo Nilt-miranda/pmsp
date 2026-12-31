@@ -56,12 +56,13 @@ func iniciar(id: String, salvo: Dictionary = {}) -> void:
 	_preparar_objetos()
 	Veiculos.interditar("blitz", _base, 45.0)
 	Relogio.minuto_passou.connect(_ao_passar_minuto)
+	_por_viatura()
 	if salvo.is_empty():
 		casos_da_noite = Casos.baralho()
 		fim = fim_da_noite()
 		_montar_prancheta()
 		Interface.definir_objetivo("Vá para a blitz: %s" % Mundo.endereco_em(_base), _base + _lat * 5.5)
-		Copom.transmitir("COPOM", "Atenção equipe, blitz na %s até uma da manhã." % Mundo.endereco_em(_base))
+		Copom.transmitir("COPOM", "Atenção equipe, blitz na %s, até uma da manhã." % Mundo.endereco_em(_base))
 	else:
 		_retomar(salvo)
 
@@ -92,7 +93,7 @@ func _preparar_objetos() -> void:
 		_objeto("cone", "cones", local(c.x, c.y), _d)
 	for f in [13.0, 14.6]:
 		_objeto("cavalete", "cavaletes", local(f, 2.95), _d, Vector3(1.72, 1.0, 0.5))
-	var torre := _objeto("torre_luz", "cavaletes", local(1.0, 5.3, 0.15), -_lat, Vector3(0.6, 2.6, 0.5))
+	var torre := _objeto("torre_luz", "cavaletes", local(11.0, 3.3), -_d, Vector3(0.6, 2.6, 0.5))
 	var luz := SpotLight3D.new()
 	luz.position = Vector3(0, 2.55, -0.15)
 	luz.rotation_degrees.x = -38.0
@@ -201,26 +202,32 @@ func _montar_tudo() -> void:
 		_montar({"grupo": g}, true)
 
 
+## A viatura de apoio já está no ponto antes de o jogador chegar.
+func _por_viatura() -> void:
+	if is_instance_valid(_viatura):
+		return
+	_viatura = criar_veiculo("viatura_duster", Transform3D(Basis.looking_at(_d), local(20.0, 2.75, 0.1)))
+	if _viatura:
+		_viatura.ligar_giroflex(true)
+
+
+## Quem veio na viatura do jogador trabalha com ele; o que faltar é gente do apoio, já no lugar.
 func _trazer_equipe() -> void:
 	no_ponto.emit()
-	if not is_instance_valid(_viatura):
-		_viatura = criar_veiculo("viatura_duster", Transform3D(Basis.looking_at(_d), local(20.0, 2.75, 0.1)))
-		if _viatura:
-			_viatura.ligar_giroflex(true)
+	_por_viatura()
 	var corpos: Array = Quartel.corpos_da_equipe().filter(func(n: Node3D) -> bool:
 		return n.veiculo == null and dist_plana(n.global_position, _base) < 70.0)
 	var postos := [local(-13.0, 3.3), local(8.5, 4.7, 0.15)]
 	for i in 2:
 		var n: Node3D = corpos[i] if i < corpos.size() else null
-		if n == null:
-			var f: Dictionary = Populacao.nova_ficha("policial")
-			if i < Quartel.equipe.size():
-				f.nome = Quartel.equipe[i].nome
-			n = criar_pessoa(f, local(17.0 + i, 4.7, 0.15))
-		if n == null:
-			continue
-		_colegas.append(n)
-		n.ir_para(postos[i])
+		if n != null:
+			n.ir_para(postos[i])
+		else:
+			n = criar_pessoa(Populacao.nova_ficha("policial"), postos[i])
+			if n:
+				n.olhar_para(local(-60.0, 0.0))
+		if n != null:
+			_colegas.append(n)
 	_dar_bastao()
 
 
@@ -255,7 +262,7 @@ func _comecar_fluxo() -> void:
 
 func _objetivo_fluxo() -> void:
 	if fase == "fluxo":
-		Interface.definir_objetivo("Escolha quem parar", local(-9.0, 4.6, 0.15))
+		Interface.definir_objetivo("Escolha quem parar", local(-9.5, 3.2))
 
 
 func _montar_prancheta() -> void:
@@ -272,7 +279,7 @@ func _montar_prancheta() -> void:
 
 
 func _linha_placa(f: Dictionary) -> String:
-	return "%s  %s %s" % [f.placa, f.modelo, f.cor]
+	return "%s  %s" % [f.placa, Casos.descrever(f)]
 
 
 func _ao_passar_minuto(m: int) -> void:
@@ -524,8 +531,9 @@ func _ficha_do_genero(g: String) -> Dictionary:
 func _dizer(c: Dictionary, texto: String) -> void:
 	texto = _com_nome(texto)
 	if is_instance_valid(c.npc):
-		c.npc.falar(texto)
-	Interface.legenda("Condutor", texto)
+		c.npc.falar(texto) # já sai na legenda com o nome
+	else:
+		Interface.legenda("Condutor", texto)
 
 
 func _checar() -> void:
@@ -553,7 +561,7 @@ func _perguntar_motivo(c: Dictionary) -> String:
 		chaves.append(s)
 	opcoes.append({"texto": "Não fui com a cara"})
 	chaves.append("cara")
-	var i := await perguntar("Motivo da parada", "%s %s, placa %s. O que você anota no talão?" % [c.v.ficha.modelo.capitalize(), c.v.ficha.cor, c.v.ficha.placa], opcoes)
+	var i := await perguntar("Motivo da parada", "%s, placa %s. O que você anota no talão?" % [_descrever(c), c.v.ficha.placa], opcoes)
 	if morto:
 		return ""
 	var chave: String = chaves[clampi(i, 0, chaves.size() - 1)]
@@ -692,6 +700,11 @@ func _depois_da_abordagem(c: Dictionary, r: Dictionary, fatos: Dictionary, apura
 		fatos.detido = true
 		return "conduzir"
 	return ""
+
+
+func _descrever(c: Dictionary) -> String:
+	var d := Casos.descrever(c.v.ficha)
+	return d.left(1).to_upper() + d.substr(1)
 
 
 static func _com_nome(texto: String) -> String:
@@ -844,7 +857,7 @@ func _furou(c: Dictionary) -> void:
 	_cantar_pneu(c.v)
 	var placa: String = c.v.ficha.placa
 	var viatura := viatura_para_perseguir()
-	var i := await perguntar("Furou a blitz!", "%s %s, placa %s." % [c.v.ficha.modelo.capitalize(), c.v.ficha.cor, placa], [
+	var i := await perguntar("Furou a blitz!", "%s, placa %s." % [_descrever(c), placa], [
 		{"texto": "Transmitir a placa pelo rádio", "dica": "Outra equipe fecha o caminho."},
 		{"texto": "Perseguir com a viatura", "bloqueada": "" if viatura else "Nenhuma viatura por perto."},
 		{"texto": "Deixar ir"}], 7.0)
@@ -877,6 +890,7 @@ func viatura_para_perseguir() -> Node3D:
 
 ## A placa ficou na memória: quem não olhou, erra.
 func _transmitir_placa(c: Dictionary, placa: String) -> void:
+	var descricao := Casos.descrever(c.v.ficha)
 	var opcoes := [placa, _embaralhar(placa, 1), _embaralhar(placa, 2)]
 	opcoes.shuffle()
 	var i := await perguntar("COPOM na escuta", "Qual é a placa?", opcoes.map(func(p: String) -> Dictionary: return {"texto": p}), 9.0)
@@ -886,7 +900,7 @@ func _transmitir_placa(c: Dictionary, placa: String) -> void:
 		contas.sinais_ignorados += 1
 		return
 	var dita: String = opcoes[i]
-	Copom.transmitir(Jogo.nome_guerra, "COPOM, veículo furou a blitz, %s %s, placa %s, sentido %s." % [c.v.ficha.modelo if is_instance_valid(c.v) else "carro", c.v.ficha.cor if is_instance_valid(c.v) else "", Copom.fonetico(dita), Mundo.endereco_em(local(60, 0))])
+	Copom.transmitir(Jogo.nome_guerra, "COPOM, veículo furou a blitz, %s, placa %s, sentido %s." % [descricao, Copom.fonetico(dita), Mundo.endereco_em(local(60, 0))])
 	var quando := Relogio.minutos + randi_range(12, 28)
 	if dita == placa and randf() < 0.75:
 		contas.checados += 1

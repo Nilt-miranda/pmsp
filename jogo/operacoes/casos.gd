@@ -48,3 +48,11 @@ static func intervalo(hora: int) -> int:
 		22: return randi_range(3, 7)
 		23: return randi_range(3, 8)
 	return randi_range(6, 14)
+
+
+## "SUV cinza", "moto preta", "picape branca".
+static func descrever(ficha: Dictionary) -> String:
+	var cor: String = ficha.cor
+	if ficha.modelo in ["moto", "pickup", "van"] and cor.ends_with("o"):
+		cor = cor.trim_suffix("o") + "a"
+	return "%s %s" % [{"suv": "SUV", "pickup": "picape"}.get(ficha.modelo, ficha.modelo), cor]
