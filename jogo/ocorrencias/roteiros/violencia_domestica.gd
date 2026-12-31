@@ -62,8 +62,8 @@ func opcoes(quem: String) -> Array:
 				op(quem, "plano", "Combinar um lugar seguro para hoje e o 190", feito(quem, "direitos") and not existe("autor")),
 				op(quem, "fim", "Levar o caso ao distrito com ela em carro separado" if detido("autor")
 					else "Registrar e encerrar", feito(quem, "direitos") and (detido("autor") or not existe("autor"))),
-				op(quem, "embora", "Aceitar que está tudo bem e ir embora", not detido("autor") and existe("autor"),
-					"Ela respondeu na frente dele.")]
+				risco(op(quem, "embora", "Aceitar que está tudo bem e ir embora", not detido("autor") and existe("autor")),
+					"ela pode estar com medo de falar perto dele.")]
 		"vizinha":
 			return [op(quem, "ouvir", "Perguntar o que ela ouviu"),
 				op(quem, "sigilo", "Garantir que o nome dela não será dito a ele", feito(quem, "ouvir"))]
@@ -71,11 +71,13 @@ func opcoes(quem: String) -> Array:
 			var base: bool = feito("vitima", "ouvir") or feito("vizinha", "ouvir")
 			return [op(quem, "separar", "Pedir que ele acompanhe o colega até a viatura", not so),
 				op(quem, "ouvir", "Ouvir a versão dele", so),
-				op(quem, "conversem", "Sugerir que os dois se entendam", variacao() == "agressao" and not so),
+				risco(op(quem, "conversem", "Sugerir que os dois se entendam", variacao() == "agressao" and not so),
+					"trata agressão como briga de casal."),
 				op(quem, "abordar", "Fazer a abordagem completa", so and valido(atores[quem].no)),
 				op(quem, "prender", "Dar voz de prisão por agressão" if variacao() == "agressao"
 					else "Dar voz de prisão por descumprir a medida", so and base, "", true),
-				op(quem, "mandar", "Só mandar que vá embora", so and variacao() == "medida")]
+				risco(op(quem, "mandar", "Só mandar que vá embora", so and variacao() == "medida"),
+					"ele descumpriu ordem do juiz e pode voltar.")]
 	return []
 
 
@@ -90,7 +92,7 @@ func _op_discussao(quem: String) -> Array:
 	return [op(quem, "separar", "Pedir que ele acompanhe o colega até a viatura", not sep),
 		op(quem, "ouvir", "Ouvir a versão dele", sep),
 		op(quem, "folego", "Sugerir uma volta no quarteirão e o centro de apoio ao trabalhador", feito(quem, "ouvir")),
-		op(quem, "prender", "Dar voz de prisão por agressão", not ouvidos, "", true)]
+		risco(op(quem, "prender", "Dar voz de prisão por agressão", not ouvidos, "", true), "ninguém contou que houve agressão.")]
 
 
 func motivo_abordagem(quem: String) -> Dictionary:

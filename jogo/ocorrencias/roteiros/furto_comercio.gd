@@ -25,9 +25,9 @@ func montar() -> void:
 				"fala": "Passou voando por mim! Quase me derrubou."})
 			if atraso < 2:
 				pessoa("autor", "suspeito", ponto(48.0), {"genero": "m", "rotulo": "homem de mochila", "idade": 24,
-					"temperamento": "nervoso", "bo": ["Autor"], "itens": ["três garrafas de uísque furtadas", "documento"],
+					"temperamento": "nervoso", "procurado_na_rua": true, "bo": ["Autor"], "itens": ["três garrafas de uísque furtadas", "documento"],
 					"fala": "Que foi, senhor? Estou indo para casa."})
-			pessoa("parecido", "civil", ponto(-46.0), {"genero": "m", "rotulo": "homem de mochila", "idade": 26,
+			pessoa("parecido", "civil", ponto(-46.0), {"genero": "m", "rotulo": "homem de mochila", "idade": 26, "procurado_na_rua": true,
 				"itens": ["marmita", "uniforme de cozinha", "documento"], "fala": "Opa. Estou atrasado para o serviço, algum problema?"})
 		"engano":
 			pessoa("cliente", "civil", ponto(2.2), {"rotulo": "cliente", "temperamento": "nervoso",
@@ -59,21 +59,22 @@ func opcoes(quem: String) -> Array:
 				op(quem, "saude", "Perguntar se tem algum ferimento"),
 				op(quem, "rede", "Indicar o CRAS e a assistência do bairro", feito(quem, "ouvir")),
 				op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no)),
-				op(quem, "prender", "Dar voz de prisão por furto", feito("gerente", "ouvir"), "", true)]
+				op(quem, "prender", "Dar voz de prisão por furto", feito("gerente", "ouvir"),
+					"Leva ao distrito. Se o gerente aceitar a devolução, há outra saída.", true)]
 		"fugiu:gerente":
 			return [op(quem, "ouvir", "Pedir características e direção"),
 				op(quem, "camera", "Ver a câmera", feito(quem, "ouvir")),
-				op(quem, "fim", "Encerrar a busca e registrar", feito(quem, "ouvir"))]
+				op(quem, "fim", "Encerrar a busca e registrar", feito(quem, "ouvir"), "Só depois de procurar nas calçadas por perto.")]
 		"fugiu:cliente":
 			return [op(quem, "ouvir", "Perguntar o que viu")]
 		"fugiu:autor":
 			return [op(quem, "conversar", "Cumprimentar e perguntar de onde vem"),
 				op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no)),
-				op(quem, "mochila", "Pedir para ver a mochila", true, "", true)]
+				risco(op(quem, "mochila", "Pedir para ver a mochila", true, "", true), "a pessoa pode se assustar. Converse antes.", not feito(quem, "conversar"))]
 		"fugiu:parecido":
 			return [op(quem, "conversar", "Cumprimentar e perguntar de onde vem"),
-				op(quem, "mochila", "Pedir para ver a mochila"),
-				op(quem, "prender", "Dar voz de prisão por furto", true, "", true)]
+				risco(op(quem, "mochila", "Pedir para ver a mochila"), "a pessoa pode se assustar. Converse antes.", not feito(quem, "conversar")),
+				risco(op(quem, "prender", "Dar voz de prisão por furto", true, "", true), "mochila parecida não prova nada. Pode ser a pessoa errada.")]
 		"engano:gerente":
 			return [op(quem, "ouvir", "Perguntar o que viu de fato"),
 				op(quem, "camera", "Pedir para conferir o caixa e a câmera", feito(quem, "ouvir")),
@@ -83,7 +84,8 @@ func opcoes(quem: String) -> Array:
 			return [op(quem, "ouvir", "Ouvir a versão, longe da porta"),
 				op(quem, "recibo", "Perguntar se tem o recibo", feito(quem, "ouvir") and not nota.has("recibo")),
 				op(quem, "direito", "Explicar que pode registrar o constrangimento", nota.has("recibo")),
-				op(quem, "prender", "Dar voz de prisão por furto", not nota.has("recibo"), "", true)]
+				risco(op(quem, "prender", "Dar voz de prisão por furto", not nota.has("recibo"), "", true),
+					"ninguém conferiu o caixa nem o recibo.")]
 	return []
 
 
@@ -154,7 +156,8 @@ func _fugiu(quem: String, o: String) -> void:
 		"gerente:ouvir":
 			falar(quem, "Três garrafas de uísque. Homem novo, mochila preta, camiseta cinza. Foi andando pela calçada, não sei para que lado.")
 			marcar("comunicacao", 6, "Colheu as características com o gerente")
-			objetivo("Procure um homem novo de mochila nas calçadas próximas.", ponto(0.0))
+			pista = "Procure um homem novo de mochila nas calçadas próximas e converse antes de decidir."
+			objetivo(pista, ponto(0.0))
 		"gerente:camera":
 			nota.camera = true
 			falar(quem, "Olha: tênis vermelho e uma fita branca na mochila. Dá para ver bem.")
@@ -225,7 +228,7 @@ func _pessoa_errada(quem: String) -> void:
 	excesso("Deu voz de prisão sem conferir se era a pessoa certa")
 	var i := await perguntar(titulo(quem), atores[quem].fala, [
 		{"id": "voltar_atras", "texto": "Voltar atrás, pedir desculpa e liberar"},
-		{"id": "manter", "texto": "Manter a prisão e algemar"}])
+		{"id": "manter", "texto": "Manter a prisão e algemar", "dica": "Risco: não há prova. A nota despenca."}])
 	if i == 1:
 		deter(quem)
 		depois_de_deter(quem)

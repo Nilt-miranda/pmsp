@@ -46,6 +46,7 @@ func minuto(desde: int) -> void:
 		nota.lesao = true
 		marcar("tecnica", -15, "Demorou a separar os dois e um soco saiu")
 		falar("b", "Ai! Você me deu um soco! Vocês viram isso?")
+		objetivo("Saiu um soco. Separe os dois agora e veja o machucado.", ponto(0.0))
 	elif variacao() == "garrafada" and desde == 15 and existe("agressor") and atores.agressor.situacao == "normal" \
 			and not nota.has("contido"):
 		fugir("agressor")
@@ -60,7 +61,8 @@ func opcoes(quem: String) -> Array:
 	return [op(quem, "que_houve", "Perguntar o que aconteceu"),
 		op(quem, "quem", "Pedir características de quem brigou", feito(quem, "que_houve")),
 		op(quem, "prejuizo", "Perguntar se quer registrar o prejuízo", feito(quem, "que_houve")),
-		op(quem, "fim", "Orientar e encerrar", feito(quem, "que_houve"))]
+		op(quem, "fim", "Orientar e encerrar", feito(quem, "que_houve"),
+			"" if feito(quem, "quem") else "Faltam as características de quem brigou.")]
 
 
 func _op_amigos(quem: String) -> Array:
@@ -69,12 +71,14 @@ func _op_amigos(quem: String) -> Array:
 		return [op(quem, "viu", "Perguntar quem começou")]
 	var ouvidos := feito("a", "ouvir") and feito("b", "ouvir")
 	return [op(quem, "separar", "Ficar entre os dois e levar um para cada lado", not sep),
-		op(quem, "gritar", "Gritar para pararem", not sep),
+		risco(op(quem, "gritar", "Gritar para pararem", not sep), "pode esquentar ainda mais a briga."),
 		op(quem, "ouvir", "Ouvir a versão dele", sep),
 		op(quem, "acordo", "Propor que vá para casa", sep and ouvidos and not nota.has("acordo_" + quem), "", true),
 		op(quem, "socorro", "Olhar o machucado e chamar o SAMU", nota.has("lesao") and quem == "b" and not nota.has("samu")),
-		op(quem, "termo", "Levar os dois ao distrito", sep and (nota.has("lesao") or nota.recusas > 1)),
-		op(quem, "fim", "Ver os dois irem embora e encerrar", nota.has("acordo_a") and nota.has("acordo_b"))]
+		op(quem, "termo", "Levar os dois ao distrito", sep and (nota.has("lesao") or nota.recusas > 1),
+			"Para quando não há acordo ou alguém saiu machucado."),
+		risco(op(quem, "fim", "Ver os dois irem embora e encerrar", nota.has("acordo_a") and nota.has("acordo_b")),
+			"há um machucado sem socorro.", nota.has("lesao") and not nota.has("samu"))]
 
 
 func _op_garrafada(quem: String) -> Array:
@@ -83,7 +87,8 @@ func _op_garrafada(quem: String) -> Array:
 			return [op(quem, "socorro", "Estancar o corte e chamar o SAMU", not nota.has("samu")),
 				op(quem, "ouvir", "Perguntar quem fez isso"),
 				op(quem, "representar", "Explicar o direito de representar", feito(quem, "ouvir")),
-				op(quem, "fim", "Registrar o caso e encerrar", feito(quem, "ouvir") and (not existe("agressor") or detido("agressor")))]
+				risco(op(quem, "fim", "Registrar o caso e encerrar", feito(quem, "ouvir") and (not existe("agressor") or detido("agressor"))),
+					"o ferido ficou sem socorro.", not nota.has("samu"))]
 		"atendente":
 			return [op(quem, "viu", "Perguntar o que viu"),
 				op(quem, "camera", "Perguntar pela câmera", feito(quem, "viu"))]
@@ -91,7 +96,8 @@ func _op_garrafada(quem: String) -> Array:
 			return [op(quem, "acalmar", "Falar baixo e pedir que largue a garrafa", atraso == 0),
 				op(quem, "ouvir", "Ouvir a versão dele", feito(quem, "acalmar") or atraso > 0),
 				op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no)),
-				op(quem, "prender", "Dar voz de prisão por lesão corporal", true, "", true)]
+				risco(op(quem, "prender", "Dar voz de prisão por lesão corporal", true, "", true),
+					"ele está exaltado e pode reagir. Falar baixo antes ajuda.", atraso == 0 and not nota.has("contido") and not feito(quem, "acalmar"))]
 	return []
 
 

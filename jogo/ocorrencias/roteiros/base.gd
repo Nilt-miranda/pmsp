@@ -13,6 +13,9 @@ const NOMES_F := ["Adriana", "Beatriz", "Cristina", "Denise", "Eliane", "Fernand
 	"Juliana", "Lúcia", "Márcia", "Neide", "Patrícia", "Rosana", "Simone", "Tânia", "Vera", "Aline", "Sônia"]
 const SOBRENOMES := ["Almeida", "Barbosa", "Campos", "Dias", "Esteves", "Ferreira", "Gomes", "Lima", "Moraes",
 	"Nogueira", "Oliveira", "Pereira", "Ramos", "Santana", "Teixeira", "Vieira", "Tanaka", "Rossi", "Nakamura", "Haddad"]
+## Opções que fecham a ocorrência, da mais simples à mais pesada.
+const ENCERRAM := ["fim", "encerrar", "nada", "liberar", "fugiu", "termo", "conduzir", "prender"]
+const VOZ_ATE := 18.0 ## daqui para longe a pessoa não mostra legenda sozinha (populacao/npc.gd)
 const FORCAS := ["nenhuma", "algemas", "fisica", "disparo"]
 
 var dono: Node
@@ -33,7 +36,11 @@ var acabou := false
 ## Só para testes: Callable(titulo, opcoes) -> int responde no lugar da tela.
 var piloto := Callable()
 
+## O que procurar na rua, quando a vítima já descreveu o autor. Repetido no objetivo enquanto a busca valer.
+var pista := ""
+
 var _eixo := Vector3.RIGHT
+var _objetivo_novo := false
 
 
 func preparar(o_dono: Node, o_oc: Dictionary) -> void:
@@ -170,7 +177,7 @@ func coisa(id: String, rotulo: String, onde: Vector3, em: Node3D = null) -> Dict
 
 func _novo_ator(id: String, onde: Vector3, dados: Dictionary) -> Dictionary:
 	var a := {"id": id, "nome": "", "rotulo": dados.get("rotulo", ""), "ficha": {}, "no": null, "alca": null, "pos": onde,
-		"papel": "", "fala": dados.get("fala", ""), "feitos": {}, "situacao": "normal", "coisa": false, "bo": []}
+		"papel": "", "procurado_na_rua": dados.get("procurado_na_rua", false), "fala": dados.get("fala", ""), "feitos": {}, "situacao": "normal", "coisa": false, "bo": []}
 	atores[id] = a
 	return a
 
@@ -209,6 +216,14 @@ func op(quem: String, id: String, texto: String, cond := true, dica := "", repet
 	return {"id": id, "texto": texto, "dica": dica}
 
 
+## Marca a opção como arriscada: a dica avisa antes e o próximo passo nunca a sugere.
+func risco(o: Dictionary, dica: String, quando := true) -> Dictionary:
+	if quando and not o.is_empty():
+		o.dica = "Risco: " + dica
+		o.risco = true
+	return o
+
+
 func opcoes_de(quem: String) -> Array:
 	if acabou or not existe(quem):
 		return []
@@ -229,6 +244,7 @@ func conversar(quem: String) -> void:
 	if ocupado or acabou or not existe(quem) or Abordagem.em_andamento:
 		return
 	ocupado = true
+	var fez := false
 	var a: Dictionary = atores[quem]
 	if a.no and not a.coisa and Jogo.jogador:
 		a.no.olhar_para(Jogo.jogador.global_position)
@@ -246,10 +262,81 @@ func conversar(quem: String) -> void:
 			break
 		var antes: String = a.situacao
 		a.feitos[lista[i].id] = true
+		fez = true
+		_objetivo_novo = false
 		await _executar(quem, lista[i].id)
 		if direto or a.situacao != antes:
 			break
 	ocupado = false
+	if fez and not _objetivo_novo:
+		indicar()
+
+
+## Escreve no objetivo o próximo passo.
+func indicar() -> void:
+	if acabou:
+		return
+	var p := proximo_passo()
+	if not p.is_empty():
+		objetivo(p[0], p[1])
+
+
+## [texto, lugar ou null], ou [] quando não há o que sugerir. Primeiro o que falta fazer, depois a busca, por fim encerrar.
+## Não aponta quem está sendo procurado: achar a pessoa certa é do jogador.
+func proximo_passo() -> Array:
+	var falta: Array = []
+	var fecho: Array = []
+	var buscando := false
+	for id: String in atores:
+		if not existe(id) or detido(id):
+			continue
+		var a: Dictionary = atores[id]
+		match a.situacao:
+			"fugindo":
+				return ["%s está fugindo. Corra e segure." % a.nome, null]
+			"reagindo":
+				return ["%s partiu para cima. Contenha." % a.nome, null]
+			"contido":
+				return ["Algeme %s." % a.nome, _onde(id)]
+		if a.procurado_na_rua and a.feitos.is_empty():
+			buscando = true
+			continue
+		for o: Dictionary in opcoes_de(id):
+			if o.id == "abordar":
+				continue
+			var peso := ENCERRAM.find(o.id)
+			if peso >= 0:
+				peso += 100 if o.get("risco", false) else 0
+				if fecho.is_empty() or peso < fecho[0]:
+					fecho = [peso, id, o.texto]
+			elif not o.get("risco", false):
+				peso = _urgencia(id)
+				if falta.is_empty() or peso < falta[0]:
+					falta = [peso, id, o.texto]
+	if not falta.is_empty():
+		return ["Próximo passo: %s." % _passo(falta[1], falta[2]), _onde(falta[1])]
+	if buscando and pista != "":
+		return [pista + ("" if fecho.is_empty() else " Se não achar, volte e encerre."), ponto(0.0)]
+	if not fecho.is_empty():
+		return ["Já dá para decidir: %s." % _passo(fecho[1], fecho[2]), _onde(fecho[1])]
+	return []
+
+
+func _passo(quem: String, texto: String) -> String:
+	var t := texto.trim_suffix(".")
+	return t if atores[quem].coisa else "%s. %s" % [titulo(quem), t]
+
+
+## O lugar e o carro vêm primeiro (sinalizar, placa), depois a vítima, os outros e, por último, o suspeito.
+func _urgencia(quem: String) -> int:
+	if atores[quem].coisa:
+		return 0
+	return {"vitima": 1, "suspeito": 3}.get(papel(quem), 2)
+
+
+func _onde(quem: String) -> Vector3:
+	var a: Dictionary = atores[quem]
+	return a.no.global_position if valido(a.no) else a.pos
 
 
 func _executar(quem: String, o: String) -> void:
@@ -289,10 +376,18 @@ func falar(quem: String, texto: String) -> void:
 	a.fala = texto
 	anotar("%s: “%s”" % [titulo(quem), texto])
 	var segundos := clampf(texto.length() / 16.0, 3.0, 9.0)
-	if valido(a.no) and not a.coisa:
-		a.no.falar(texto, segundos)
-	if not ocupado:
+	if a.coisa or not valido(a.no) or a.no.estado in ["caido", "morto"] or Jogo.jogador == null \
+			or Jogo.jogador.global_position.distance_to(a.no.global_position) >= VOZ_ATE:
 		Interface.legenda(titulo(quem), texto, segundos)
+		return
+	# De perto, a legenda sai pela própria pessoa, uma vez só, com nome e papel: "Tânia Teixeira, solicitante".
+	var antes: Variant = a.no.ficha.get("rotulo")
+	a.no.ficha.rotulo = titulo(quem)
+	a.no.falar(texto, segundos)
+	if antes == null:
+		a.no.ficha.erase("rotulo")
+	else:
+		a.no.ficha.rotulo = antes
 
 
 func animar(quem: String, anim: String) -> void:
@@ -307,6 +402,7 @@ func andar_ate(quem: String, onde: Vector3, correndo := false) -> void:
 
 func objetivo(texto: String, onde: Variant = null) -> void:
 	if not acabou:
+		_objetivo_novo = true
 		Interface.definir_objetivo(texto, onde)
 
 
@@ -465,7 +561,10 @@ func receber_abordagem(quem: String, r: Dictionary) -> void:
 		"luta":
 			fatos_forca("fisica")
 			atores[quem].situacao = "contido"
+	_objetivo_novo = false
 	ao_abordado(quem, r)
+	if not ocupado and not _objetivo_novo:
+		indicar()
 
 
 ## Voz de prisão a quem já está à frente, sem a abordagem completa. Devolve true se ficou detido.
@@ -529,6 +628,8 @@ func fugir(quem: String) -> void:
 	aviso("%s está fugindo." % a.nome, "ruim")
 	if valido(a.no):
 		a.no.fugir_de(Jogo.jogador.global_position)
+	if not ocupado:
+		indicar()
 
 
 func reagir(quem: String) -> void:
@@ -538,6 +639,8 @@ func reagir(quem: String) -> void:
 	atores[quem].alca.texto = "Conter " + nome(quem)
 	if valido(atores[quem].no):
 		atores[quem].no.agredir(Jogo.jogador)
+	if not ocupado:
+		indicar()
 
 
 ## A pessoa some da história sem ter sido detida.
@@ -600,6 +703,7 @@ func vigiar() -> void:
 			# Caiu, se rendeu ou desistiu da briga.
 			a.situacao = "contido"
 			a.alca.texto = "Algemar " + a.nome
+			indicar()
 
 
 func pessoa_ferida(no: Node, autor: Node, ctx: Dictionary) -> void:

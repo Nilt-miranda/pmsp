@@ -4,9 +4,9 @@ extends "res://interface/folha.gd"
 signal assinado(respostas: Dictionary)
 signal guardado(respostas: Dictionary)
 
-const LARGURA := 1640.0
-const COLUNA_ROTULO := 210.0
-const LARGURA_CADERNETA := 470.0
+const LARGURA := 1780.0
+const COLUNA_ROTULO := 200.0
+const LARGURA_CADERNETA := 450.0
 
 var _campos: Array
 var _marcas := {} ## id do campo -> [CheckBox]
@@ -17,7 +17,7 @@ var _botao: Button
 ## cabecalho: {"numero", "local", "quando", "viatura", "pendencias": [ids], "avisos": [String], "respostas": {},
 ## "caderneta": Bo.caderneta(), "falas": [{"h", "t"}]}
 func _init(campos: Array, cabecalho: Dictionary) -> void:
-	super("Boletim de ocorrência", "Polícia Militar do Estado de São Paulo · 57º BPM/M", LARGURA, 860.0)
+	super("Boletim de ocorrência", "Polícia Militar do Estado de São Paulo · 57º BPM/M", LARGURA, 980.0)
 	_campos = campos
 	_por_caderneta(cabecalho.get("caderneta", []), cabecalho.get("falas", []), cabecalho.get("pendencias", []))
 	var topo := Estilo.fileira(26)
@@ -53,6 +53,9 @@ func _por_caderneta(notas: Array, falas: Array, pendencias: Array) -> void:
 	pai.move_child(lado, rolagem.get_index())
 	rolagem.reparent(lado, false)
 	rolagem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# O foco inicial fica na folha: amarelo em cima da primeira opção parecia resposta.
+	rolagem.focus_mode = Control.FOCUS_ALL
+	rolagem.ready.connect(rolagem.grab_focus, CONNECT_ONE_SHOT)
 	var folha_nota := Estilo.moldura("Talao")
 	folha_nota.custom_minimum_size.x = LARGURA_CADERNETA
 	folha_nota.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -65,7 +68,7 @@ func _por_caderneta(notas: Array, falas: Array, pendencias: Array) -> void:
 	r.add_child(v)
 	v.add_child(Estilo.texto("Sua caderneta", "Subtitulo"))
 	for n: Dictionary in notas:
-		v.add_child(Estilo.texto("• " + _maiuscula(n.t), "Alerta" if pendencias.has(n.campo) else "", true))
+		v.add_child(Estilo.texto("%s: %s" % [n.rotulo, n.t], "Alerta" if pendencias.has(n.campo) else "", true))
 	if not falas.is_empty():
 		v.add_child(Estilo.linha())
 		v.add_child(Estilo.texto("O que ouvi", "Forte"))
@@ -88,10 +91,12 @@ func _linha(c: Dictionary, valor: Variant, pendente: bool) -> void:
 	else:
 		caixa = HFlowContainer.new()
 		caixa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		caixa.add_theme_constant_override("h_separation", 26)
+		caixa.add_theme_constant_override("h_separation", 16)
 		caixa.add_theme_constant_override("v_separation", 2)
 	f.add_child(caixa)
 	corpo.add_child(f)
+	if c.tipo == "varios":
+		corpo.add_child(Estilo.texto("Marque só o que você recolheu. Se não recolheu nada, deixe em branco.", "Nota", true))
 	var grupo := ButtonGroup.new() if c.tipo == "um" else null
 	var marcadas: Array = valor if valor is Array else [valor]
 	_marcas[c.id] = []
@@ -127,25 +132,26 @@ func respostas() -> Dictionary:
 	return r
 
 
-func _faltando() -> int:
+## Rótulos dos campos ainda em branco.
+func _faltando() -> PackedStringArray:
 	var r := respostas()
-	var n := 0
+	var l := PackedStringArray()
 	for c in _campos:
 		if c.tipo == "um" and int(r[c.id]) < 0:
-			n += 1
-	return n
+			l.append(c.rotulo)
+	return l
 
 
 func _conferir() -> void:
 	if _botao == null:
 		return
-	var n := _faltando()
-	_botao.disabled = n > 0
-	_aviso.text = "Você responde pelo que assina." if n == 0 else "Falta preencher %d %s." % [n, "campo" if n == 1 else "campos"]
+	var falta := _faltando()
+	_botao.disabled = not falta.is_empty()
+	_aviso.text = "Você responde pelo que assina." if falta.is_empty() else "Falta preencher: %s." % ", ".join(falta)
 
 
 func _assinar() -> void:
-	if _faltando() == 0:
+	if _faltando().is_empty():
 		assinado.emit(respostas())
 
 

@@ -32,6 +32,20 @@ func teste_bo() -> void:
 			igual(Bo.avaliar(campos, torto).erros, [c.id], "campo em branco: " + c.id)
 
 
+## Toda combinação de chegada, força, providência e objetos tem resposta escrita na caderneta.
+func teste_caderneta_responde_tudo() -> void:
+	for tipo in Ocorrencias.TIPOS:
+		var natureza: String = Ocorrencias.TIPOS[tipo].natureza
+		for chegada in Bo.CHEGADAS:
+			for forca in Bo.FORCAS:
+				for prov in Bo.PROVIDENCIAS:
+					for objetos in [[], ["celular da vítima", "faca"]]:
+						var oc := {"natureza": natureza, "dados": {"semente": 9, "fatos": {"natureza": "ameaça", "alternativas": [natureza, "dano"],
+							"chegada": chegada, "envolvidos": [{"nome": "Ana", "papeis": ["Parte envolvida", "Vítima"]}, {"nome": "Beto", "papeis": ["Autor"]}],
+							"objetos": objetos, "iscas": ["revólver"], "forca": forca, "providencia": prov, "historico": "Tudo resolvido.", "exagero": "Mentira."}}}
+						ler_caderneta(Bo.montar(oc), Bo.caderneta(oc), "%s %s %s %s" % [tipo, chegada, forca, prov])
+
+
 func teste_conducao_e_delegacia() -> void:
 	await _partida()
 	# Condução inteira: viatura, delegacia, balcão de presos, folha do BO.

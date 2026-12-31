@@ -24,7 +24,8 @@ static func montar(oc: Dictionary, disparos: int = 0) -> Array:
 	var campos: Array = []
 
 	var naturezas: Array = [f.natureza]
-	for n in [oc.natureza] + Array(f.alternativas):
+	# O nome que o COPOM deu ("furto em comércio") não entra: ao lado de "furto" só confundiria.
+	for n in f.alternativas:
 		if not naturezas.has(n) and naturezas.size() < 4:
 			naturezas.append(n)
 	campos.append(_um("natureza", "Natureza", _embaralhar(naturezas, rng), [f.natureza], [], "A natureza não corresponde ao fato."))
@@ -63,29 +64,28 @@ static func montar(oc: Dictionary, disparos: int = 0) -> Array:
 	return campos
 
 
-## O que o policial anotou, em linguagem de gente: [{"campo": id do campo do BO ou "", "t": texto}]. Tudo o que o BO
-## pede está aqui; o jogador lê e marca.
+## O que o policial anotou, em linguagem de gente: [{"campo": id do campo do BO, "rotulo", "t": texto}], na ordem da folha.
+## Tudo o que o BO pede está aqui, com as mesmas palavras das opções; o jogador lê e marca.
 static func caderneta(oc: Dictionary, disparos: int = 0) -> Array:
 	var f: Dictionary = oc.dados.fatos
 	var l: Array = []
-	if f.natureza == oc.natureza:
-		l.append({"campo": "natureza", "t": "Era mesmo o que o COPOM passou: %s." % f.natureza})
-	else:
-		l.append({"campo": "natureza", "t": "O COPOM passou %s, mas no local era %s." % [oc.natureza, f.natureza]})
-	l.append({"campo": "chegada", "t": {"andamento": "Quando cheguei ainda estava acontecendo.", "controlada": "Quando cheguei já tinha acabado e as pessoas estavam lá.",
-		"fugiu": "Quando cheguei, quem fez já tinha ido embora.", "nada": "Cheguei e não havia nada acontecendo."}[f.chegada]})
+	_nota(l, "natureza", "Natureza", f.natureza + (", e não %s como o COPOM passou" % oc.natureza
+		if oc.natureza != f.natureza and Array(f.alternativas).has(oc.natureza) else ""))
+	_nota(l, "chegada", "Ao chegar", _minuscula(CHEGADAS[f.chegada]))
 	for i in f.envolvidos.size():
-		l.append({"campo": "envolvido_%d" % i, "t": "%s: %s." % [f.envolvidos[i].nome, str(f.envolvidos[i].papeis[0]).to_lower()]})
-	if f.objetos.is_empty():
-		if not f.iscas.is_empty():
-			l.append({"campo": "objetos", "t": "Não recolhi nada."})
-	else:
-		l.append({"campo": "objetos", "t": "Recolhi: %s. Mais nada." % ", ".join(PackedStringArray(f.objetos))})
-	l.append({"campo": "forca", "t": {"nenhuma": "Não precisei usar a força.", "algemas": "Só algemei.", "fisica": "Tive de usar força física.",
-		"disparo": "Houve disparo."}["disparo" if disparos > 0 else f.forca]})
-	l.append({"campo": "providencia", "t": "No fim: %s." % _minuscula(PROVIDENCIAS[f.providencia])})
-	l.append({"campo": "historico", "t": f.historico})
+		_nota(l, "envolvido_%d" % i, f.envolvidos[i].nome, _minuscula(f.envolvidos[i].papeis[0]))
+	if not f.objetos.is_empty():
+		_nota(l, "objetos", "Objetos", "recolhi %s. Mais nada" % ", ".join(PackedStringArray(f.objetos)))
+	elif not f.iscas.is_empty():
+		_nota(l, "objetos", "Objetos", "não recolhi nada. Deixar em branco")
+	_nota(l, "forca", "Uso da força", _minuscula(FORCAS["disparo" if disparos > 0 else f.forca]))
+	_nota(l, "providencia", "Providência", _minuscula(PROVIDENCIAS[f.providencia]))
+	_nota(l, "historico", "Histórico", f.historico)
 	return l
+
+
+static func _nota(l: Array, campo: String, rotulo: String, t: String) -> void:
+	l.append({"campo": campo, "rotulo": rotulo, "t": t.trim_suffix(".") + "."})
 
 
 static func _minuscula(t: String) -> String:

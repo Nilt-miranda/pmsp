@@ -27,10 +27,10 @@ func montar() -> void:
 			pessoa("jornaleiro", "testemunha", ponto(-6.0), {"rotulo": "jornaleiro", "genero": "m", "bo": ["Testemunha"],
 				"fala": "Eu vi tudo daqui da banca."})
 			if atraso < 2:
-				pessoa("autor", "suspeito", ponto(52.0), {"genero": "m", "rotulo": "homem de boné", "temperamento": "nervoso",
+				pessoa("autor", "suspeito", ponto(52.0), {"genero": "m", "rotulo": "homem de boné", "temperamento": "nervoso", "procurado_na_rua": true,
 					"armado": "faca", "cooperacao": 45.0, "itens": ["celular da vítima"], "bo": ["Autor"],
 					"fala": "Eu? Estou esperando minha mulher."})
-			pessoa("parecido", "civil", ponto(-50.0), {"genero": "m", "rotulo": "homem de boné", "itens": ["celular próprio", "documento"],
+			pessoa("parecido", "civil", ponto(-50.0), {"genero": "m", "rotulo": "homem de boné", "procurado_na_rua": true, "itens": ["celular próprio", "documento"],
 				"fala": "Opa. Aconteceu alguma coisa na rua?"})
 		"divida":
 			pessoa("vitima", "vitima", ponto(0.0), {"genero": "f", "rotulo": "solicitante", "temperamento": "nervoso",
@@ -62,8 +62,8 @@ func opcoes(quem: String) -> Array:
 			var largou: bool = nota.has("largou")
 			return [op(quem, "verbalizar", "Recuar e verbalizar: \"Polícia! Larga a faca!\"", not largou,
 					"Mantém distância e dá chance de rendição."),
-				op(quem, "saida", "Mostrar que há saída: \"Ninguém se machucou ainda\"", nota.has("verbalizou") and not largou),
-				op(quem, "correr", "Avançar sobre ele", not largou, "Rápido, com a vítima no meio.", true),
+				op(quem, "saida", "Mostrar que há saída: \"Ninguém se machucou ainda\"", nota.has("verbalizou") and not largou, "Pode repetir até ele largar.", true),
+				risco(op(quem, "correr", "Avançar sobre ele", not largou, "", true), "a vítima está no meio e ele tem uma faca."),
 				op(quem, "abordar", "Fazer a abordagem completa", largou and valido(atores[quem].no)),
 				op(quem, "prender", "Algemar e dar voz de prisão", largou, "", true)]
 		"flagrante:vitima":
@@ -76,17 +76,18 @@ func opcoes(quem: String) -> Array:
 				op(quem, "descrever", "Pedir que descreva o autor, sem sugerir nada"),
 				op(quem, "bloquear", "Ajudar a bloquear o aparelho", feito(quem, "descrever")),
 				op(quem, "reconhecer", "Conferir se o celular achado é o da vítima", detido("autor")),
-				op(quem, "fim", "Encerrar a busca e registrar", feito(quem, "descrever") and not detido("autor"))]
+				op(quem, "fim", "Encerrar a busca e registrar", feito(quem, "descrever") and not detido("autor"),
+					"Só depois de procurar nas calçadas por perto.")]
 		"saiu:jornaleiro":
 			return [op(quem, "ouvir", "Perguntar o que viu")]
 		"saiu:autor":
 			return [op(quem, "conversar", "Perguntar há quanto tempo está ali"),
 				op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no)),
-				op(quem, "celular", "Ligar para o número da vítima e ouvir", feito("vitima", "descrever"))]
+				op(quem, "celular", "Ligar para o número da vítima e ouvir", feito("vitima", "descrever"), "Confirma sem revistar. Se tocar, ele pode correr.")]
 		"saiu:parecido":
 			return [op(quem, "conversar", "Perguntar há quanto tempo está ali"),
-				op(quem, "celular", "Ligar para o número da vítima e ouvir", feito("vitima", "descrever")),
-				op(quem, "prender", "Dar voz de prisão por roubo", true, "", true)]
+				op(quem, "celular", "Ligar para o número da vítima e ouvir", feito("vitima", "descrever"), "Confirma sem revistar. Se tocar, ele pode correr."),
+				risco(op(quem, "prender", "Dar voz de prisão por roubo", true, "", true), "boné parecido não prova nada. Pode ser a pessoa errada.")]
 		"divida:vitima":
 			return [op(quem, "ouvir", "Perguntar como foi, em separado"),
 				op(quem, "conhece", "Perguntar se conhece o homem", feito(quem, "ouvir")),
@@ -97,7 +98,7 @@ func opcoes(quem: String) -> Array:
 			return [op(quem, "ouvir", "Ouvir a versão dele"),
 				op(quem, "devolver", "Explicar que cobrar à força também é crime", _dois_ouvidos() and not nota.has("acordo")),
 				op(quem, "conduzir", "Levar o caso ao distrito", nota.has("recusou") and not nota.has("acordo")),
-				op(quem, "prender", "Dar voz de prisão por roubo", not _dois_ouvidos(), "", true)]
+				risco(op(quem, "prender", "Dar voz de prisão por roubo", not _dois_ouvidos(), "", true), "você ainda não ouviu os dois lados.")]
 	return []
 
 
@@ -186,7 +187,8 @@ func _saiu(quem: String, o: String) -> void:
 		"vitima:descrever":
 			falar(quem, "Boné escuro, magro, uma tatuagem de âncora na mão. Foi andando pela calçada, nem correu.")
 			marcar("tecnica", 10, "Pediu a descrição sem induzir")
-			objetivo("Procure um homem de boné por perto. A tatuagem na mão confirma.", ponto(0.0))
+			pista = "Procure um homem de boné por perto. A tatuagem na mão confirma."
+			objetivo(pista, ponto(0.0))
 		"vitima:bloquear":
 			falar(quem, "Bloqueado. Nem tinha pensado nisso, tem o banco aí dentro.")
 			marcar("comunicacao", 8, "Ajudou a vítima a bloquear o aparelho")
@@ -222,7 +224,7 @@ func _saiu(quem: String, o: String) -> void:
 			excesso("Deu voz de prisão só pelo boné")
 			var i := await perguntar(titulo(quem), atores[quem].fala, [
 				{"id": "voltar_atras", "texto": "Voltar atrás, pedir desculpa e liberar"},
-				{"id": "manter", "texto": "Manter a prisão e algemar"}])
+				{"id": "manter", "texto": "Manter a prisão e algemar", "dica": "Risco: não há prova. A nota despenca."}])
 			if i == 1:
 				deter(quem)
 				depois_de_deter(quem)

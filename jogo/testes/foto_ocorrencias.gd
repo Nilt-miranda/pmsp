@@ -1,9 +1,10 @@
 extends Node
-## foto ... partida=1 codigo=res://testes/foto_ocorrencias.gd tipo=furto_comercio variacao=contido tela=cena|bo|nota|talao
+## foto ... partida=1 codigo=res://testes/foto_ocorrencias.gd tipo=furto_comercio variacao=contido tela=cena|conversa|bo|devolvido|nota|talao
+## conversa: quem=<id do ator> feitos=<ator:opção,...> ; bo e devolvido: rolar=1 mostra o fim da folha
 
 
 func preparar(_raiz: Node) -> void:
-	var a := {"tipo": "perturbacao", "variacao": "", "tela": "cena"}
+	var a := {"tipo": "perturbacao", "variacao": "", "tela": "cena", "quem": "", "feitos": "", "rolar": ""}
 	for s in OS.get_cmdline_user_args():
 		if s.contains("="):
 			a[s.get_slice("=", 0)] = s.substr(s.find("=") + 1)
@@ -26,6 +27,15 @@ func preparar(_raiz: Node) -> void:
 		Interface.abrir_celular("ocorrencia")
 		return
 	var rot: RefCounted = Ocorrencias.roteiro
+	if a.tela == "conversa":
+		for par: String in a.feitos.split(",", false):
+			await rot.escolheu(par.get_slice(":", 0), par.get_slice(":", 1))
+			rot.atores[par.get_slice(":", 0)].feitos[par.get_slice(":", 1)] = true
+		rot.indicar()
+		Interface.responder_teste = Callable()
+		rot.atores[a.quem].alca.interagir(Jogo.jogador)
+		await _quadros(60)
+		return
 	for i in 40:
 		if Ocorrencias.roteiro == null:
 			break
@@ -37,8 +47,16 @@ func preparar(_raiz: Node) -> void:
 	if Ocorrencias.conducao != null:
 		Ocorrencias.conducao.entregar()
 	Interface.responder_teste = Callable()
-	if a.tela == "bo":
+	if a.tela in ["bo", "devolvido"]:
 		Ocorrencias.abrir_bo()
+		if a.tela == "devolvido":
+			var torto: Dictionary = Ocorrencias.Bo.respostas_certas(Ocorrencias._campos)
+			torto.chegada = (int(torto.chegada) + 1) % 4
+			Ocorrencias._ao_assinar(torto)
+		await _quadros(20)
+		if a.rolar != "":
+			var rolagem: ScrollContainer = Ocorrencias._tela.corpo.get_parent().get_parent()
+			rolagem.scroll_vertical = 9999
 	else:
 		Ocorrencias.assinar_bo()
 	await _quadros(60)

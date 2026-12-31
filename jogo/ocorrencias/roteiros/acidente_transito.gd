@@ -75,31 +75,35 @@ func opcoes(quem: String) -> Array:
 				op(quem, "ferido", "Perguntar se alguém se machucou", not feito("a", "ferido") and not feito("b", "ferido")),
 				op(quem, "ouvir", "Ouvir a versão, sem dar razão a ninguém"),
 				op(quem, "marcas", "Mostrar as marcas de freada e do vidro no chão", ouvidos and not feito("a", "marcas") and not feito("b", "marcas")),
-				op(quem, "culpar", "Dizer na hora quem está errado", ouvidos),
-				op(quem, "fim", "Tirar os carros da via, trocar os dados e encerrar", ouvidos)]
+				risco(op(quem, "culpar", "Dizer na hora quem está errado", ouvidos), "isso cabe à perícia e reacende a discussão."),
+				_fim_na_via(op(quem, "fim", "Tirar os carros da via, trocar os dados e encerrar", ouvidos))]
 		"moto:vitima":
 			return [op(quem, "imovel", "Pedir que não se mexa e ficar ao lado"),
 				op(quem, "socorro", "Chamar o SAMU", not nota.has("samu")),
-				op(quem, "capacete", "Tirar o capacete e ajudar a levantar", not feito(quem, "imovel")),
+				risco(op(quem, "capacete", "Tirar o capacete e ajudar a levantar", not feito(quem, "imovel")), "mexer no ferido pode piorar a lesão."),
 				op(quem, "familia", "Avisar alguém por telefone", nota.has("samu")),
 				op(quem, "ouvir", "Perguntar como foi", feito(quem, "imovel") or nota.has("samu"))]
 		"moto:a":
 			return [op(quem, "ouvir", "Ouvir a versão do motorista"),
 				op(quem, "bafometro", "Oferecer o teste do bafômetro", feito(quem, "ouvir")),
-				op(quem, "fim", "Preservar o local, registrar e encerrar", feito(quem, "ouvir")
-					and (nota.has("samu") or not existe("vitima")))]
+				_fim_na_via(op(quem, "fim", "Preservar o local, registrar e encerrar", feito(quem, "ouvir")
+					and (nota.has("samu") or not existe("vitima"))))]
 		"bebida:b":
 			return [op(quem, "ouvir", "Perguntar o que viu"),
 				op(quem, "acalmar", "Pedir que espere na calçada", feito(quem, "ouvir")),
-				op(quem, "fim", "Registrar e encerrar", feito(quem, "ouvir") and (not existe("a") or detido("a")))]
+				_fim_na_via(op(quem, "fim", "Registrar e encerrar", feito(quem, "ouvir") and (not existe("a") or detido("a"))))]
 		"bebida:a":
 			return [op(quem, "chave", "Pedir a chave do carro"),
 				op(quem, "ouvir", "Ouvir a versão dele"),
 				op(quem, "bafometro", "Oferecer o teste do bafômetro", feito(quem, "chave") or feito(quem, "ouvir")),
 				op(quem, "sinais", "Anotar os sinais: fala, olhos, equilíbrio", nota.has("recusou")),
 				op(quem, "prender", "Dar voz de prisão por embriaguez ao volante", nota.has("positivo") or feito(quem, "sinais"), "", true),
-				op(quem, "acordo", "Deixar os dois acertarem o conserto", feito("b", "ouvir"))]
+				risco(op(quem, "acordo", "Deixar os dois acertarem o conserto", feito("b", "ouvir")), "ele bebeu e vai voltar a dirigir.")]
 	return []
+
+
+func _fim_na_via(o: Dictionary) -> Dictionary:
+	return risco(o, "a via está sem sinalização.", not feito("via", "sinalizar"))
 
 
 func motivo_abordagem(quem: String) -> Dictionary:

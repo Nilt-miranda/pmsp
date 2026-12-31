@@ -50,7 +50,7 @@ func opcoes(quem: String) -> Array:
 				op(quem, "nada", "Informar que nada foi constatado", feito(quem, "escutar"))]
 		"morador":
 			return [op(quem, "perguntar", "Perguntar pela festa"),
-				op(quem, "orientar", "Orientar sobre o horário e encerrar", feito(quem, "perguntar"))]
+				op(quem, "fim", "Orientar sobre o horário e encerrar", feito(quem, "perguntar"))]
 		"vizinha":
 			return [op(quem, "separar", "Pedir que ela espere ali do lado", briga),
 				op(quem, "ouvir", "Ouvir a reclamação", not briga),
@@ -61,10 +61,13 @@ func opcoes(quem: String) -> Array:
 			return [op(quem, "separar", "Entrar no meio e pedir calma aos dois", briga),
 				op(quem, "calma", "Explicar a reclamação e pedir para baixar", livre),
 				op(quem, "lei", "Explicar a lei e o que acontece se continuar", livre and nota.recusas > 0),
-				op(quem, "ordem", "\"Desliga agora ou vai preso\"", livre, "Corta a conversa."),
-				op(quem, "termo", "Registrar termo e recolher o equipamento", livre and nota.recusas > 1),
+				risco(op(quem, "ordem", "\"Desliga agora ou vai preso\"", livre), "ameaça logo de cara costuma irritar e tira pontos."),
+				op(quem, "termo", "Registrar termo e recolher o equipamento", livre and nota.recusas > 1,
+					"Para quando a conversa não resolveu."),
 				op(quem, "dirigir", "Perguntar quem vai levar o carro", variacao() == "paredao" and nota.get("baixou", false)),
-				op(quem, "encerrar", "Conferir da calçada e encerrar", nota.get("baixou", false))]
+				risco(op(quem, "encerrar", "Conferir da calçada e encerrar", nota.get("baixou", false),
+					"" if feito("vizinha", "ouvir") else "Quem ligou ainda não foi ouvida."),
+					"ele bebeu e ninguém perguntou quem vai dirigir.", variacao() == "paredao" and not feito(quem, "dirigir"))]
 		"amiga":
 			return [op(quem, "chave", "Pedir que ela leve o carro", feito("responsavel", "dirigir"))]
 	return []
@@ -88,7 +91,7 @@ func escolheu(quem: String, o: String) -> void:
 			else:
 				falar(quem, "Festa? Aqui não. O som era do carro que passou anunciando a pizzaria. Ou alguém passou trote.")
 			marcar("comunicacao", 10, "Ouviu o morador com educação")
-		"morador:orientar":
+		"morador:fim":
 			concluir(90, "Som já desligado. Morador orientado sobre o horário de silêncio.", "nada", {"chegada": "nada",
 				"exagero": "Festa com som excessivo, encerrada por ordem da equipe."})
 		"vizinha:separar", "responsavel:separar":

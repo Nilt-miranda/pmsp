@@ -134,6 +134,8 @@ func _jogar_cena(quem: String) -> bool:
 			await quadros(30)
 			Relogio.avancar(1)
 			continue
+		var passo_dito: Array = rot.proximo_passo()
+		conferir(not passo_dito.is_empty() and passo_dito[0] != "", quem + ": ficou sem próximo passo")
 		uteis.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		var id: String = uteis[0][1] if _modo == "completo" else uteis[_rng.randi() % uteis.size()][1]
 		var a: Dictionary = rot.atores[id]
@@ -151,12 +153,46 @@ func _terminar(quem: String) -> void:
 	if Ocorrencias.conducao != null:
 		Ocorrencias.conducao.entregar()
 	igual(Ocorrencias.ativa.get("dados", {}).get("fase", ""), "bo", quem + ": fase depois da cena")
-	Ocorrencias.assinar_bo()
+	Ocorrencias.assinar_bo(_pela_caderneta(quem))
 	await quadros(2)
 	conferir(Ocorrencias.ativa.is_empty(), quem + ": continua ativa")
 	var r: Dictionary = _ultimo.get("r", {})
 	conferir(r.has("nota") and r.get("explicacao", "") != "" and r.get("bo", "") == "ok", "%s: resultado estranho %s" % [quem, r])
 	conferir(_da_ocorrencia() == 0, "%s: sobraram %d pessoas da cena" % [quem, _da_ocorrencia()])
+
+
+## Preenche o BO como o jogador: só lê a caderneta e marca a opção que está escrita lá.
+func _pela_caderneta(quem: String) -> Dictionary:
+	var oc: Dictionary = Ocorrencias.ativa
+	var r := ler_caderneta(Bo.montar(oc, Ocorrencias._disparos()), Bo.caderneta(oc, Ocorrencias._disparos()), quem)
+	conferir(not r.is_empty(), quem + ": BO sem campos")
+	return r
+
+
+func ler_caderneta(campos: Array, notas: Array, quem: String) -> Dictionary:
+	var r := {}
+	for c in campos:
+		var minhas := notas.filter(func(n: Dictionary) -> bool: return n.campo == c.id)
+		igual(minhas.size(), 1, "%s: anotações para %s" % [quem, c.id])
+		if minhas.size() != 1:
+			continue
+		var t: String = minhas[0].t.to_lower()
+		var achadas: Array = []
+		for i in c.opcoes.size():
+			var o: String = c.opcoes[i].trim_suffix(".").to_lower()
+			if c.tipo == "varios":
+				if t.contains(o):
+					achadas.append(i)
+			elif t.trim_suffix(".") == o or t.begins_with(o + ","):
+				achadas.append(i)
+		if c.tipo == "varios":
+			r[c.id] = achadas
+		else:
+			igual(achadas.size(), 1, "%s: %s tem uma resposta só em '%s' %s" % [quem, c.id, t, c.opcoes])
+			r[c.id] = achadas[0] if not achadas.is_empty() else -1
+	var v := Bo.avaliar(campos, r)
+	igual(v.situacao, "ok", "%s: BO preenchido pela caderneta, erros %s" % [quem, v.erros])
+	return r
 
 
 ## Sai do hospital e volta ao serviço.

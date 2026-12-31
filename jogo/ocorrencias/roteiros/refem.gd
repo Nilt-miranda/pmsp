@@ -41,14 +41,25 @@ func opcoes(quem: String) -> Array:
 			return [op(quem, "ouvir", "Perguntar quantos são e o que ele quer", not depois),
 				op(quem, "nome", "Perguntar se alguém sabe o nome dele", feito(quem, "ouvir") and not depois),
 				op(quem, "camera", "Pedir a gravação da loja", depois),
-				op(quem, "fim", "Preservar o local e encerrar", depois and _resolvido())]
+				_fim(op(quem, "fim", "Preservar o local e encerrar", depois and _resolvido()))]
 		"refem":
 			return [op(quem, "acolher", "Ficar junto e perguntar se houve ferimento", depois),
 				op(quem, "socorro", "Chamar o SAMU", depois and not nota.has("samu")),
-				op(quem, "fim", "Preservar o local e encerrar", depois and feito(quem, "acolher") and _resolvido())]
+				_fim(op(quem, "fim", "Preservar o local e encerrar", depois and feito(quem, "acolher") and _resolvido()))]
 		"autor":
 			return [op(quem, "socorro_autor", "Chamar socorro para ele", atores.autor.situacao == "ferido" and not nota.has("samu"))]
 	return []
+
+
+func _fim(o: Dictionary) -> Dictionary:
+	return risco(o, "há um ferido sem socorro.", not nota.has("samu") and (atores.refem.situacao == "ferido" or atores.autor.situacao == "ferido"))
+
+
+func proximo_passo() -> Array:
+	var r := super()
+	if not r.is_empty() or nota.has("cena"):
+		return r
+	return ["Tudo pronto. Chegue devagar perto do autor para começar a negociar.", ponto(0.0)]
 
 
 func _resolvido() -> bool:

@@ -56,8 +56,9 @@ func opcoes(quem: String) -> Array:
 		"espera:pessoa":
 			return [op(quem, "conversar", "Cumprimentar e explicar por que parou"),
 				op(quem, "ajudar", "Oferecer ajuda para resolver a espera", feito(quem, "conversar")),
-				op(quem, "revistar", "Mandar pôr a mão na parede e revistar", not feito(quem, "conversar"), "Só há a denúncia."),
-				op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no), "Só há a denúncia."),
+				risco(op(quem, "revistar", "Mandar pôr a mão na parede e revistar", not feito(quem, "conversar")),
+					"revista sem motivo concreto é excesso."),
+				risco(op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no)), "só há a denúncia, nenhum fato."),
 				op(quem, "fim", "Agradecer e encerrar", feito(quem, "conversar") or feito(quem, "revistar"))]
 		"macanetas:solicitante":
 			return [op(quem, "ouvir", "Perguntar o que a pessoa fez, exatamente"),
@@ -69,8 +70,9 @@ func opcoes(quem: String) -> Array:
 			var base := feito("solicitante", "ouvir") or feito("carro", "olhar")
 			return [op(quem, "conversar", "Perguntar o que fazia junto aos carros"),
 				op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no)),
-				op(quem, "busca", "Explicar a suspeita e fazer a busca", base and not nota.has("micha")),
-				op(quem, "advertir", "Anotar os dados, orientar e liberar", feito(quem, "conversar") and not nota.has("micha")),
+				op(quem, "busca", "Explicar a suspeita e fazer a busca", base and not nota.has("micha"), "Há motivo para a busca. Ele pode correr."),
+				risco(op(quem, "advertir", "Anotar os dados, orientar e liberar", feito(quem, "conversar") and not nota.has("micha")),
+					"você solta sem conferir o que viram."),
 				op(quem, "prender", "Dar voz de prisão por tentativa de furto", nota.has("micha") or base, "", true)]
 		"perdido:solicitante":
 			return [op(quem, "ouvir", "Perguntar o que a pessoa fez, exatamente"),
@@ -80,7 +82,7 @@ func opcoes(quem: String) -> Array:
 				op(quem, "papel", "Perguntar se tem algum contato anotado", feito(quem, "conversar")),
 				op(quem, "copom", "Checar no COPOM se há queixa de desaparecimento", feito(quem, "conversar")),
 				op(quem, "familia", "Ligar para a família e esperar junto", feito(quem, "papel") or feito(quem, "copom")),
-				op(quem, "deixar", "Mandar ir para casa e encerrar"),
+				risco(op(quem, "deixar", "Mandar ir para casa e encerrar"), "a pessoa está confusa e não sabe voltar."),
 				op(quem, "fim", "Entregar aos cuidados da filha e encerrar", feito(quem, "familia"))]
 	return []
 

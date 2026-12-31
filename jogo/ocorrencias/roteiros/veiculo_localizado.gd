@@ -54,7 +54,8 @@ func opcoes(quem: String) -> Array:
 			return [op(quem, "placa", "Passar a placa ao COPOM", not sabe),
 				op(quem, "chassi", "Conferir o número do chassi no vidro", sabe),
 				op(quem, "preservar", "Não mexer por dentro e pedir perícia", sabe and variacao() != "sem_baixa"),
-				op(quem, "revirar", "Abrir e revirar o carro", sabe and variacao() != "sem_baixa" and not feito(quem, "preservar")),
+				risco(op(quem, "revirar", "Abrir e revirar o carro", sabe and variacao() != "sem_baixa" and not feito(quem, "preservar")),
+					"apaga as digitais de quem roubou."),
 				op(quem, "fim", "Avisar o dono, chamar o guincho e encerrar", sabe and feito(quem, "chassi") and variacao() != "sem_baixa"
 					and not existe("condutor"))]
 		"morador":
@@ -65,13 +66,14 @@ func opcoes(quem: String) -> Array:
 				return [op(quem, "ouvir", "Ouvir a explicação"),
 					op(quem, "documento", "Pedir documento e comparar com o cadastro", sabe),
 					op(quem, "fim", "Orientar a dar baixa na queixa e liberar", feito(quem, "documento")),
-					op(quem, "prender", "Dar voz de prisão por receptação", not feito(quem, "documento"), "", true)]
+					risco(op(quem, "prender", "Dar voz de prisão por receptação", not feito(quem, "documento"), "", true),
+						"você ainda não conferiu de quem é o carro.")]
 			return [op(quem, "afastar", "Pedir que se afaste do carro, mãos à vista", not nota.has("afastado")),
 				op(quem, "ouvir", "Perguntar de quem comprou e quanto pagou"),
 				op(quem, "recibo", "Pedir o recibo e os dados do vendedor", feito(quem, "ouvir")),
 				op(quem, "abordar", "Fazer a abordagem completa", valido(atores[quem].no)),
 				op(quem, "prender", "Dar voz de prisão por receptação", sabe, "", true),
-				op(quem, "liberar", "Acreditar nele e liberar", feito(quem, "ouvir"))]
+				risco(op(quem, "liberar", "Acreditar nele e liberar", feito(quem, "ouvir")), "o carro tem queixa de roubo.")]
 	return []
 
 
