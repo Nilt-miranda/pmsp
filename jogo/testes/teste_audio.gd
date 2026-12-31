@@ -185,3 +185,8 @@ func teste_encerrar() -> void:
 	await get_tree().create_timer(0.8).timeout
 	await Audio.encerrar()
 	conferir(not Audio.tocando("chuveiro") and not Audio.tocando("ambiente_interno"), "silêncio")
+	# A partida segue por alguns quadros enquanto o programa fecha: nada novo pode começar.
+	Audio.passo("asfalto", Vector3.ZERO)
+	Audio.tocar("chuveiro")
+	conferir(not Audio.tocando("passo_asfalto") and not Audio.tocando("chuveiro"), "nada toca depois de encerrar")
+	conferir(Audio.anexar("motor_carro", Jogo.jogador) == null, "nem motor novo")

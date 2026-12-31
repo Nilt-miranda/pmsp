@@ -26,6 +26,7 @@ var _ambientes := {} ## id -> AudioStreamPlayer
 var _ambiente_desejado := {} ## id -> volume em dB
 var _espera_ambiente := 0.0
 var _estado_antes := Jogo.Estado.MENU
+var _encerrado := false ## o programa está fechando: nada mais começa a tocar
 var _espera_cachorro := 30.0
 
 
@@ -57,6 +58,7 @@ func _exit_tree() -> void:
 
 ## Antes de fechar o jogo: `await Audio.encerrar()`. O motor de áudio só solta os recursos alguns quadros depois de parar.
 func encerrar() -> void:
+	_encerrado = true
 	set_process(false)
 	silenciar()
 	for i in 4:
@@ -79,6 +81,8 @@ func existe(id: String) -> bool:
 
 ## Som 2D ou 3D (se pos != null). Laço continua até parar(id).
 func tocar(id: String, pos: Variant = null, volume_db: float = 0.0) -> void:
+	if _encerrado:
+		return
 	id = _apelidos.get(id, id)
 	var s := _ficha(id)
 	if s.is_empty():
@@ -101,6 +105,8 @@ func passo(chao: String, pos: Vector3, volume_db: float = 0.0) -> void:
 
 ## Som contínuo preso a um nó (motor, sirene), já tocando. Devolve o tocador para ajustar tom, parar e religar.
 func anexar(id: String, no: Node3D) -> AudioStreamPlayer3D:
+	if _encerrado:
+		return null
 	id = _apelidos.get(id, id)
 	var s := _ficha(id)
 	if s.is_empty() or not is_instance_valid(no):
@@ -202,11 +208,13 @@ func exportar() -> Dictionary:
 
 
 func importar(_d: Dictionary) -> void:
+	_encerrado = false
 	silenciar()
 	set_process(true)
 
 
 func novo_jogo() -> void:
+	_encerrado = false
 	silenciar()
 	set_process(true)
 
