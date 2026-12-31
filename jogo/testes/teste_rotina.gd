@@ -1,18 +1,12 @@
 extends "res://testes/caso.gd"
 ## Um dia inteiro pela API real: acordar, comer, sair, batalhão, farda, armaria, preleção, viatura, ocorrência,
 ## placa, fim de turno, casa, dormir, salvar e carregar. Usa os mesmos objetos que o jogador usa (tecla E).
-##
-## Etapa em EXIGIDAS reprova o teste quando falha. As outras só imprimem PENDENTE e seguem por um atalho,
-## porque o sistema ainda não chegou. Conforme cada dono entrega, a etapa entra na lista.
+## Etapa que falha reprova; o teste segue por um atalho para mostrar também o que vem depois.
 
-const EXIGIDAS := ["acordar", "comer", "dormir", "sair de casa", "entrar no batalhão", "farda", "armaria", "preleção",
-	"sair com viatura", "embarcar", "desembarcar", "encerrar turno", "tirar a farda", "sair do batalhão",
-	"roubados do dia", "consultar placa", "estado salvo", "voltar para casa", "salvar e carregar"]
 ## Palavras que encerram um menu; evitadas na escolha normal, usadas quando o menu se repete demais.
 const SAIDAS := ["cancelar", "voltar", "sair", "fechar", "nada", "agora não", "deixar"]
 const VAGA := 91
 
-var _pendentes: Array[String] = []
 var _preferencias: Array = []
 var _vistos := {}
 var _menus: Array[String] = []
@@ -101,10 +95,6 @@ func teste_ciclo_completo() -> void:
 	await _controle_volta("dormir")
 	await _salvar_e_carregar()
 
-	if not _pendentes.is_empty():
-		print("       PENDENTE em %d etapas:" % _pendentes.size())
-		for p in _pendentes:
-			print("       · " + p)
 	if OS.get_cmdline_user_args().has("--menus"):
 		for m in _menus:
 			print("       menu: " + m)
@@ -112,11 +102,7 @@ func teste_ciclo_completo() -> void:
 
 ## Registra o resultado; devolve se deu certo.
 func etapa(nome: String, certo: bool, o_que: String) -> bool:
-	if not certo:
-		if nome in EXIGIDAS:
-			erros.append("%s: %s" % [nome, o_que])
-		else:
-			_pendentes.append("%s: %s" % [nome, o_que])
+	conferir(certo, "%s: %s" % [nome, o_que])
 	return certo
 
 
@@ -191,23 +177,54 @@ func _ocorrencia() -> void:
 		fim["oc"] = oc
 		fim["r"] = r
 	Eventos.ocorrencia_encerrada.connect(ouvir)
-	preferir(["qsl", "qap, copom", "a caminho", "conversar", "orientar", "pedir", "acalmar", "registrar", "encerrar"])
+	preferir(["conversar", "ouvir", "explicar", "pedir", "orientar", "encerrar"])
 	Copom.automatico = true
-	var oc: Dictionary = Ocorrencias.ativa if not Ocorrencias.ativa.is_empty() else Ocorrencias.criar("perturbacao")
+	Ocorrencias.mostrar_nota = false
+	var pos := Mundo.calcada_perto(Dados.vetor(Dados.lugar("praca").porta))
+	var oc: Dictionary = Ocorrencias.criar("perturbacao", pos, "festa")
 	if etapa("receber ocorrência", not oc.is_empty(), "Ocorrencias.criar devolve a ocorrência"):
-		var aceita := await ate(func(): return not Ocorrencias.ativa.is_empty() or not fim.is_empty(), 60.0)
+		var aceita := await ate(func(): return not Ocorrencias.ativa.is_empty(), 60.0)
 		if etapa("aceitar ocorrência", aceita, "o COPOM despacha e ela fica ativa"):
 			await _desembarcar()
-			var pos: Vector3 = oc.pos
-			Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, Mundo.calcada_perto(pos) + Vector3.UP * 0.1))
-			etapa("concluir ocorrência", await ate(func(): return not fim.is_empty(), 240.0),
-				"'%s' termina no local só pelos menus (estado %s)" % [oc.get("tipo", "?"), oc.get("estado", "?")])
+			_ir(oc.pos)
+			etapa("chegar ao local", await ate(func(): return Ocorrencias.roteiro != null, 30.0), "a cena começa quando o jogador chega")
+			await _conversar_ate_o_fim()
+			etapa("concluir a cena", Ocorrencias.roteiro == null, "a conversa pela tecla E resolve a perturbação de sossego")
+			# O boletim abre sozinho; aqui ele é assinado conforme os fatos.
+			await ate(func(): return Ocorrencias.ativa.get("dados", {}).get("fase", "") == "bo", 10.0)
+			if fim.is_empty():
+				Ocorrencias.assinar_bo()
+			etapa("concluir ocorrência", await ate(func(): return not fim.is_empty(), 20.0), "o BO assinado encerra a ocorrência")
+	Ocorrencias.mostrar_nota = true
 	Eventos.ocorrencia_encerrada.disconnect(ouvir)
 	Copom.automatico = false
 	if not fim.is_empty():
 		conferir(fim.r.has("exito") and fim.r.has("nota"), "resultado da ocorrência segue o contrato: %s" % [fim.r])
 		igual(Ocorrencias.ativa, {}, "sem ocorrência ativa depois de encerrar")
 	await _controle_volta("ocorrência")
+
+
+## Fala com cada pessoa da cena, como o jogador faria, até a situação se resolver.
+func _conversar_ate_o_fim() -> void:
+	for passo in 60:
+		if Ocorrencias.roteiro == null:
+			return
+		var alcas: Array = Ocorrencias.interativos_da_cena().filter(func(n: Node) -> bool: return n.pode_interagir(Jogo.jogador))
+		if alcas.is_empty():
+			await quadros(30)
+			continue
+		var alvo: Node3D = alcas[passo % alcas.size()]
+		_ir(alvo.global_position + Vector3(1.0, 0, 0))
+		await quadros(2)
+		if not is_instance_valid(alvo):
+			continue
+		alvo.interagir(Jogo.jogador)
+		await ate(func(): return Ocorrencias.roteiro == null or not Ocorrencias.roteiro.ocupado, 40.0)
+		await quadros(2)
+
+
+func _ir(pos: Vector3) -> void:
+	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, Vector3(pos.x, Mundo.altura_piso(pos) + 0.1, pos.z)))
 
 
 func _placa() -> void:
@@ -312,7 +329,7 @@ func _viatura() -> Node3D:
 	return Quartel.viatura
 
 
-## Trava esquecida ou painel aberto deixa o jogador preso: é sempre defeito, nunca pendência.
+## Trava esquecida ou painel aberto deixa o jogador preso: é sempre defeito.
 func _controle_volta(nome: String) -> void:
 	if not await ate(func(): return Jogo.controle_livre(), 40.0):
 		erros.append("%s: controle não voltou ao jogador (travas %s, painel %s, estado %d)" % [
