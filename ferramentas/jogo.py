@@ -22,36 +22,72 @@ GODOT = str(F / "godot/Godot_v4.8-stable_win64_console.exe")
 BLENDER = str(F / "blender/blender-5.3.1-windows-x64/blender.exe")
 TRAVAS = F / "trava"
 TRAVAS.mkdir(exist_ok=True)
+SENHAS = TRAVAS / "senhas"
+SENHAS.mkdir(exist_ok=True)
 DADOS = F / "dados_usuario"
 DADOS.mkdir(exist_ok=True)
 AUTOLOADS = "Eventos|Relogio|Dados|Jogo|Salvamento|Interface|Audio|Mundo|Vida|Carreira|Quartel|Veiculos|Populacao|Copom|Combate|Abordagem|Ocorrencias|Operacoes"
 
 
+def travar(f, modo=msvcrt.LK_NBLCK):
+    f.seek(0)
+    try:
+        msvcrt.locking(f.fileno(), modo, 1)
+        return True
+    except OSError:
+        return False
+
+
+def na_frente(senha, nome):
+    """Alguém que chegou antes ainda espera esta vaga? Senha de processo que morreu está destravada: joga fora."""
+    for b in sorted(SENHAS.iterdir()):
+        if b.name >= senha:
+            return False
+        if nome not in b.name.split("_", 2)[2].split("+"):
+            continue
+        try:
+            with open(b, "a+") as f:
+                if not travar(f):
+                    return True
+                travar(f, msvcrt.LK_UNLCK)
+            b.unlink()
+        except OSError:
+            pass
+    return False
+
+
 @contextlib.contextmanager
-def vaga(*opcoes):
-    """Pega a primeira trava livre entre as opções. O Windows solta a trava se o processo morrer."""
+def vaga(*opcoes, desde=None):
+    """Pega a primeira trava livre entre as opções, por ordem de chegada. O Windows solta a trava se o processo morrer.
+    Quem precisa de várias vagas passa o mesmo `desde` em todas, para não voltar ao fim da fila a cada uma."""
     limite = time.time() + 540
-    while True:
-        for nome in opcoes:
-            f = open(TRAVAS / nome, "a+")
-            f.seek(0)
-            try:
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-            except OSError:
+    senha = f"{desde or time.time_ns():020d}_{os.getpid()}_{'+'.join(opcoes)}"
+    with open(SENHAS / senha, "a+") as bilhete:
+        travar(bilhete)
+        nome = f = None
+        while f is None and time.time() < limite:
+            for nome in opcoes:
+                if na_frente(senha, nome):
+                    continue
+                f = open(TRAVAS / nome, "a+")
+                if travar(f):
+                    break
                 f.close()
-                continue
-            if nome.startswith("godot"):  # saves de teste isolados por vaga: dois testes juntos não se atropelam
-                os.environ["OPERACAO_SAVES"] = str(DADOS / f"saves_{nome}").replace("\\", "/")
-            try:
-                yield nome
-            finally:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-                f.close()
-            return
-        if time.time() > limite:
-            sys.exit("FILA: esperou 9 minutos; tente de novo.")
-        time.sleep(0.4)
+                f = None
+            else:
+                time.sleep(0.4)
+        travar(bilhete, msvcrt.LK_UNLCK)
+    with contextlib.suppress(OSError):
+        (SENHAS / senha).unlink()
+    if f is None:
+        sys.exit("FILA: esperou 9 minutos; tente de novo.")
+    if nome.startswith("godot"):  # saves de teste isolados por vaga: dois testes juntos não se atropelam
+        os.environ["OPERACAO_SAVES"] = str(DADOS / f"saves_{nome}").replace("\\", "/")
+    try:
+        yield nome
+    finally:
+        travar(f, msvcrt.LK_UNLCK)
+        f.close()
 
 
 def rodar(cmd, tempo, ignorar=r"^\s*$", manter=None, linhas=120):
@@ -130,7 +166,8 @@ def main():
         sys.exit(__doc__)
     cmd, a = sys.argv[1], sys.argv[2:]
     if cmd == "importar":
-        with vaga("godot1"), vaga("godot2"), vaga("godot3"):
+        agora = time.time_ns()
+        with vaga("godot1", desde=agora), vaga("godot2", desde=agora), vaga("godot3", desde=agora):
             rodar([GODOT, "--headless", *PROJ, "--import"], 170, BANNER, r"error|warn|falh", 40)
         print("importado")
     elif cmd == "jogar":
@@ -170,7 +207,8 @@ def main():
                             "6000,6000", "res://testes/foto.tscn", "--", "--sem-menu", "saida=" + saida, *a[1:]], 100, BANNER, None, 40))
     elif cmd == "desempenho":
         saida = str(RAIZ / "capturas/desempenho").replace("\\", "/")
-        with vaga("blender1"), vaga("godot1") as v, vaga("godot2"), vaga("godot3"):  # Blender primeiro: é a espera mais longa
+        agora = time.time_ns()
+        with vaga("blender1", desde=agora), vaga("godot1", desde=agora) as v, vaga("godot2", desde=agora), vaga("godot3", desde=agora):  # Blender primeiro: é a espera mais longa
             proj, a = projeto(v, a)
             sys.exit(rodar([GODOT, *proj, "--audio-driver", "Dummy", "--windowed", "--resolution", "1920x1080", "--position",
                             "6000,6000", "res://testes/desempenho.tscn", "--", "--sem-menu", "saida=" + saida, *a], 100, BANNER, None, 60))
@@ -199,4 +237,5 @@ def main():
         sys.exit(__doc__)
 
 
-main()
+if __name__ == "__main__":
+    main()
