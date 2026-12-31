@@ -121,7 +121,10 @@ class Carro:
         wb, wt = W * .955, p["wt"] / .86 * W
         zb, zt = p["base"] - .02, s.A - .075
         fr = [0, .28, .55, .80, .95]
-        cortes = sorted({0, 1, *[v for j in p["janelas"] for v in j]})
+        jan = list(p["janelas"])
+        if s.pol:  # vidro da porta até a quina: coluna fina, que não tapa a calçada de quem vai sentado
+            jan[0] = (0, jan[0][1])
+        cortes = sorted({0, 1, *[v for j in jan for v in j]})
         lado = []
         for a, b in zip(cortes, cortes[1:]):
             n = max(1, round((b - a) / .13))
@@ -134,7 +137,7 @@ class Carro:
             w = mistura(wb, wt, hh ** 1.2) + .022 * math.sin(math.pi * hh)
             z = mistura(zb, zt, h)
             bow, bor = .17 * mistura(1, .55, hh), .07
-            rc = .10
+            rc = .07 if s.pol else .10
             q = []
             for x in fr:
                 xx = x * (w - rc * .55)
@@ -167,7 +170,6 @@ class Carro:
         N = len(q)
         nq = [t for t, _, _ in q]
         vid = {}
-        jan = p["janelas"]
         i0 = nq.index("l")
         for r, (A, B) in enumerate(zip(aneis, aneis[1:])):
             for l in (0, 1):
@@ -206,17 +208,17 @@ class Carro:
         forro = bm.copy()
         bmesh.ops.delete(forro, geom=[f for f in forro.faces if f.material_index == 2], context="FACES")
         for v in forro.verts:
-            v.co -= v.normal * .022
+            v.co -= v.normal * (.012 if s.pol else .022)
         bmesh.ops.reverse_faces(forro, faces=forro.faces)
-        for f in forro.faces:
-            f.material_index = 0
+        for f in forro.faces:  # teto de tecido, colunas e molduras escuras
+            f.material_index = int(s.pol and f.calc_center_median().z < mistura(zb, zt, .93))
         bv = bm.copy()
         bmesh.ops.delete(bv, geom=[f for f in bv.faces if f.material_index != 2], context="FACES")
         for f in bv.faces:
             f.material_index = 0
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == 2], context="FACES")
         s.vidros = objeto("Vidros", bv, ["Vidro"], suave=60)
-        s.forro = objeto("forro", forro, ["Forro"], suave=60)
+        s.forro = objeto("forro", forro, ["Teto", "Coluna"] if s.pol else ["Forro"], suave=60)
         s.molde_cab = objeto("molde", molde, ["Preto"])
         if s.pol:
             s.pintar_cabine(bm)
@@ -543,6 +545,11 @@ class Carro:
         for l in (1, -1):
             caixa(bm, (l * W * .87, (y0 + y1) / 2, (zf + p["base"]) / 2), (.03, y1 - y0, p["base"] - zf), .01, 1, None, g)
         caixa(bm, (0, y0, (zf + p["base"]) / 2), (W * 1.72, .03, p["base"] - zf), 0, 1)
+        if s.pol:  # peitoril: do forro da porta ao vidro, para a lataria branca não aparecer por dentro
+            for l in (1, -1):
+                caixa(bm, (l * W * .885, (y0 + y1) / 2 - .03, p["base"] + .008), (W * .135, y1 - y0 - .06, .038), 0, 4)
+                caixa(bm, (l * W * .74, p["para"] - .205, p["base"] + .014), (W * .40, .21, .060), 0, 4)  # pé da coluna
+            caixa(bm, (0, p["para"] - .12, p["base"] + .004), (W * 1.78, .16, .030), 0, 4)
         def banco(cx, y, larg, enc=True):
             caixa(bm, (cx, y + .06, b - .075), (larg, .50, .15), .05, 0, None, g)
             G = Euler((math.radians(14), 0, 0))
@@ -578,7 +585,7 @@ class Carro:
                 tubo(bm, [(l * .062, yp - .205, p["base"] - .135), (l * .062, yp - .222, p["base"] - .135)], .012, 3, 6)
             tubo(bm, [(0, yp - .36, b + .02), (.0, yp - .35, b + .11)], .010, 3, 6)  # câmbio
             elipsoide(bm, (0, yp - .35, b + .13), (.022, .026, .030), 0, 7, 5)
-        o = objeto("interior", bm, ["Tecido", "Painel", "Tela", "Metal"], suave=50)
+        o = objeto("interior", bm, ["Tecido", "Painel", "Tela", "Metal"] + ["Coluna"] * s.pol, suave=50)
         juntar("Interior", [o, s.forro])
         # volante
         vy, vz = z + .40, b + .30

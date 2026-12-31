@@ -59,21 +59,24 @@ func _volta(prefixo: String) -> void:
 	cam.queue_free()
 
 
-## dentro=pasta/prefixo: primeira pessoa ao volante de cada modelo, uma imagem por modelo.
+## dentro=pasta/prefixo: primeira pessoa em cada banco de cada modelo, uma imagem por banco, olhando para a frente.
 func _de_dentro(prefixo: String) -> void:
 	var j: Node3D = Jogo.jogador
 	for v in Veiculos.lista():
-		if v.reciclavel or v.global_position.distance_to(Vector3(0, 0, 60)) > 25.0 or not v.entrar(j, "motorista"):
+		if v.reciclavel or v.global_position.distance_to(Vector3(0, 0, 60)) > 25.0:
 			continue
-		j.primeira_pessoa = true
-		for k in 60:
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [prefixo, v.tipo], 0.85)
-		j.primeira_pessoa = false
-		v.sair(j)
-		for k in 20:
-			await get_tree().process_frame
+		for banco: String in ["motorista", "passageiro", "tras_esq", "tras_dir"]:
+			if not v.assentos().has(banco) or not v.entrar(j, banco):
+				continue
+			j.primeira_pessoa = true
+			for k in 60:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s_%s_%s.jpg" % [prefixo, v.tipo, banco], 0.85)
+			j.primeira_pessoa = false
+			v.sair(j)
+			for k in 20:
+				await get_tree().process_frame
 
 
 ## vagas=pasta/prefixo: um carro estacionado perto da porta de cada lugar conhecido, visto da esquina e do alto.
