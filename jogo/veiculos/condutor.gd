@@ -46,6 +46,7 @@ var _relogio := 0.0
 var _tique := randi() % 6
 var _parado_na_ordem := 0.0
 var _saindo_de_tras := 0.0 ## segundos que restam da manobra de sair de trás de algo parado
+var _rente := false ## passando ao lado de quem está estacionado, sem sair da mão
 var _buzina_em := 0.0
 var _encurralado_ha := 0.0
 
@@ -90,6 +91,7 @@ func _comecar(novo: String, pontos: PackedVector3Array, vel_kmh: float) -> void:
 	_ignora_sinal = false
 	_lateral = 0.0
 	_lateral_alvo = 0.0
+	_rente = false
 	_bloqueado_ha = 0.0
 	_re_por = 0.0
 	_tentativas = 0
@@ -373,16 +375,19 @@ func _perceber(delta: float) -> void:
 			break
 	if _fim_i >= 0:
 		var resta := _comprimento_ate(_fim_i)
-		if _encosta_no_fim and resta < 24.0 and _cruz_atual().is_empty():
+		if _encosta_no_fim and resta < 24.0 and not _rente and _cruz_atual().is_empty():
 			_lateral_alvo = _ate_a_guia()
 		alvo = minf(alvo, sqrt(2.0 * dec * 0.7 * maxf(0.0, resta - 0.4)))
 		if resta < 1.2 and vel < 0.35:
 			_chegar()
 			return
-	var o := _obstaculo(_lateral, minf(8.0 + vel * 2.4, 48.0))
 	_saindo_de_tras = maxf(0.0, _saindo_de_tras - delta)
+	_olhar_estacionados(vel)
+	var o := _obstaculo(_lateral_alvo if _rente else _lateral, minf(8.0 + vel * 2.4, 48.0))
 	var real := _lateral_real() if _saindo_de_tras > 0.0 else _lateral
-	if real - _lateral_alvo > 0.35:
+	if _rente:
+		alvo = minf(alvo, _vel_rente())
+	elif real - _lateral_alvo > 0.35:
 		# Vira devagar olhando a faixa para onde vai; o que está à frente só conta se for encostar nele.
 		alvo = minf(alvo, 2.1)
 		o = _obstaculo(real, 12.0)
@@ -441,7 +446,7 @@ func _perceber(delta: float) -> void:
 			if _fim_i >= 0 and _comprimento_ate(_fim_i) < 14.0 and vel < 0.4 and _bloqueado_ha > 1.5:
 				_chegar()
 				return
-	if _lateral_alvo < 0.0 and _relogio > _desvio_ate and _obstaculo(0.0, 13.0).is_empty() and _direita_livre():
+	if not _rente and _lateral_alvo < 0.0 and _relogio > _desvio_ate and _obstaculo(0.0, 13.0).is_empty() and _direita_livre():
 		_lateral_alvo = 0.0
 	if modo == "circular":
 		alvo = _ceder_a_sirene(alvo)
@@ -475,6 +480,48 @@ func _perceber(delta: float) -> void:
 	elif vel > 1.5:
 		travado_ha = 0.0
 		_tentativas = 0
+
+
+## Carro estacionado na guia que sobra um pouco na faixa: abre de longe o bastante para passar, sem cruzar o eixo da rua.
+## Não é o _obstaculo(): aqui interessa o estacionado mesmo com outro carro andando no meio.
+func _olhar_estacionados(vel: float) -> void:
+	var desvio := 0.0
+	if _desviar and _saindo_de_tras <= 0.0 and modo != "encostar" and _cruz_atual().is_empty():
+		var d := _direcao_em(_i)
+		var lado := Vector3(-d.z, 0, d.x)
+		var l := Veiculos.malha.localizar(v.global_position, v.frente())
+		var ate_o_eixo: float = Veiculos.malha.largura(l.de, l.rumo) / 4.0 - v.largura / 2.0 - 0.05
+		for o: Node3D in Veiculos.lista():
+			if o == v or (o.ia != null and o.ia.modo != "") or o.linear_velocity.length_squared() > 0.3 or absf(o.global_position.y - v.global_position.y) > 3.0:
+				continue
+			var paralelo: bool = absf(o.frente().dot(d)) > 0.7
+			var longe: float = (o.global_position - v.global_position).dot(d)
+			if longe > 14.0 + vel * 2.0 or longe < -((o.comprimento if paralelo else o.largura) + v.comprimento) / 2.0 - 0.5:
+				continue
+			var fora: float = (o.global_position - _pontos[_i]).dot(lado)
+			var precisa: float = fora - (o.largura if paralelo else o.comprimento) / 2.0 - v.largura / 2.0 - 0.5
+			if fora > 0.5 and precisa < 0.0 and precisa > -ate_o_eixo:
+				desvio = minf(desvio, precisa)
+	if desvio < 0.0 and (_rente or _lateral_alvo > desvio):
+		_lateral_alvo = desvio
+		_rente = true
+	elif desvio == 0.0 and _rente:
+		_lateral_alvo = 0.0
+		_rente = false
+
+
+## Ao lado do estacionado, sem pressa; se ainda não abriu o suficiente, só até onde não encosta nele.
+func _vel_rente() -> float:
+	var real := _lateral_real()
+	var limite := 7.5 if not _urgente else 14.0
+	if real - _lateral_alvo < 0.25:
+		return limite if not _direita_livre(8.0) else INF
+	var p := _obstaculo(real, 16.0)
+	if p.is_empty() or p.pessoa or not _largado(p):
+		return limite
+	if float(p.folga) < 0.8 and absf(v.velocidade_longa) < 0.4 and _re_por <= 0.0:
+		_recuar()
+	return minf(limite, sqrt(6.8 * maxf(0.0, float(p.folga) - 0.6)))
 
 
 ## Pessoa quieta ou veículo sem ninguém conduzindo: não adianta esperar.
@@ -658,6 +705,7 @@ func _tentar_desvio(o: Dictionary, delta: float) -> void:
 		return
 	if la.is_empty() or float(la.folga) > float(o.folga) + 16.0:
 		_lateral_alvo = desvio
+		_rente = false
 		_desvio_ate = _relogio + 3.0
 		_bloqueado_ha = 0.0
 		if float(o.folga) < absf(desvio - _lateral) / 0.3 + 2.0:
@@ -683,7 +731,7 @@ func _ceder_a_sirene(alvo: float) -> float:
 		elif rel.z < 0.0 and mesmo < -0.4 and absf(rel.x) < 11.0:
 			cedendo = true
 			alvo = minf(alvo, 5.5)
-	if cedendo:
+	if cedendo and not _rente:
 		_lateral_alvo = _ate_a_guia() * 0.85
 	elif _lateral_alvo > 0.0:
 		_lateral_alvo = 0.0

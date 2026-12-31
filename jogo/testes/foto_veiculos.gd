@@ -1,5 +1,5 @@
 extends Node
-## Foto dos modelos: jogo.py foto x.png partida=1 codigo=res://testes/foto_veiculos.gd pos=... olhar=... [tipos=a,b] [sirene=1] [dentro=D:/pasta/prefixo] [volta=D:/pasta/prefixo]
+## Foto dos modelos: jogo.py foto x.png partida=1 codigo=res://testes/foto_veiculos.gd pos=... olhar=... [tipos=a,b] [sirene=1] [dentro=D:/pasta/prefixo] [volta=D:/pasta/prefixo] [vagas=D:/pasta/prefixo]
 
 
 func preparar(_raiz: Node) -> void:
@@ -11,6 +11,10 @@ func preparar(_raiz: Node) -> void:
 	for v in Veiculos.lista():
 		if v.reciclavel:
 			Veiculos.remover(v)
+	if a.has("vagas"):
+		Interface.visible = false
+		await _vagas(String(a.vagas))
+		return
 	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, Vector3(-20, 0.2, 60)))
 	var cores := ["azul", "vermelho", "prata", "preto", "branco", "verde", "cinza"]
 	var x := -6.0
@@ -70,3 +74,25 @@ func _de_dentro(prefixo: String) -> void:
 		v.sair(j)
 		for k in 20:
 			await get_tree().process_frame
+
+
+## vagas=pasta/prefixo: um carro estacionado perto da porta de cada lugar conhecido, visto da esquina e do alto.
+func _vagas(prefixo: String) -> void:
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	add_child(cam)
+	cam.make_current()
+	for id: String in Veiculos.parados.LUGARES:
+		var porta := Dados.vetor(Dados.lugar(id).porta)
+		Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, porta + Vector3.UP * 0.1))
+		var v: Node3D = Veiculos.estacionar_perto(Veiculos.nova_ficha(["hatch", "van", "moto", "suv", "sedan", "pickup"].pick_random()), porta, 60.0)
+		if v == null:
+			continue
+		for vista: Array in [["rua", Vector3(-6.5, 2.4, 9.0)], ["alto", Vector3(-7.0, 15.0, 9.0)]]:
+			cam.global_position = v.to_global(vista[1])
+			cam.look_at(v.global_position + Vector3.UP * 0.6)
+			for q in 30:
+				await get_tree().physics_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s_%s_%s.jpg" % [prefixo, id, vista[0]], 0.88)
+	cam.queue_free()
