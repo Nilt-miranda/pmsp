@@ -48,6 +48,9 @@ Marcador no chão, onde se fica em pé, −Z olhando para o objeto (0,5–0,9 m 
 - **Interface** (30/12): exemplos de uso para todos em `jogo/interface/GUIA.md`. `Interface.responder_teste` responde menus pelo texto nos testes.
 - **Rádio** (30/12, `copom`): `await Copom.despachar(oc)` e `await Copom.consultar_placa(placa)` agora são corrotinas; sem `await` o resultado não chega. Nos testes, `Interface.respostas_teste = [0, 0]` acerta as perguntas ou `Copom.automatico = true` responde tudo (volte a false no fim).
 - **Carreira** (30/12): conversas que começam sozinhas (sargento, Corregedoria, ameaça, suborno, bar) ficam desligadas em teste e foto; `Carreira.automatico = true` liga. `punir()` já tira pontos (−10/−25/−60/−120): não desconte de novo. A sanção sai em `Eventos.punicao_aplicada` {gravidade, motivo, sancao, dias, ate}. `Carreira.situacao` = "", "detido" ou "afastado"; `pode_dirigir()` trata de bebida.
+- **Operações** (31/12): `Eventos.operacao_iniciada("blitz")` só sai quando a equipe chega ao ponto; antes disso `Operacoes.atual` já vale "blitz". Na ROCAM o sinal sai no início.
+- **Ocorrências nos testes** (31/12): `Ocorrencias.interativos_da_cena()` devolve com quem ou com o que falar agora; `Ocorrencias.assinar_bo()` sem nada assina conforme os fatos. A fase está em `Ocorrencias.ativa.dados.fase`.
+- **Fim do turno** (31/12, `quartel`): a armaria não encerra o turno com ocorrência aberta; conclua a ocorrência e o BO primeiro.
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.
