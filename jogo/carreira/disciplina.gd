@@ -275,7 +275,7 @@ func cumprir(g: int) -> void:
 		for a: Dictionary in t.atividades:
 			opcoes.append({"texto": a.texto, "dica": "1 hora" if int(a.horas) == 1 else "%d horas" % int(a.horas)})
 		opcoes.append({"texto": t.resto})
-		var i: int = await Interface.escolher(t.titulo, "%s\n%s, %s. Falta %s." % [texto, Relogio.texto_data(), Relogio.texto_hora(),
+		var i: int = await Interface.escolher(t.titulo, "%s\n%s, %s. %s." % [texto, Relogio.texto_data(), Relogio.texto_hora(),
 			_falta_texto(Carreira.detido_ate - Relogio.minutos)], opcoes)
 		if not Carreira.vale(g):
 			Jogo.destravar("detencao")
@@ -347,8 +347,8 @@ static func dias_texto(dias: int) -> String:
 
 static func _falta_texto(minutos: int) -> String:
 	if minutos >= 2 * DIA:
-		return "%d dias" % roundi(float(minutos) / DIA)
-	return "1 hora" if minutos < 90 else "%d horas" % roundi(minutos / 60.0)
+		return "Faltam %d dias" % roundi(float(minutos) / DIA)
+	return "Falta 1 hora" if minutos < 90 else "Faltam %d horas" % roundi(minutos / 60.0)
 
 
 ## Só abaixa a inicial de palavra comum ("Atraso" → "atraso").

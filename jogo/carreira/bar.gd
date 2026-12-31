@@ -98,7 +98,7 @@ func ao_entrar() -> void:
 	ligar("balcao", func() -> String: return "Falar com Tonhão", _balcao)
 	ligar("mesa_1", _texto_mesa, _sentar)
 	ligar("mesa_2", func() -> String: return "Sentar um pouco", _sozinho)
-	ligar("sinuca", func() -> String: return "Jogar sinuca", _jogar)
+	ligar("sinuca", func() -> String: return "Jogar sinuca: ficha %s" % Carreira.reais(textos().ficha_sinuca), _jogar)
 	dizer(textos().dono, textos().saudacoes.pick_random())
 
 
@@ -123,7 +123,9 @@ func _chamar_amigos() -> void:
 	for i in mesa.size():
 		var p: Dictionary = mesa[i].duplicate()
 		p.papel = "civil"
-		por_pessoa(p, "mesa_1", Vector3(1.0 if i == 0 else -1.0, 0, -0.7))
+		var n := por_pessoa(p, "mesa_1")
+		if n != null:
+			sentar(n, assento("mesa_1", i))
 
 
 # ---------- Balcão ----------
@@ -211,6 +213,8 @@ func _sentar() -> void:
 func _jogar() -> void:
 	var t := textos()
 	var g: int = Carreira.geracao
+	if not Vida.pagar(float(t.ficha_sinuca), "Ficha da sinuca"):
+		return
 	var contra: Dictionary = mesa.pick_random() if not mesa.is_empty() else {"nome": t.dono.nome, "relacao": "tonhao"}
 	var r := await _partida(contra.nome, 0.8 if mesa.is_empty() else 0.45)
 	if not Carreira.vale(g) or r == "largou":

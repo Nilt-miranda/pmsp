@@ -9,7 +9,7 @@ const CORES: Array[Color] = [Color("#EFEBDD"), Color("#D9A92B"), Color("#28508C"
 const PANO := Color("#2E5E4A")
 const MADEIRA := Color("#4A2E1F")
 const CARGA := 1.3 ## segundos até a força máxima
-const BORDA := 34.0
+const BORDA := 48.0
 
 var regras := Regras.new()
 var adversario := "Tonhão"
@@ -35,12 +35,12 @@ func _ready() -> void:
 	add_child(fundo)
 	_texto = Estilo.texto("", "Claro")
 	_texto.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_texto.offset_top = 46
+	_texto.offset_top = 34
 	_texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_texto)
 	var ajuda := Estilo.texto("Mire com o mouse. Segure o botão esquerdo para dar força e solte para tacar. Esc larga o taco.", "NotaClara")
-	ajuda.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	ajuda.offset_top = -70
+	ajuda.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	ajuda.offset_top = 74
 	ajuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(ajuda)
 	regras.bateu.connect(func(f: float) -> void: Audio.tocar("bola_sinuca", null, linear_to_db(f)))
@@ -55,8 +55,8 @@ func _fim(resultado: String) -> void:
 
 
 func _mesa() -> Rect2:
-	var l := minf(size.x - 160.0, (size.y - 260.0) * 2.0)
-	return Rect2((size - Vector2(l, l / 2.0)) / 2.0, Vector2(l, l / 2.0))
+	var l := minf(size.x - 160.0, (size.y - 340.0) * 2.0)
+	return Rect2(Vector2((size.x - l) / 2.0, 180.0), Vector2(l, l / 2.0))
 
 
 func _na_tela(p: Vector2) -> Vector2:

@@ -18,6 +18,12 @@ class Ponto extends Interativo:
 var lugar := ""
 var _ocupado := false
 var _pessoas := {} ## id -> nó
+var _sentados: Array = []
+
+
+func _init() -> void:
+	Eventos.npc_ferido.connect(func(_n: Node3D, _a: Node, _c: Dictionary) -> void: _levantar_todos())
+	Eventos.arma_sacada.connect(func(_arma: String) -> void: _levantar_todos())
 
 
 func dentro() -> bool:
@@ -60,6 +66,7 @@ func fazer(acao: Callable) -> void:
 func soltar() -> void:
 	_ocupado = false
 	_pessoas = {}
+	_sentados = []
 
 
 ## A mesma pessoa tem sempre a mesma cara (id fixo pelo nome).
@@ -71,6 +78,8 @@ func por_pessoa(d: Dictionary, ponto: String, afasta: Vector3 = Vector3.ZERO, vi
 	f.merge({"id": absi(hash("conhecido_" + String(d.id))), "nome": d.completo, "idade": int(d.idade), "genero": d.genero, "temperamento": "calmo",
 		"procurado": false, "motivo_procurado": "", "antecedentes": [], "armado": "", "itens": [], "embriaguez": 0.0,
 		"cooperacao": 90.0, "conhece_jogador": true}, true)
+	if f.papel == "civil": # amigo de folga não vem de uniforme nem de mochila
+		f.aparencia = {"roupa": "camiseta_calca", "mochila": false}
 	var t := m.global_transform.orthonormalized()
 	var n := Populacao.criar(f, t * afasta, "carreira")
 	if n == null:
@@ -89,11 +98,39 @@ func dizer(d: Dictionary, texto: String, segundos: float = 4.5) -> void:
 		n.animar("falar")
 
 
+## Cadeira da mesa (dados: x, z, giro no interior) ou null. A cadeira tem colisão, por isso o lugar exato vem pronto.
+func assento(mesa: String, qual: int = 0) -> Variant:
+	var lista: Array = Dados.ler("res://carreira/dados/%s.json" % lugar).assentos.get(mesa, [])
+	var m := marcador(mesa)
+	if m == null or qual >= lista.size():
+		return null
+	var a: Array = lista[qual]
+	return (m.get_parent() as Node3D).global_transform.orthonormalized() \
+		* Transform3D(Basis(Vector3.UP, deg_to_rad(float(a[2]))), Vector3(a[0], 0, a[1]))
+
+
+## Sentado, o corpo não anda nem é empurrado pela cadeira. Qualquer violência no lugar põe todo mundo de pé.
+func sentar(n: Node3D, onde: Transform3D) -> void:
+	n.global_transform = onde
+	n.set_physics_process(false)
+	n.corpo.tocar("sentar")
+	n.reset_physics_interpolation()
+	_sentados.append(n)
+
+
+func _levantar_todos() -> void:
+	for n: Variant in _sentados:
+		if is_instance_valid(n):
+			n.global_position += n.global_basis.x * 0.7
+			n.set_physics_process(true)
+	_sentados = []
+
+
 ## Come ou bebe: passa o tempo e mexe nas necessidades.
 func consumir(item: Dictionary, onde: String = "") -> void:
-	var uso := marcador(onde + "_uso") if onde != "" else null
-	if uso:
-		Jogo.jogador.teleportar(uso.global_transform.orthonormalized())
+	var uso: Variant = assento(onde) if onde != "" else null
+	if uso != null:
+		Jogo.jogador.teleportar(uso)
 		Jogo.jogador.animar("sentar")
 	Audio.tocar("beber" if item.get("bebe", false) or item.has("alcool") else "comer", Jogo.jogador.global_position)
 	await Interface.transicao(func() -> void: Relogio.avancar(int(item.minutos)), item.nome)
@@ -102,7 +139,7 @@ func consumir(item: Dictionary, onde: String = "") -> void:
 	Vida.mudar_fome(float(item.fome))
 	Vida.mudar_energia(float(item.energia))
 	Vida.mudar_estresse(float(item.estresse) - (2.0 if onde != "" else 0.0))
-	if uso:
+	if uso != null:
 		Jogo.jogador.animar("parado")
 		var chao := marcador(onde)
 		if chao:

@@ -1,15 +1,16 @@
 {
+	"assentos": {"mesa_1": [[-3.2, 2.72, 0]], "mesa_2": [[-0.6, 2.72, 0]]},
   "dono": {"id": "joaquim", "nome": "Seu Joaquim", "completo": "Joaquim Ferreira Lopes", "idade": 64, "genero": "m"},
   "caixa": {"id": "fatima", "nome": "Dona Fátima", "completo": "Fátima Lopes", "idade": 61, "genero": "f"},
   "noite": {"id": "rafa", "nome": "Rafa", "completo": "Rafael Lopes", "idade": 23, "genero": "m"},
   "cardapio": [
     {"id": "cafe", "nome": "Café coado", "preco": 4.0, "fome": 3, "energia": 6, "estresse": -2, "minutos": 5, "bebe": true},
     {"id": "pingado", "nome": "Pingado", "preco": 5.5, "fome": 7, "energia": 5, "estresse": -2, "minutos": 6, "bebe": true},
-    {"id": "pao_na_chapa", "nome": "Pão na chapa", "preco": 7.0, "fome": 22, "energia": 0, "estresse": -3, "minutos": 10, "chapa": true},
-    {"id": "misto", "nome": "Misto quente", "preco": 12.0, "fome": 30, "energia": 0, "estresse": -3, "minutos": 12, "chapa": true},
-    {"id": "coxinha", "nome": "Coxinha", "preco": 8.5, "fome": 20, "energia": 0, "estresse": -3, "minutos": 6},
-    {"id": "bolo", "nome": "Bolo de fubá", "preco": 7.5, "fome": 16, "energia": 2, "estresse": -4, "minutos": 7},
-    {"id": "suco", "nome": "Suco de laranja", "preco": 9.0, "fome": 8, "energia": 3, "estresse": -1, "minutos": 5, "bebe": true},
+    {"id": "pao_na_chapa", "nome": "Pão na chapa", "preco": 6.0, "fome": 22, "energia": 0, "estresse": -3, "minutos": 10, "chapa": true},
+    {"id": "misto", "nome": "Misto quente", "preco": 11.0, "fome": 30, "energia": 0, "estresse": -3, "minutos": 12, "chapa": true},
+    {"id": "coxinha", "nome": "Coxinha", "preco": 8.0, "fome": 20, "energia": 0, "estresse": -3, "minutos": 6},
+    {"id": "bolo", "nome": "Bolo de fubá", "preco": 7.0, "fome": 16, "energia": 2, "estresse": -4, "minutos": 7},
+    {"id": "suco", "nome": "Suco de laranja", "preco": 9.5, "fome": 8, "energia": 3, "estresse": -1, "minutos": 5, "bebe": true},
     {"id": "pf", "nome": "Prato feito", "preco": 24.0, "fome": 58, "energia": -2, "estresse": -4, "minutos": 25, "desde": 11, "ate": 15}
   ],
   "ofertas": [

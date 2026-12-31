@@ -111,6 +111,7 @@ func punir(gravidade: String, motivo: String) -> void:
 	if not dados().punicoes.has(gravidade):
 		push_error("Carreira.punir: gravidade desconhecida: " + gravidade)
 		return
+	motivo = motivo.strip_edges().trim_suffix(".") # entra no meio de frases do sargento e da ficha
 	if disciplina.comunicar(gravidade, motivo):
 		pontuar(-int(dados().punicoes[gravidade]), motivo)
 		if gravidade != "gravissima":

@@ -1,11 +1,14 @@
 {
+	"assentos": {"mesa_1": [[-3.5, 0.09, 180], [-3.5, 1.41, 0]], "mesa_2": [[-3.5, 2.54, 180]]},
+	"ficha_sinuca": 3.0,
   "dono": {"id": "tonhao", "nome": "Tonhão", "completo": "Antônio Marcos Ribeiro", "idade": 52, "genero": "m"},
   "cardapio": [
     {"id": "cerveja", "nome": "Cerveja, garrafa", "preco": 13.0, "alcool": 2.0, "fome": 4, "energia": -2, "estresse": -7, "minutos": 30},
     {"id": "cachaca", "nome": "Dose de cachaça", "preco": 7.0, "alcool": 1.2, "fome": 0, "energia": -2, "estresse": -5, "minutos": 10},
     {"id": "refrigerante", "nome": "Guaraná", "preco": 7.0, "fome": 5, "energia": 2, "estresse": -2, "minutos": 10},
     {"id": "agua", "nome": "Água com gás", "preco": 5.0, "fome": 0, "energia": 1, "estresse": -1, "minutos": 5},
-    {"id": "caldinho", "nome": "Caldinho de feijão", "preco": 12.0, "fome": 24, "energia": 2, "estresse": -4, "minutos": 12, "come": true},
+    {"id": "torresmo", "nome": "Torresmo", "preco": 18.0, "fome": 26, "energia": -1, "estresse": -4, "minutos": 12, "come": true},
+    {"id": "caldinho", "nome": "Caldo de mocotó", "preco": 15.0, "fome": 24, "energia": 2, "estresse": -4, "minutos": 12, "come": true},
     {"id": "calabresa", "nome": "Calabresa acebolada", "preco": 32.0, "fome": 38, "energia": -2, "estresse": -5, "minutos": 25, "come": true}
   ],
   "fardado": "“De farda eu sirvo água, comida e respeito. Cerveja, não.”",

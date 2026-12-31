@@ -79,6 +79,29 @@ func teste_ambiente() -> void:
 	conferir(Audio.tocando("ambiente_bar"), "bar")
 
 
+## Todo som chamado pelo código do jogo tem de existir no catálogo.
+func teste_ids_usados_existem() -> void:
+	var regex := RegEx.create_from_string("Audio\\.(?:tocar|anexar|tocando)\\(\"([^\"]+)\"")
+	var vistos := {}
+	var pastas: Array[String] = ["res://"]
+	while not pastas.is_empty():
+		var p: String = pastas.pop_back()
+		for d in DirAccess.get_directories_at(p):
+			if d not in ["testes", ".godot"]:
+				pastas.append(p.path_join(d))
+		for arq in DirAccess.get_files_at(p):
+			if arq.ends_with(".gd"):
+				for m in regex.search_all(FileAccess.get_file_as_string(p.path_join(arq))):
+					vistos[m.get_string(1)] = arq
+	conferir(vistos.size() > 25, "achou as chamadas (%d)" % vistos.size())
+	for arma: Dictionary in load("res://combate/armas.gd").DADOS.values():
+		for campo: String in ["som", "som_recarga"]:
+			if arma.get(campo, "") != "":
+				vistos[arma[campo]] = "armas.gd"
+	for id: String in vistos:
+		conferir(Audio.existe(id), "%s usado em %s" % [id, vistos[id]])
+
+
 ## Último de propósito: depois dele o jogo fecha, e não pode sobrar aviso de recurso em uso.
 func teste_encerrar() -> void:
 	await iniciar_partida()
