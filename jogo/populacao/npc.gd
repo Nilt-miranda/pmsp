@@ -307,10 +307,19 @@ func falar(texto: String, segundos := 3.0) -> void:
 		return
 	var j := Jogo.jogador
 	if j and j.global_position.distance_to(global_position) < 18.0:
-		Interface.legenda(ficha.get("nome_guerra", ficha.nome.get_slice(" ", 0)), texto, segundos)
+		Interface.legenda(_como_aparece(), texto, segundos)
 	if estado in ["parado", "abordado"] and _pose == "":
 		_pose = "conversar"
 		get_tree().create_timer(segundos).timeout.connect(_parar_de_falar)
+
+
+## Nome na legenda. De quem ainda não se identificou, a `abordagem` grava "rotulo"; de quem só passa, não se sabe o nome.
+func _como_aparece() -> String:
+	if ficha.has("rotulo"):
+		return ficha.rotulo
+	if _passeio and ficha.papel != "policial" and not ficha.conhece_jogador:
+		return "Mulher" if ficha.genero == "f" else "Homem"
+	return ficha.get("nome_guerra", ficha.nome.get_slice(" ", 0))
 
 
 func _parar_de_falar() -> void:

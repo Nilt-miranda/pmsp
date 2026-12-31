@@ -243,3 +243,14 @@ func teste_sentado_no_veiculo() -> void:
 	await quadros(3)
 	igual(n.corpo.position.y, 0.0, "pés no chão ao sair")
 	conferir(n.algemado, "continua algemado")
+
+
+func teste_legenda_nao_entrega_o_nome() -> void:
+	await _rua()
+	var n := _pessoa({"papel": "suspeito", "nome": "Caio Lima", "genero": "m"})
+	igual(n._como_aparece(), "Caio", "com dono e sem rótulo, usa o nome")
+	n.ficha.rotulo = "Homem"
+	igual(n._como_aparece(), "Homem", "rótulo da abordagem vale mais")
+	n.ficha.erase("rotulo")
+	n._passeio = true
+	igual(n._como_aparece(), "Homem", "quem só passa não tem nome")
