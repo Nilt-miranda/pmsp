@@ -192,7 +192,7 @@ def main():
         areas = sorted(re.findall(r"teste_(\w+)\.gd$", subprocess.run(["git", "ls-files", "jogo/testes"], cwd=RAIZ, capture_output=True, text=True).stdout, re.M))
         ruins = []
         for area in areas:
-            r = subprocess.run([sys.executable, __file__, "testar", "--gravado", area], capture_output=True, text=True, encoding="utf8", errors="replace")
+            r = subprocess.run([sys.executable, __file__, "testar", "--gravado", area], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf8", errors="replace")
             linhas = [l[:300] for l in r.stdout.splitlines() if re.match(r"FALHOU|       - |       · |RESULTADO|TEMPO|FILA", l)]
             print(f"== {area}\n" + "\n".join(linhas or r.stdout.splitlines()[-15:]), flush=True)
             if r.returncode:
