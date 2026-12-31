@@ -16,11 +16,15 @@ extends Node
 ##   dirigir_ate(destino, {"urgente", "sirene", "vel", "encostar"})  segue as ruas e encosta; sinal chegou()
 ##   seguir_rota(pontos, vel_kmh, {"desviar", "ignorar_semaforo", "urgente"}) ; sinal chegou(). Reduz sozinho nas curvas.
 ##   seguir_veiculo(alvo, distancia) ; circular(vel_kmh) ; fugir_de(alvo) ; encostar_em(pos) ; parar_ia()
+## Rua viva: estacionar_perto(ficha, pos) ; roubado_parado_do_dia() ; soltar_perto(ficha, pos, min, max). Os dois que criam carro
+##   devolvem null se a placa já está em cena, e quem pediu tira o carro depois com remover(v) ou dispensar(v).
 ## Eventos.colisao_veiculo: força = km/h perdidos na batida (ou km/h do carro, se atropelou alguém).
 
 const Malha := preload("res://veiculos/malha.gd")
 const Transito := preload("res://veiculos/transito.gd")
 const Veiculo := preload("res://veiculos/veiculo.gd")
+const Vagas := preload("res://veiculos/vagas.gd")
+const Parados := preload("res://veiculos/parados.gd")
 
 const CORES := {"prata": Color("a9adb0"), "branco": Color("e6e5e0"), "preto": Color("17181a"), "cinza": Color("5b6064"),
 	"vermelho": Color("8c1f22"), "azul": Color("27466b"), "bege": Color("b7a98a"), "verde": Color("2f4a3a")}
@@ -32,9 +36,12 @@ const LETRAS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 var registro := {}
 var malha: Malha
 var transito: Transito
+var parados: Parados
 
+var _vagas: Vagas
 var _roubados: Array[String] = [] ## placas dos roubados/furtados do dia
 var _salvos: Array = []
+var _sortear_parados := false ## save de antes de existirem os roubados parados
 var _quadro_lista := -1
 var _lista: Array = []
 var _pessoas: Array = []
@@ -46,8 +53,11 @@ func _ready() -> void:
 	transito = Transito.new()
 	transito.name = "Transito"
 	add_child(transito)
+	parados = Parados.new()
+	parados.name = "Parados"
+	add_child(parados)
 	Eventos.jogo_iniciado.connect(_ao_iniciar)
-	Eventos.interior_saiu.connect(func(_id): transito.encher.call_deferred())
+	Eventos.interior_saiu.connect(func(_id): _encher_a_rua.call_deferred())
 	Relogio.dia_passou.connect(func(_d): sortear_roubados())
 
 
@@ -57,16 +67,26 @@ func novo_jogo() -> void:
 	_salvos = []
 	malha.interdicoes.clear()
 	transito.limpar()
+	parados.limpar()
 
 
 func _ao_iniciar(novo: bool) -> void:
 	transito.limpar()
+	vagas() # monta a planta agora: no meio do jogo daria um tranco
 	if _roubados.is_empty():
 		sortear_roubados()
+	elif _sortear_parados:
+		parados.sortear(_roubados)
+	_sortear_parados = false
 	if novo or _salvos.is_empty():
 		_preparar_frota()
 	else:
 		_recriar_salvos()
+	_encher_a_rua()
+
+
+func _encher_a_rua() -> void:
+	parados.atualizar(true)
 	transito.encher()
 
 
@@ -114,12 +134,18 @@ func marcar_recuperado(placa: String) -> void:
 	if registro.has(placa):
 		registro[placa].situacao = "regular"
 	_roubados.erase(placa)
+	parados.recuperar(placa)
 
 
-## Um roubado que ainda não está rodando na cena ({} se todos já estão).
+## 1 ou 2 roubados do dia que estão estacionados, com o lugar conhecido mais perto: [{"placa", "lugar"}].
+func roubado_parado_do_dia() -> Array:
+	return parados.lista.map(func(e: Dictionary) -> Dictionary: return {"placa": e.placa, "lugar": e.lugar})
+
+
+## Um roubado que roda pela cidade e ainda não está em cena ({} se não sobrou nenhum). Os parados do dia não contam.
 func roubado_fora_de_cena() -> Dictionary:
 	var em_cena := _placas_em_cena()
-	var fora := _roubados.filter(func(p): return not em_cena.has(p))
+	var fora := _roubados.filter(func(p): return not em_cena.has(p) and not parados.tem(p))
 	return {} if fora.is_empty() else registro[fora.pick_random()]
 
 
@@ -139,6 +165,7 @@ func sortear_roubados() -> void:
 			f.sinais = ["vidro_quebrado"]
 		registro[f.placa] = f
 		_roubados.append(f.placa)
+	parados.sortear(_roubados)
 	# O registro não cresce para sempre: esquece placas comuns de quem já saiu de cena.
 	if registro.size() > 600:
 		for p: String in registro.keys():
@@ -170,6 +197,55 @@ func criar(tipo: String, onde: Transform3D, ficha: Dictionary = {}) -> Node3D:
 	(Jogo.principal.veiculos if Jogo.principal and Jogo.principal.veiculos else self).add_child(v)
 	_quadro_lista = -1
 	return v
+
+
+## Põe o carro da ficha parado numa vaga da rua a até `raio` metros de `pos`, na mais próxima que estiver livre:
+## junto à guia, na mão certa, longe de garagem, faixa, esquina e ponto de ônibus. Fica trancado e sem condutor.
+## null se não houver vaga ou se a placa já estiver em cena. Não confere se o jogador está olhando.
+func estacionar_perto(ficha: Dictionary, pos: Vector3, raio: float = 45.0) -> Node3D:
+	var tipo: String = ficha.get("modelo", "hatch")
+	if por_placa(ficha.get("placa", "")) != null:
+		return null
+	var m := medidas(tipo)
+	for v in vagas().perto(pos, m.comprimento, m.largura, raio):
+		if vagas().livre(v.t, m.comprimento, m.largura):
+			return criar(tipo, v.t, ficha)
+	return null
+
+
+## Põe o veículo da ficha para circular, a uma distância de `pos` entre `minimo` e `maximo`, fora da vista do jogador
+## (ou, se não der, a mais de 80 m dele). null se não couber agora ou se a placa já estiver em cena.
+## O trânsito não o recicla: no fim, chame dispensar(v), que o devolve ao trânsito, ou remover(v).
+func soltar_perto(ficha: Dictionary, pos: Vector3, minimo: float, maximo: float) -> Node3D:
+	if por_placa(ficha.get("placa", "")) != null:
+		return null
+	return transito.soltar(ficha, pos, minimo, maximo)
+
+
+func por_placa(placa: String) -> Node3D:
+	if placa != "":
+		for v in lista():
+			if is_instance_valid(v) and v.ficha.placa == placa:
+				return v
+	return null
+
+
+## Linha de dados/tipos.json: comprimento, largura, nome...
+func medidas(tipo: String) -> Dictionary:
+	return Dados.ler("res://veiculos/dados/tipos.json")[tipo]
+
+
+## Planta das vagas de rua, montada na primeira vez que alguém precisa.
+func vagas() -> Vagas:
+	if _vagas == null:
+		_vagas = Vagas.new()
+	return _vagas
+
+
+## O ponto está no quadro da câmera? Não conta parede no caminho.
+func a_vista(pos: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and cam.is_position_in_frustum(pos + Vector3.UP)
 
 
 func remover(v: Node3D) -> void:
@@ -379,7 +455,7 @@ func exportar() -> Dictionary:
 		salvos.append({"tipo": v.tipo, "ficha": v.ficha.duplicate(true), "pos": [o.x, o.y, o.z], "giro": v.global_rotation.y, "dano": v.dano,
 			"trancado": v.trancado, "permitidos": v.assentos_permitidos, "farol": v.farol,
 			"jogador": v.assento_de(Jogo.jogador) if Jogo.jogador else ""})
-	return {"salvos": salvos, "roubados": roubados_do_dia()}
+	return {"salvos": salvos, "roubados": roubados_do_dia(), "parados": parados.exportar()}
 
 
 func importar(d: Dictionary) -> void:
@@ -389,6 +465,8 @@ func importar(d: Dictionary) -> void:
 		f.ano = int(f.ano)
 		registro[f.placa] = f
 		_roubados.append(f.placa)
+	_sortear_parados = not d.has("parados")
+	parados.importar(d.get("parados", []).filter(func(e): return registro.has(e.placa)))
 
 
 func _recriar_salvos() -> void:

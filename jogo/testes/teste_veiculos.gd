@@ -272,6 +272,6 @@ func teste_salvar_na_viatura() -> void:
 	if v:
 		igual(v.quem_esta("passageiro"), Jogo.jogador, "jogador no banco")
 		conferir(absf(v.dano - 20.0) < 0.1, "dano guardado")
-	igual(Veiculos.lista().filter(func(x): return not x.reciclavel).size(), 6, "frota sem duplicar")
+	igual(Veiculos.lista().filter(func(x): return not x.reciclavel and not Veiculos.parados.tem(x.ficha.placa)).size(), 6, "frota sem duplicar")
 	igual(Veiculos.roubados_do_dia().size(), roubados, "roubados guardados")
 	DirAccess.remove_absolute(Salvamento.caminho(8))

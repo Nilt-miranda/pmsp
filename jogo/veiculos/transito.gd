@@ -41,11 +41,6 @@ func desejado() -> int:
 	return int(round(MAXIMO * MOVIMENTO[Relogio.hora()]))
 
 
-func _a_vista(pos: Vector3) -> bool:
-	var cam := get_viewport().get_camera_3d()
-	return cam != null and cam.is_position_in_frustum(pos + Vector3.UP)
-
-
 func _retirar() -> void:
 	var foco := Jogo.jogador.global_position
 	for v: Node3D in _comuns():
@@ -53,7 +48,7 @@ func _retirar() -> void:
 			continue
 		var d := v.global_position.distance_to(foco)
 		var preso: bool = v.ia != null and v.ia.preso_de_vez()
-		if d > SUMIR or v.global_position.y < -5.0 or ((d > LONGE or (preso and d > 14.0)) and not _a_vista(v.global_position)) \
+		if d > SUMIR or v.global_position.y < -5.0 or ((d > LONGE or (preso and d > 14.0)) and not Veiculos.a_vista(v.global_position)) \
 				or (preso and v.ia.parado_ha > 40.0 and d > 30.0):
 			Veiculos.remover(v)
 
@@ -84,7 +79,7 @@ func _nascer() -> void:
 		if estacionado:
 			pos += malha.direita(rumo) * 2.85
 		var d := pos.distance_to(foco)
-		if d < PERTO or d > LONGE or (d < 105.0 and _a_vista(pos)) or not Veiculos.lugar_livre(pos, 11.0):
+		if d < PERTO or d > LONGE or (d < 105.0 and Veiculos.a_vista(pos)) or not Veiculos.lugar_livre(pos, 11.0):
 			continue
 		var ficha := {}
 		if randf() < CHANCE_ROUBADO:
@@ -97,6 +92,42 @@ func _nascer() -> void:
 			v.linear_velocity = malha.RUMOS[rumo] * 7.0
 			v.circular(randf_range(34.0, 48.0))
 		return
+
+
+## Ver Veiculos.soltar_perto. Percorre todos os trechos em vez de sortear: se couber, acha.
+func soltar(ficha: Dictionary, pos: Vector3, minimo: float, maximo: float) -> Node3D:
+	var malha := Veiculos.malha
+	var foco: Vector3 = Jogo.jogador.global_position if Jogo.jogador and not Mundo.em_interior() else pos
+	var escondidos: Array[Transform3D] = []
+	var longe: Array[Transform3D] = []
+	for ix in malha.xs.size():
+		for iz in malha.zs.size():
+			for rumo in 4:
+				var de := Vector2i(ix, iz)
+				var para := malha.vizinho(de, rumo)
+				if para == malha.NENHUM or malha.interditado(de, para):
+					continue
+				var a := malha.centro(de) + malha.faixa(de, rumo)
+				var t := 20.0
+				while t < malha.centro(de).distance_to(malha.centro(para)) - 24.0:
+					var p: Vector3 = a + malha.RUMOS[rumo] * t
+					t += 6.0
+					var d := Vector2(p.x - pos.x, p.z - pos.z).length()
+					if d < minimo or d > maximo or not Veiculos.lugar_livre(p, 11.0) or p.distance_to(foco) < 15.0:
+						continue
+					var onde := Transform3D(Basis.looking_at(malha.RUMOS[rumo]), p)
+					if not Veiculos.a_vista(p):
+						escondidos.append(onde)
+					elif p.distance_to(foco) > 80.0:
+						longe.append(onde)
+	var opcoes := longe if escondidos.is_empty() else escondidos
+	if opcoes.is_empty():
+		return null
+	var onde: Transform3D = opcoes.pick_random()
+	var v: Node3D = Veiculos.criar(ficha.get("modelo", "hatch"), onde, ficha)
+	v.linear_velocity = -onde.basis.z * 7.0
+	v.circular(randf_range(34.0, 48.0))
+	return v
 
 
 func _sortear_modelo() -> String:
