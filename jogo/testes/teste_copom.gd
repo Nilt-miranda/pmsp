@@ -173,6 +173,7 @@ func teste_placa() -> void:
 	var r: Dictionary = await Copom.consultar_placa("abc1d23")
 	igual(r.get("situacao"), "roubado", "situação")
 	igual(Copom.nota, 100, "leitura certa")
+	igual(Copom.contatos, 1, "conta como contato")
 	conferir(Copom.historico[-1].texto.contains("roubo"), "COPOM avisou: " + Copom.historico[-1].texto)
 	# Leitura errada (índice 2 = outra placa) e depois a certa. O contato já está aberto.
 	_responder([2, 0])
@@ -271,6 +272,7 @@ func teste_tecla_responde_e_consome() -> void:
 	Input.parse_input_event(e)
 	conferir(await ate(func() -> bool: return not Copom.radio_aberto(), 3.0), "Q guarda")
 	igual(Copom.nota, 100, "abrir e guardar sem falar não custa")
+	igual(Copom.contatos, 0, "nem conta como contato")
 
 
 func teste_salvar_carregar() -> void:

@@ -46,6 +46,7 @@ var _interrompido := false
 var _exige_livre := false
 var _contato := 0.0
 var _erros_no_contato := 0
+var _falou := false
 var _contatos_ruins := 0
 var _ultimo_qth := {}
 var _chegada_informada := true
@@ -97,6 +98,7 @@ func transmitir(quem: String, texto: String) -> void:
 	historico.append({"hora": Relogio.texto_hora(), "quem": quem, "texto": texto})
 	if historico.size() > HISTORICO_MAX:
 		historico.pop_front()
+	_falou = _falou or (_ocupado and quem == vtr())
 	_radio.mostrar_fala(quem, texto, quem == vtr())
 	Eventos.radio_transmitido.emit(quem, texto)
 
@@ -121,7 +123,6 @@ func despachar(oc: Dictionary) -> bool:
 	_oc_despacho = {}
 	if g != _geracao:
 		return false
-	contatos += 1
 	await _guardar_radio()
 	return aceitou and g == _geracao
 
@@ -445,16 +446,9 @@ func _conversa_despacho(oc: Dictionary, g: int) -> bool:
 	if r != "certa" and r != "errada":
 		return false
 	var d: Dictionary = oc.dados
-	var detalhe := str(d.get("despacho", ""))
-	if d.has("caracteristicas"):
-		detalhe += (" " if detalhe != "" else "") + str(d.caracteristicas)
-	detalhe = detalhe.strip_edges()
-	if detalhe != "":
-		detalhe = detalhe[0].to_upper() + detalhe.substr(1)
-		if not detalhe[-1] in [".", "!", "?"]:
-			detalhe += "."
+	var detalhe := " ".join(PackedStringArray([_frase(d.get("despacho", "")), _frase(d.get("caracteristicas", ""))])).strip_edges()
 	var natureza := str(oc.get("natureza", "Averiguação"))
-	natureza = natureza.substr(0, 1).to_upper() + natureza.substr(1)
+	natureza = _maiuscula(natureza)
 	var endereco := str(oc.get("endereco", Mundo.endereco_em(oc.pos)))
 	await _copom("despacho_urgente" if int(oc.get("prioridade", 1)) >= 3 else "despacho", {"natureza": natureza, "endereco": endereco}, g)
 	if detalhe != "":
@@ -472,6 +466,16 @@ func _conversa_despacho(oc: Dictionary, g: int) -> bool:
 		"fixa":
 			await _conversa_recusa(oc, g)
 	return false
+
+
+func _maiuscula(t: String) -> String:
+	return t.substr(0, 1).to_upper() + t.substr(1)
+
+
+## Texto de outro sistema como frase: maiúscula no começo e ponto no fim.
+func _frase(texto: Variant) -> String:
+	var t := _maiuscula(str(texto).strip_edges())
+	return t if t == "" or t[-1] in [".", "!", "?"] else t + "."
 
 
 func _conversa_recusa(oc: Dictionary, g: int) -> void:
@@ -533,7 +537,6 @@ func _menu(g: int) -> void:
 		if item == "encerrar":
 			await _falar("encerrar", "Encerrar", g)
 			_contato = 0.0
-			contatos += 1
 			break
 		if item == "chamar":
 			var r := await _falar("chamada", "Chame o COPOM", g, {"cancelavel": true})
@@ -647,7 +650,7 @@ func _conversa_motivo_apoio(g: int) -> void:
 
 func _conversa_apoio(motivo: String, prioridade: int, g: int) -> void:
 	Audio.tocar("radio_abre")
-	transmitir(vtr(), str(_d().jogador.apoio).format({"motivo": motivo.substr(0, 1).to_upper() + motivo.substr(1)}))
+	transmitir(vtr(), str(_d().jogador.apoio).format({"motivo": _maiuscula(motivo)}))
 	if apoio.a_caminho(motivo):
 		await _copom("apoio_a_caminho", {}, g)
 		return
@@ -895,11 +898,15 @@ func _guardar_radio() -> void:
 	if g != _geracao:
 		return
 	_soltar_canal()
-	experiencia += 1
-	_contatos_ruins = _contatos_ruins + 1 if _erros_no_contato >= 2 else 0
-	if _erros_no_contato == 0:
-		Vida.mudar_atributo("comunicacao", 0.2)
+	# Abrir e guardar sem falar não conta.
+	if _falou or _erros_no_contato > 0:
+		contatos += 1
+		experiencia += 1
+		_contatos_ruins = _contatos_ruins + 1 if _erros_no_contato >= 2 else 0
+		if _erros_no_contato == 0:
+			Vida.mudar_atributo("comunicacao", 0.2)
 	_erros_no_contato = 0
+	_falou = false
 
 
 func _soltar_canal() -> void:
@@ -922,6 +929,7 @@ func _interromper() -> void:
 	_soltar_canal()
 	_contato = 0.0
 	_erros_no_contato = 0
+	_falou = false
 	_ultimo_qth = {}
 	_oc_despacho = {}
 	_chegada_informada = true
