@@ -74,7 +74,7 @@ void fragment() {
 		vec2 f = abs(fract(b) - 0.5);
 		float w = clamp(fwidth(uv.x) + fwidth(uv.y), 0.0, 1.0);
 		float massa = max(smoothstep(0.455 - w, 0.475 + w, f.x), smoothstep(0.43 - w, 0.46 + w, f.y)) * (1.0 - smoothstep(0.05, 0.2, w));
-		vec3 t = vec3(0.38, 0.135, 0.065) * (0.75 + 0.5 * h1(floor(b)));
+		vec3 t = vec3(0.31, 0.128, 0.072) * (0.75 + 0.5 * h1(floor(b)));
 		cor = mix(t, vec3(0.33, 0.31, 0.28), max(massa, 0.18));
 		cor *= 0.72 + 0.45 * r1.r;
 		asp = 0.97;

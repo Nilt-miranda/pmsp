@@ -60,7 +60,7 @@ def padaria():
     porta_vidro(p, f[2], "#7a4f2e")
     for a, b in ((-12, -1.1), (1.1, 12)): p.caixa(a, b, 0, .05, 0, .48, "#7a3b2a", OWN, ch=.01, sem="tb")
     p.toldo(-11.6, 11.6, 3.35, .02, 1.35, ("#a83a2e", "#efe8d8"), .5, .5)
-    faixa(p, -11.4, 11.4, 3.65, 5.05, "#6e2b1e"); p.texto("PADARIA ESTRELA DA MANHÃ", .5, 4.06, .35, .62, "#f4d98a", peso=.012)
+    faixa(p, -11.4, 11.4, 3.65, 5.05, "#6e2b1e"); p.texto("PADARIA ESTRELA DA MANHÃ", .6, 3.98, .35, .82, "#f4d98a", peso=.012)
     # Estrela de cinco pontas.
     pts = [(-10.3 + math.sin(i * math.pi / 5) * (.5 if i % 2 == 0 else .2), 4.36 + math.cos(i * math.pi / 5) * (.5 if i % 2 == 0 else .2)) for i in range(10)]
     for i in range(10): a, b = pts[i], pts[(i + 1) % 10]; p.face([(-10.3, .4, 4.36), (a[0], .36, a[1]), (b[0], .36, b[1])], "#e3b23c", LETREIRO, (0, 1, 0))
@@ -97,7 +97,7 @@ def batalhao():
     f = [(-1.1, 1.1, .05, 2.6), (-4.2, -1.9, .9, 2.6), (1.9, 4.2, .9, 2.6)]
     p.corpo(-5, 5, 0, 7.5, 0, 8.6, f, (), (), chanfro=.08); porta_vidro(p, f[0], "#15171a"); janelas(p, f[1:], 2, grade=True)
     p.caixa(-5.02, 5.02, 0, .05, 0, .8, azul, OWN, sem="tb"); p.marquise(-2.2, 2.2, 2.85, 1.3, .22)
-    p.texto("57º BPM/M", 0, 3.5, 0, .62, "#15171a", OWN, .06, .02); p.texto("POLÍCIA MILITAR", 0, 7.75, 0, .5, "#15171a", OWN, .06, .015)
+    p.texto("57º BPM/M", 0, 3.45, 0, .85, "#15171a", OWN, .06, .02); p.texto("POLÍCIA MILITAR", 0, 7.7, 0, .62, "#15171a", OWN, .06, .015)
     p.laje(-5, 5, 0, 7.5, 8.6, .4); p.laje(-24.5, 24.5, 7, 32, 7.4, .5)
     p.caixa_dagua(16, 26, 7.4, 1.0); p.em(); p.tubo([(-16, -24, 7.4), (-16, -24, 19)], .14, 6, verm, METAL, True); p.tubo([(-16, -24, 15), (-16, -24, 18.6)], .2, 6, BRANCO, OWN)
     # Jardim, muro baixo com grade e mastros.
@@ -123,7 +123,7 @@ def delegacia():
     for a0, b0 in ((-19, -6.5), (6.5, 19)):
         for i in range(14): u = a0 + (b0 - a0) * i / 13; p.caixa(u - .05, u + .05, 0, .5, 4.4, 6.6, CINZA, CONCRETO, sem="t")
     p.caixa(-20.05, 20.05, 0, .55, 6.6, 7.0, CINZA, CONCRETO, ch=.05, sem="t"); p.caixa(-20.05, 20.05, 0, .55, 4.1, 4.4, CINZA, CONCRETO, ch=.05, sem="t")
-    p.caixa(-5.2, 5.2, 0, 1.5, 3.0, 4.2, "#1b1e21", OWN, ch=.05, sem="t"); p.texto("98º DISTRITO POLICIAL", 0, 3.52, 1.5, .5, BRANCO, peso=.01); p.texto("POLÍCIA CIVIL", 0, 3.16, 1.5, .22, "#c9c9c4")
+    p.caixa(-5.2, 5.2, 0, 1.5, 3.0, 4.2, "#1b1e21", OWN, ch=.05, sem="t"); p.texto("98º DISTRITO POLICIAL", 0, 3.5, 1.5, .56, BRANCO, peso=.01); p.texto("POLÍCIA CIVIL", 0, 3.16, 1.5, .22, "#c9c9c4")
     for u in (-4.9, 4.9): p.tubo([(u, 1.2, 0), (u, 1.2, 3.0)], .09, 10, CINZA, CONCRETO, False); p.col(u - .1, u + .1, -1.3, -1.1, 0, 3)
     p.caixa(-20.02, 20.02, 0, .04, 0, .7, "#4a4f52", OWN, sem="tb")
     p.laje(-20, 20, 0, 24, 7.6, .5); p.caixa_dagua(12, 18, 7.6, 1.0); p.antena(-9, 12, 7.6); p.em(); p.tubo([(-14, -16, 7.6), (-14, -16, 14)], .06, 6, "#b3202a", METAL); p.col(-20, 20, 0, 24, 0, 8.1)
@@ -136,7 +136,7 @@ def bar():
     p.corpo(-12, 12, 0, 15, 0, 5.0, f, [(-4, -2.8, 1, 2.1)], [], cega=TIJOLO)
     p.vitrine(f[1], 0, 3, tema); p.vitrine(f[3], 0, 3, tema); p.rolo(f[0], cor="#7c5a2e"); p.porta(f[2], cor="#6d4322", tipo=OWN); p.janela(f[4], 0, 3, grade=True)
     for a, b in ((-12, -11.05), (-6.15, -5.25), (-1.45, -1.05), (1.05, 1.45), (5.65, 12)): p.caixa(a, b, 0, .04, 0, 1.1, "#2f5a63", OWN, sem="tb")
-    p.caixa(-9.5, 7.5, 0, .3, 3.15, 4.55, "#b3202a", OWN, ch=.05, sem="t"); p.caixa(-9.3, 7.3, .3, .32, 3.25, 4.45, "#e3b23c", LETREIRO, sem="t"); p.texto("BAR DO TONHÃO", -1.0, 3.55, .32, .72, "#8e1a20", OWN, peso=.03)
+    p.caixa(-9.5, 7.5, 0, .3, 3.15, 4.55, "#b3202a", OWN, ch=.05, sem="t"); p.caixa(-9.3, 7.3, .3, .32, 3.25, 4.45, "#e3b23c", LETREIRO, sem="t"); p.texto("BAR DO TONHÃO", -1.0, 3.45, .32, .9, "#8e1a20", OWN, peso=.03)
     p.toldo(-5.4, 5.8, 3.12, .32, 1.0, ("#e3b23c", "#b3202a"), .3, .6)
     # Engradados e botijão ao lado da porta fechada.
     for i, (u, v) in enumerate(((-10.6, 0), (-10.6, .33), (-10.1, 0), (-10.6, .66))): p.caixa(u - .22, u + .22, .05, .42, v, v + .31, ("#b3202a", "#d9a92c")[i % 2], OWN, ch=.02, sem="b")
@@ -174,7 +174,7 @@ def hospital():
     janelas(p, a, 3, moldura="#3a3f44"); janelas(p, b, 3, simples=True, prof=.16); porta_vidro(p, f[0], "#c9c9c4"); janelas(p, f[1:], 5, moldura="#c9c9c4", peitoril=False)
     for z in (3.9, 7.3, 10.4): p.caixa(-25.03, 25.03, 0, .07, z, z + .2, "#3d7f86", OWN, sem="t")
     # Cobertura de embarque sobre a calçada e volume vertical com a cruz.
-    p.caixa(-9, 9, 0, 2.3, 3.15, 3.75, BRANCO, PAREDE, ch=.05, sem="t"); p.caixa(-9.02, 9.02, 2.3, 2.34, 3.2, 3.7, verm, OWN, sem="t"); p.texto("PRONTO-SOCORRO MUNICIPAL", 0, 3.3, 2.34, .34, "#f4efe2", peso=.008)
+    p.caixa(-9, 9, 0, 2.3, 3.15, 3.75, BRANCO, PAREDE, ch=.05, sem="t"); p.caixa(-9.02, 9.02, 2.3, 2.34, 3.2, 3.7, verm, OWN, sem="t"); p.texto("PRONTO-SOCORRO MUNICIPAL", 0, 3.27, 2.34, .4, "#f4efe2", peso=.008)
     p.caixa(-3.2, 3.2, 0, .5, 3.75, 12.6, BRANCO, PAREDE, ch=.06); p.caixa(-.45, .45, .5, .6, 8.3, 11.3, verm, LETREIRO, ch=.03, sem="t"); p.caixa(-1.5, 1.5, .5, .61, 9.35, 10.25, verm, LETREIRO, ch=.03, sem="t")
     p.texto("EMERGÊNCIA 24 HORAS", 0, 6.6, .5, .42, verm, LETREIRO)
     p.laje(-25, 25, 0, 32, 10.6, .7); p.caixa_dagua(15, 24, 10.6, 1.2); p.caixa_dagua(11.5, 24, 10.6, 1.2)

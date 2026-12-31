@@ -22,7 +22,7 @@ func preparar(lampadas: Array[Dictionary], lentes: Array[Dictionary], dono_do_ce
 	for i in MAXIMO:
 		var l := OmniLight3D.new()
 		l.visible = false
-		l.omni_attenuation = 1.0
+		l.omni_attenuation = 1.15
 		l.light_specular = 0.25
 		add_child(l)
 		_luzes.append(l)
@@ -90,4 +90,4 @@ func _postes() -> void:
 		luz.position = l.pos
 		luz.light_color = l.cor
 		luz.omni_range = l.alcance
-		luz.light_energy = 7.0 * noite * smoothstep(LONGE, PERTO, perto[i][0])
+		luz.light_energy = 15.0 * noite * smoothstep(LONGE, PERTO, perto[i][0])

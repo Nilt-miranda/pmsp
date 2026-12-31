@@ -125,11 +125,18 @@ LOJAS = [("Farmácia Santa Rita", "remédios · perfumaria", "#f1efe8", "#b3202a
          ("Barbearia Navalha", "fila por ordem de chegada", "#17191b", "#d8d2c2"), ("Assistência Celular", "troca de tela na hora", "#2b2e31", "#e3b23c"),
          ("Sapataria Dois Irmãos", "conserto · chave", "#6b4a2b", "#f1e6d0"), ("Tecidos Aurora", "por metro e no quilo", "#d3c7ac", "#5b2b26"),
          ("Lanchonete Boa Hora", "prato feito · lanche", "#b98f2e", "#2b1a10"), ("Drogaria Popular", "entrega no bairro", "#f1efe8", "#1f6a3f"),
-         ("Lavanderia Rápida", "lava e passa", "#5b8ba6", "#ffffff"), ("Imobiliária Lar Certo", "aluga · vende", "#dcd8cc", "#7b2f1f")]
+         ("Lavanderia Rápida", "lava e passa", "#5b8ba6", "#ffffff"), ("Imobiliária Lar Certo", "aluga · vende", "#dcd8cc", "#7b2f1f"),
+         ("Armarinho Linha Fina", "botão · zíper · lã", "#a9466a", "#fbf0e6"), ("Sorveteria Polo Sul", "massa e picolé", "#cfe3e8", "#1f4e79"),
+         ("Quitanda da Praça", "fruta fresca todo dia", "#55783a", "#f4efe2"), ("Brechó da Lu", "roupa boa e barata", "#c08672", "#2b1a10"),
+         ("Chaveiro Rápido", "cópia · abertura", "#e3b23c", "#8e1a20"), ("Mundo dos Colchões", "entrega e monta", "#1f3a5f", "#f1efe8")]
 OFICINAS = [("Auto Mecânica Zequinha", "freio · suspensão · motor", "#e3b23c", "#1b1e21"), ("Metalúrgica São Jorge", "corte · dobra · solda", "#33475a", "#e8e2d3"),
             ("Funilaria e Pintura Souto", "orçamento sem compromisso", "#c9c5ba", "#8e1a20"), ("Depósito Irmãos Reis", "areia · bloco · cimento", "#a65a3a", "#f6ecd8"),
             ("Auto Elétrica Faísca", "bateria · alternador", "#1b1e21", "#e3b23c"), ("Marcenaria Tamburi", "móveis sob medida", "#6d4a2c", "#f0e2c4"),
-            ("Transportes Vale Verde", "carga fracionada", "#2f5a3f", "#e8e2d3"), ("Ferro-Velho do Alemão", "compra cobre e alumínio", "#d8d2c2", "#2b2e31")]
+            ("Transportes Vale Verde", "carga fracionada", "#2f5a3f", "#e8e2d3"), ("Ferro-Velho do Alemão", "compra cobre e alumínio", "#d8d2c2", "#2b2e31"),
+            ("Borracharia 24 Horas", "pneu novo e meia-vida", "#1f4e79", "#f4efe2"), ("Serralheria Portão Bom", "grade · portão · escada", "#5b2b26", "#e8e2d3"),
+            ("Embalagens Paulistana", "caixa · fita · sacola", "#c98d45", "#2b1a10"), ("Escapamentos Rodão", "troca na hora", "#8e1a20", "#e3b23c"),
+            ("Tornearia Precisão", "peças sob desenho", "#6d7072", "#f1efe8"), ("Vidraçaria Cristal", "box · espelho · vidro", "#5b8ba6", "#ffffff"),
+            ("Gráfica do Bairro", "cartão · faixa · panfleto", "#e8e2d3", "#1f4e79"), ("Retífica Três Irmãos", "motor a álcool e gasolina", "#2f4a3c", "#e3b23c")]
 
 
 def loja(nome, linha, fundo, cor):

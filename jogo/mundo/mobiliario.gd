@@ -56,6 +56,18 @@ func _desimpedido(p: Vector3, folga := 0.0) -> bool:
 	return true
 
 
+## Frente dos lugares com interior e das lojas: fica sem árvore nem abrigo tapando porta e letreiro.
+func _na_vitrine(p: Vector3) -> bool:
+	for id: String in Dados.mapa().lugares:
+		var l := Dados.lugar(id)
+		if l.interior and Dados.vetor(l.porta).distance_to(p) < (13.0 if id == "hospital" else 10.5):
+			return true
+	for l in _quadras.letreiros:
+		if Vector2(l.t.origin.x - p.x, l.t.origin.z - p.z).length() < 3.9:
+			return true
+	return false
+
+
 func _ocupar(p: Vector3, raio: float) -> void:
 	_livre.append(Vector3(p.x, p.z, raio))
 
@@ -82,7 +94,7 @@ func _postes() -> void:
 		if n % 4 == 0:
 			_kit.por("transformador", pos, para)
 		var led: bool = pos.x > -9.0 and pos.z < 9.0
-		lampadas.append({"pos": pos + para * 2.5 + Vector3.UP * 7.9, "cor": Color("#DCEDFF") if led else Color("#FFB45E"), "alcance": 19.0})
+		lampadas.append({"pos": pos + para * 2.5 + Vector3.UP * 7.9, "cor": Color("#DCEDFF") if led else Color("#FFB45E"), "alcance": 23.0})
 		var linha := "%d_%d_%d" % [p.eixo, p.rua, int(p.lado)]
 		if anterior.has(linha):
 			_fio(anterior[linha], pos, para)
@@ -154,6 +166,8 @@ func _calcadas() -> void:
 				t += 7.4
 				if not _desimpedido(na_guia, 0.5):
 					continue
+				if _na_vitrine(na_guia):
+					continue
 				if _rng.randf() < chance and not q.comunidade:
 					var especie := "arvore_a"
 					if q.bairro == "jardim_palmeiras":
@@ -167,22 +181,36 @@ func _calcadas() -> void:
 				for item: Array in [["ponto_onibus", meio - 6.0, 0.62, 2.8, -1.0], ["orelhao", meio + 9.0, 0.95, 1.0, 1.0], ["banca", meio + 24.0, 0.0, 0.0, 0.0]]:
 					if item[0] == "banca":
 						continue
-					for desvio: float in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 13.0, -13.0]:
+					for desvio: float in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 13.0, -13.0, 20.0, -20.0, 27.0, -27.0]:
 						var d: float = item[1] + desvio
 						var p := (Vector3(d, Planta.ALTURA, l[1]) if no_x else Vector3(l[1], Planta.ALTURA, d)) + dentro * float(item[2])
-						if _desimpedido(p, item[3]):
+						if _desimpedido(p, item[3]) and not _na_vitrine(p):
 							_kit.por(item[0], p, dentro * float(item[4]))
 							_ocupar(p, item[3])
 							break
 
 
 func _letreiros() -> void:
-	var usados := {"loja": 0, "oficina": 3}
+	var usos := {}
 	for l in _quadras.letreiros:
+		# Fica com o nome cujo uso mais próximo está mais longe daqui: vizinhos nunca repetem.
+		var o: Vector3 = l.t.origin
 		var opcoes: Array = _celulas[l.ramo]
-		usados[l.ramo] += 1
-		# Passo primo com o tamanho da lista: vizinhos nunca repetem.
-		_placas.append({"t": l.t, "l": l.l, "a": l.l / 4.0, "celula": opcoes[usados[l.ramo] * 5 % opcoes.size()], "aceso": 0.75 if l.ramo == "loja" else 0.0})
+		var melhor: Array = opcoes[0]
+		var folga := -1.0
+		var inicio := _rng.randi() % opcoes.size()
+		for k in opcoes.size():
+			var c: Array = opcoes[(inicio + k) % opcoes.size()]
+			var d := 9999.0
+			for u: Vector3 in usos.get(str(c), []):
+				d = minf(d, u.distance_to(o))
+			if d > folga:
+				folga = d
+				melhor = c
+		if not usos.has(str(melhor)):
+			usos[str(melhor)] = []
+		usos[str(melhor)].append(o)
+		_placas.append({"t": l.t, "l": l.l, "a": l.l / 4.0, "celula": melhor, "aceso": 0.75 if l.ramo == "loja" else 0.0})
 
 
 # --------------------------------------------------------------- praça
@@ -209,6 +237,8 @@ func _praca() -> void:
 	for x: float in [-66.0, -54.0]:
 		_lampiao(Vector3(x, Planta.ALTURA, 98))
 	_kit.por("banca", Vector3(-26, Planta.ALTURA, 107.5), Vector3.BACK)
+	for p: Vector3 in [Vector3(77.2, 0, -20), Vector3(106.8, 0, -20), Vector3(92, 0, -47)]:
+		_lampiao(p)
 	for i in 14:
 		_kit.por("moita", Vector3(-104.0 + i * 6.6, Planta.ALTURA, 39.6), Vector3.BACK)
 	for i in 25:
@@ -217,7 +247,7 @@ func _praca() -> void:
 
 func _lampiao(p: Vector3) -> void:
 	_kit.por("poste_praca", p, Vector3.BACK)
-	lampadas.append({"pos": p + Vector3.UP * 3.65, "cor": Color("#FFD9A0"), "alcance": 12.0})
+	lampadas.append({"pos": p + Vector3.UP * 3.65, "cor": Color("#FFD9A0"), "alcance": 14.0})
 
 
 ## Caminhos da praça, desenhados por cima da grama.

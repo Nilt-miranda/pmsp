@@ -80,6 +80,6 @@ void fragment() {
 		vec2 l = mix(d + 3.2, abs(d) - 6.2, vec2(equal(i, vec2(0.0))));
 		float e = exp(-(l.x * l.x + t.y * t.y) / 34.0) * step(13.0, abs(d.y)) + exp(-(l.y * l.y + t.x * t.x) / 34.0) * step(13.0, abs(d.x));
 		float longe = smoothstep(30.0, 50.0, distance(wp, CAMERA_POSITION_WORLD));
-		EMISSION = base * cor_poste * e * noite * longe * 5.0;
+		EMISSION = base * cor_poste * e * noite * longe * 9.0;
 	}
 }

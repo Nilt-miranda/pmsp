@@ -332,11 +332,14 @@ class Peca:
         t = (x + r.uniform(-.3, .3), -y + r.uniform(-.3, .3), z + alt * .5)
         s.tubo([(x, -y, z - .1), (x, -y, z + .25), ((x + t[0]) / 2, (-y + t[1]) / 2, z + alt * .28), t], 0, 7, TRONCO, OWN, False,
                [tronco * 1.6, tronco, tronco * .85, tronco * .6])
+        # Copa em cinco tufos desiguais na ponta dos galhos e um no alto: silhueta de árvore, não de bola.
         for i in range(5):
-            a = i * math.tau / 5 + r.random()
-            s.tubo([t, (t[0] + math.cos(a) * copa * .6, t[1] + math.sin(a) * copa * .6, z + alt * r.uniform(.68, .86))], 0, 5, TRONCO, OWN, False,
-                   [tronco * .5, tronco * .18])
-        s.folhas.append((t[0], -t[1], z + alt * .78, copa, alt * .3, n))
+            a = i * math.tau / 5 + r.uniform(-.35, .35); d = copa * r.uniform(.5, .72); h = z + alt * r.uniform(.66, .84)
+            q = (t[0] + math.cos(a) * d, t[1] + math.sin(a) * d, h)
+            s.tubo([t, q], 0, 5, TRONCO, OWN, False, [tronco * .5, tronco * .18])
+            k = r.uniform(.44, .62)
+            s.folhas.append((q[0], -q[1], h + .1, copa * k, copa * k * .72, n // 6))
+        s.folhas.append((t[0], -t[1], z + alt * .9, copa * .62, copa * .42, n // 5))
 
     def texto(s, txt, u, v, w, alt, cor=BRANCO, tipo=LETREIRO, prof=.05, peso=0.0):
         """Letra em relevo (Overpass), centrada em u, com a base em v."""
@@ -376,7 +379,7 @@ class Peca:
                 h = 1 - 2 * (i + .5) / n; a = i * 2.39996
                 e = math.sqrt(1 - h * h); k = r.uniform(.55, 1.0)
                 d = Vector((math.cos(a) * e * raio * k, math.sin(a) * e * raio * k, h * meia * k))
-                t = r.uniform(.42, .62) * raio
+                t = r.uniform(.5, .72) * raio
                 nr = (Vector((d.x, d.y, d.z * raio / meia)).normalized() + Vector((r.uniform(-.5, .5), r.uniform(-.5, .5), r.uniform(0, .5)))).normalized()
                 u = nr.cross(Vector((0, 0, 1)) if abs(nr.z) < .9 else Vector((1, 0, 0))).normalized(); w = nr.cross(u)
                 g = r.random() * math.tau

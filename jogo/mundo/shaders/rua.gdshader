@@ -90,6 +90,6 @@ void fragment() {
 			e += exp(-(l * l + t.x * t.x) / 34.0) * step(13.0, a.x);
 		}
 		float longe = smoothstep(30.0, 50.0, distance(wp, CAMERA_POSITION_WORLD));
-		EMISSION = cor * cor_poste * e * noite * longe * 5.0;
+		EMISSION = cor * cor_poste * e * noite * longe * 9.0;
 	}
 }

@@ -336,7 +336,7 @@ def fios():
     """Vão de 30 m ao longo de +X (a partir da origem); esticado conforme o vão."""
     p = peca("fios", 30, 53, alcance=170); p.em()
     n = 8
-    for w, z, flecha, r in ((-.9, 8.72, .55, .012), (-.35, 8.72, .55, .012), (.9, 8.72, .55, .012), (-.02, 7.2, .7, .02), (.0, 6.95, .75, .02), (.02, 6.7, .8, .02), (.06, 6.35, 1.0, .03), (-.05, 6.2, .85, .022)):
+    for w, z, flecha, r in ((-.9, 8.72, .55, .012), (-.35, 8.72, .55, .012), (.9, 8.72, .55, .012), (-.02, 7.2, .7, .02), (.0, 6.95, .8, .02), (.05, 6.7, 1.0, .03)):
         p.tubo([(30 * i / n, w, z - flecha * 4 * (i / n) * (1 - i / n)) for i in range(n + 1)], r, 3, "#1a1b1c", FIO, False)
 
 
@@ -395,17 +395,19 @@ def saco_lixo():
 def orelhao():
     p = peca("orelhao", 1.1, 63, alcance=110); p.em()
     p.tubo([(0, -.35, 0), (0, -.35, 1.35)], .05, 8, "#6d7173", METAL)
-    n, m = 9, 14; cor = "#2c5f9e"
-    # Casca de ovo aberta na frente.
-    def e(i, j, k): 
-        t = math.pi * i / n; a = math.radians(48) + math.radians(264) * j / m
-        return (math.sin(a) * math.sin(t) * .52 * k, math.cos(a) * math.sin(t) * .5 * k, 1.72 + math.cos(t) * .6 * k)
-    for k, inv in ((1, 0), (.955, 1)):
+    # Casca de ovo aberta na frente, lisa: azul por fora, amarela por dentro.
+    n, m = 11, 18
+    for k, cor, dentro in ((1, "#2c5f9e", False), (.955, "#e0a92e", True)):
+        base = len(p.v)
+        for i in range(n + 1):
+            t = math.pi * i / n
+            for j in range(m + 1):
+                a = math.radians(48) + math.radians(264) * j / m
+                p.v.append(p.p(math.sin(a) * math.sin(t) * .52 * k, math.cos(a) * math.sin(t) * .5 * k, 1.72 + math.cos(t) * .6 * k))
         for i in range(n):
             for j in range(m):
-                q = [e(i, j, k), e(i, j + 1, k), e(i + 1, j + 1, k), e(i + 1, j, k)]
-                b = [sum(x[d] for x in q) / 4 for d in range(3)]; f = (b[0], b[1], b[2] - 1.72)
-                p.face(q, cor if not inv else "#e0a92e", OWN, tuple(-x for x in f) if inv else f)
+                q = [base + i * (m + 1) + j, base + i * (m + 1) + j + 1, base + (i + 1) * (m + 1) + j + 1, base + (i + 1) * (m + 1) + j]
+                p.f.append(tuple(q if dentro else q[::-1])); p.info.append((hexa(cor), OWN, 0.0, True))
     p.caixa(-.13, .13, -.45, -.3, 1.4, 1.85, "#8b9092", METAL, ch=.02); p.caixa(-.17, -.13, -.42, -.32, 1.45, 1.8, ESCURO, OWN, ch=.015)
     p.col(-.3, .3, .1, .5, 0, 2.3)
 

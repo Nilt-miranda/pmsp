@@ -9,8 +9,8 @@ const VISTAS := {
 		[14, Vector3(-74, 2, 0), Vector3(-58, 3.5, 13)], [15, Vector3(163, 2, 0), Vector3(182, 3.5, 13)], [10, Vector3(166, 2, 2), Vector3(182, 5, -13)]],
 	"noite": [[20, Vector3(-122, 1.9, 60), Vector3(-119, 1.8, 0)], [20, Vector3(-46, 1.9, -5), Vector3(-90, 3, -14)], [21, Vector3(30, 1.9, 3), Vector3(60, 4, -14)],
 		[23, Vector3(118, 1.9, -30), Vector3(122, 6, -90)], [20, Vector3(-60, 2.4, 110), Vector3(-60, 2.5, 70)], [22, Vector3(180, 2.2, 134), Vector3(180, 5, 160)]],
-	"outros": [[17, Vector3(110, 1.9, 60), Vector3(122, 3, 125)], [18, Vector3(-3, 1.9, -200), Vector3(0, 5, -100)], [6, Vector3(200, 2.0, 121), Vector3(120, 3, 119)],
-		[10, Vector3(-120, 60, 230), Vector3(-60, 0, 60)], [10, Vector3(-100, 2, -243), Vector3(-160, 3, -249)], [10, Vector3(108, 9, 2), Vector3(88, 1, -32)]]}
+	"outros": [[17, Vector3(146, 5, 158), Vector3(146, 6, 200)], [18, Vector3(-3, 1.9, -200), Vector3(0, 5, -100)], [6, Vector3(200, 2.0, 121), Vector3(120, 3, 119)],
+		[10, Vector3(-120, 60, 230), Vector3(-60, 0, 60)], [10, Vector3(-100, 2, -243), Vector3(-160, 3, -249)], [10, Vector3(92, 2, -13), Vector3(90, 1.8, -34)]]}
 
 
 func preparar(_raiz: Node) -> void:
@@ -22,6 +22,11 @@ func preparar(_raiz: Node) -> void:
 	cam.fov = 68
 	add_child(cam)
 	Interface.visible = false
+	var antes := Time.get_ticks_msec()
+	var copia: Node = load("res://mundo/exterior.tscn").instantiate()
+	add_child(copia)
+	print("montar o distrito: %d ms" % (Time.get_ticks_msec() - antes))
+	copia.free()
 	for nome in quais:
 		var folha := Image.create_empty(960 * 2, 540 * 3, false, Image.FORMAT_RGB8)
 		for i in 6:
@@ -30,7 +35,8 @@ func preparar(_raiz: Node) -> void:
 			cam.global_position = v[1]
 			cam.look_at(v[2])
 			cam.make_current()
-			for q in 12:
+			await get_tree().create_timer(0.35).timeout
+			for q in 8:
 				await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			var im := get_viewport().get_texture().get_image()
