@@ -217,6 +217,23 @@ func quem_esta_perto(pos: Vector3, raio: float) -> Array:
 	return r
 
 
+## Meio-fio mais perto, uns 60 cm para dentro da calçada. Longe de rua (praça, viela), o próprio lugar.
+func beira_da_calcada(pos: Vector3) -> Vector3:
+	var na_rua := Mundo.altura_piso(pos) < 0.08
+	var base := Mundo.calcada_perto(pos) if na_rua else pos
+	var melhor := base
+	var dist := INF
+	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		for k in range(1, 17):
+			if Mundo.altura_piso(base + d * k * 0.25) < 0.08:
+				var p := base + d * (k * 0.25 - 0.6)
+				if absf(k * 0.25 - 0.6) < dist and (na_rua or _livre(pos, p)):
+					dist = absf(k * 0.25 - 0.6)
+					melhor = p
+				break
+	return melhor
+
+
 ## Crime ou confusão à vista em `pos`: quem está perto se afasta, quem está longe para e olha, e até dois apontam.
 ## Vale também para quem chegar depois. Termina em `segundos`, com acalmar() ou no fim da ocorrência.
 func alertar(pos: Vector3, segundos: float = 60.0) -> void:

@@ -62,6 +62,8 @@ var _chamado: Node3D
 var _t_chamar := 0.0
 var _fala_chamar := ""
 var _t_gritar := 0.0
+var _na_beira := false
+var _t_beira := 0.0
 # Confusão que está vendo
 var _foco := Vector3.INF
 var _t_foco := 0.0
@@ -130,8 +132,8 @@ func seguir(quem: Node3D) -> void:
 	_mudar("seguindo")
 
 
-## Fica na calçada, de frente para o alvo, acenando com o braço no alto. Quem atender chama parar_de_chamar();
-## se acabar o tempo, solta desistiu(). A fala aparece quando o jogador passa a menos de 26 m.
+## Fica na calçada, de frente para o alvo, acenando com os dois braços no alto. Quem atender chama parar_de_chamar();
+## se acabar o tempo, solta desistiu(). A fala aparece quando o jogador passa a menos de 45 m.
 func chamar(quem: Node3D, fala: String, segundos: float) -> void:
 	if estado not in ["parado", "andando"] or algemado or veiculo or quem == null:
 		return
@@ -146,6 +148,8 @@ func chamar(quem: Node3D, fala: String, segundos: float) -> void:
 	_fala_chamar = fala
 	_t_chamar = segundos
 	_t_gritar = 0.0
+	_na_beira = false
+	_t_beira = 6.0
 	_pose = "chamar"
 	_olhar = quem.global_position
 
@@ -597,15 +601,17 @@ func _pensar_chamado(passou: float) -> void:
 	_olhar = _chamado.global_position
 	if not _rota.is_empty() or _t_sair > 0.0 or _t_ceder > 0.0:
 		return
-	# Chama da calçada, nunca do asfalto.
-	if global_position.y > -250.0 and Mundo.altura_piso(global_position) < 0.08:
-		var beira := Mundo.calcada_perto(global_position)
-		if beira.distance_to(global_position) > 0.5:
+	# Chama da beira da calçada, onde árvore e poste não escondem; nunca do asfalto.
+	if not _na_beira and global_position.y > -250.0:
+		var beira := Populacao.beira_da_calcada(global_position)
+		if beira.distance_to(global_position) > 0.6 and _t_beira > 0.0:
+			_t_beira -= passou
 			_tracar(beira, false)
 			return
+		_na_beira = true
 	_pose = "chamar"
 	_t_gritar -= passou
-	if _fala_chamar != "" and _t_gritar <= 0.0 and _distancia < 26.0:
+	if _fala_chamar != "" and _t_gritar <= 0.0 and _distancia < 45.0:
 		_t_gritar = 9.0
 		Interface.legenda(_como_aparece(), _fala_chamar, 3.5)
 
@@ -631,6 +637,8 @@ func _dar_passagem(passou: float) -> bool:
 		_t_pressa = 1.0
 		return false
 	_sair_para = fora
+	_na_beira = false # empurrado por um carro, volta para a beira depois
+	_t_beira = 6.0
 	_t_sair = 2.0
 	_cedeu_para = carro
 	_t_ceder = 4.0

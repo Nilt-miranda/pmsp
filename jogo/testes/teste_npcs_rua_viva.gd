@@ -92,6 +92,12 @@ func teste_chama_da_calcada() -> void:
 		if Mundo.altura_piso(n.global_position) < 0.08:
 			conferir(false, "voltou para a rua")
 			break
+	var para_a_rua := INF
+	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		for k in 12:
+			if Mundo.altura_piso(n.global_position + d * k * 0.25) < 0.08:
+				para_a_rua = minf(para_a_rua, k * 0.25)
+	conferir(para_a_rua < 1.6, "chama da beira, onde dá para ver (a %.1f m do meio-fio)" % para_a_rua)
 	conferir(n.chamando(), "continua chamando")
 	await _acabou()
 
