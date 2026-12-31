@@ -249,6 +249,7 @@ func teste_turno_completo() -> void:
 	if not Quartel.em_servico:
 		return
 	conferir(not Mundo.em_interior(), "no pátio")
+	Ocorrencias._proxima = 1 << 40 # sem chamado: aqui interessa a patrulha calma
 	igual(Quartel.turno_atual.atraso, 0, "sem atraso")
 	igual(Relogio.minutos, 420, "a preleção vai até a hora do turno")
 	igual(Quartel.turno_atual.viatura, Quartel.viatura.ficha.prefixo, "prefixo")
@@ -502,3 +503,25 @@ func teste_convivio_na_ocorrencia() -> void:
 		igual(fora, 0 if ruim else 3, "omissão" if ruim else "apoio")
 		igual(Quartel.apoio_da_equipe(), 0.0 if ruim else 1.0, "medida do apoio")
 		Ocorrencias.ativa = {}
+
+
+## Chamado novo interrompe o trecho adiantado na hora.
+func teste_chamado_interrompe_o_adiantamento() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	Mundo.sair_interior()
+	await _assumir()
+	if not Quartel.em_servico:
+		return
+	Ocorrencias._proxima = 1 << 40
+	Quartel.viatura.entrar(Jogo.jogador, Quartel.assento_do_jogador())
+	await quadros(5)
+	Relogio.correndo = true
+	var antes: int = Relogio.minutos
+	Quartel.patrulha.adiantar(120)
+	conferir(await ate(func(): return Relogio.minutos >= antes + 10, 20.0), "o tempo corre")
+	conferir(Relogio.acelerador > 1.0, "ainda adiantando")
+	Ocorrencias._proxima = 0
+	conferir(await ate(func(): return Relogio.acelerador == 1.0, 10.0), "o chamado devolve o tempo normal")
+	conferir(Relogio.minutos < antes + 60, "parou bem antes das duas horas")
+	Relogio.correndo = false
