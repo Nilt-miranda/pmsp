@@ -139,7 +139,8 @@ func f_agachado() -> void:
 
 func f_veiculo() -> void:
 	for tipo: String in ["viatura_sw4", "hatch", "moto_rocam"]:
-		var frente := -j.global_basis.z
+		# O hatch fica de costas para a parede de propósito; os outros, ao longo da rua.
+		var frente := -j.global_basis.z if tipo == "hatch" else j.global_basis.x
 		var v: Node3D = Veiculos.criar(tipo, Transform3D(Basis.looking_at(frente), Mundo.calcada_perto(j.global_position) + Vector3(0, 0.3, 0)))
 		if v == null:
 			continue
@@ -152,6 +153,18 @@ func f_veiculo() -> void:
 		await _esperar(50)
 		await _salvar("v_%s_1a" % tipo)
 		j.primeira_pessoa = false
+		if tipo == "viatura_sw4":
+			Input.action_press("mover_frente")
+			await _esperar(150)
+			await _salvar("v_andando_3a")
+			j.primeira_pessoa = true
+			await _esperar(40)
+			await _salvar("v_andando_1a")
+			j.primeira_pessoa = false
+			Input.action_release("mover_frente")
+			Input.action_press("pular")
+			await _esperar(120)
+			Input.action_release("pular")
 		v.sair(j)
 		await _esperar(20)
 		Veiculos.remover(v)

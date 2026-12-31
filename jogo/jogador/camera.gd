@@ -20,6 +20,7 @@ var _sem_mouse := 9.0
 var _esfera := SphereShape3D.new()
 var _rumo_carro := 0.0
 var _no_carro := false
+var _aperto := 0.0 ## 0–1: parede atrás do veículo; a câmera sobe e olha para baixo em vez de colar no teto
 
 
 func _ready() -> void:
@@ -93,6 +94,7 @@ func atualizar_veiculo(delta: float, veiculo: Node3D, assento: Transform3D, em_p
 		giro = rumo
 		incl = -0.12
 		_dist = 1.5
+		_aperto = 0.0
 	_sem_mouse += delta
 	_mira = 0.0
 	_tranco = _tranco.lerp(Vector2.ZERO, minf(1.0, delta * 8.0))
@@ -104,7 +106,7 @@ func atualizar_veiculo(delta: float, veiculo: Node3D, assento: Transform3D, em_p
 	if _sem_mouse > 1.2 and kmh > 6.0:
 		var f := 1.0 - exp(-delta * lerpf(2.4, 5.0, t))
 		giro += wrapf(rumo - giro, -PI, PI) * f
-		incl = lerpf(incl, -0.03 if em_primeira else -0.13, f * 0.6)
+		incl = lerpf(incl, -0.10 if em_primeira else -0.13, f * 0.6)
 	giro = wrapf(giro, -PI, PI)
 	if t > 0.5:
 		giro = rumo + clampf(wrapf(giro - rumo, -PI, PI), -2.2, 2.2)
@@ -113,12 +115,17 @@ func atualizar_veiculo(delta: float, veiculo: Node3D, assento: Transform3D, em_p
 	var comp: float = veiculo.comprimento if "comprimento" in veiculo else 4.2
 	var centro := tv.origin + Vector3.UP * (alt * 0.7 + 0.55)
 	var quer := comp * 0.6 + 2.9 + clampf(kmh / 60.0, 0.0, 1.0) * 0.8
-	_dist = _amolecer(_dist, quer * _livre(centro, b.z * quer, ignorar, 1), delta)
+	var livre := _livre(centro, b.z * quer, ignorar, 1)
+	_dist = _amolecer(_dist, quer * livre, delta)
+	_aperto = lerpf(_aperto, clampf((0.75 - livre) / 0.75, 0.0, 1.0), 1.0 - exp(-delta * 5.0))
+	var subida := Vector3.UP * 2.4 * _aperto
 	var fora := centro + b.z * _dist
+	fora += subida * _livre(fora, subida, ignorar, 1)
 	# Na 1ª pessoa a visão balança com o carro.
 	var inclinacao := tv.basis * Basis(Vector3.UP, rumo).inverse()
 	var olho := assento * Vector3(0, 0.70, -0.04) + b * Vector3(0, 0.0, -0.09)
-	global_transform = Transform3D(b.slerp((inclinacao * b).orthonormalized(), t), fora.lerp(olho, t))
+	var vista := b * Basis(Vector3.RIGHT, -0.42 * _aperto)
+	global_transform = Transform3D(vista.slerp((inclinacao * b).orthonormalized(), t), fora.lerp(olho, t))
 	_abrir(lerpf(64.0, 72.0, t) + clampf(kmh / 100.0, 0.0, 1.0) * 6.0, delta)
 
 
