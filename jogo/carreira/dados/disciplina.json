@@ -7,7 +7,7 @@
     "quem": "Sgt Moraes",
     "abertura": [
       "“Fecha a porta. Chegou papel com o seu nome: {motivo}. Quero ouvir de você antes de assinar.”",
-      "“Senta. {motivo}. Está escrito aqui, e não fui eu que escrevi. Como foi?”",
+      "“Senta. Escreveram de você: {motivo}. Está aqui na mesa, e não fui eu que escrevi. Como foi?”",
       "“Antes de você ir embora: {motivo}. O tenente quer uma linha minha ainda hoje.”"
     ],
     "reincidente": "“De novo você nesta cadeira.”",

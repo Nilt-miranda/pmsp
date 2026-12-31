@@ -81,7 +81,8 @@ func tratar(g: int) -> bool:
 		if int(a.ouvida) > 0 and Relogio.minutos >= int(a.ouvida) and not Quartel.em_servico:
 			await _ouvida_corregedoria(a, g)
 			return true
-	if not processos.is_empty() and _no_batalhao() and not Quartel.em_servico:
+	# Ninguém é chamado para uma ouvida ao volante: só a pé, no batalhão ou na porta dele.
+	if not processos.is_empty() and _no_batalhao() and not Quartel.em_servico and Jogo.jogador.veiculo == null:
 		await ouvir(processos[0], g)
 		return true
 	return false
@@ -137,7 +138,7 @@ func ouvir(p: Dictionary, g: int) -> void:
 	opcoes.append({"texto": t.opcoes.contestar, "dica": t.dica_contestar})
 	opcoes.append({"texto": t.opcoes.calar})
 	acoes.append_array(["contestar", "calar"])
-	var i: int = await Interface.escolher(t.quem, texto, opcoes)
+	var i: int = await Interface.escolher(t.quem + ", comunicação disciplinar", texto, opcoes)
 	if not Carreira.vale(g):
 		return
 	var peso := _peso(p)
