@@ -3,7 +3,7 @@
 - **0.2 — O que o diretor pediu depois de jogar** (pronta para jogar, falta medir o FPS; lista em `TAREFAS_02.md`): viaturas com a pintura real, minimapa e barras sempre visíveis, rádio simples, pulo de verdade, conversas com dica, judô com 7 faixas, trânsito e colegas que não travam.
 - **Depois da 0.2**: boneco mais realista (rosto, proporção e roupa), adiado para não atrasar o que atrapalha jogar; mais variedade de fachadas e pessoas; ajuste de dificuldade; som ambiente por bairro.
 - **0.3 — Profundidade**: mais ocorrências, cursos, histórias dos colegas, clima (chuva).
-- **Proposta, aguardando o ok do diretor**: lugares novos e cidade viva, em `PROPOSTA_LUGARES.md`.
+- **Rua viva** (em andamento, primeira parte da 0.3): denúncia na rua, roubado parado, flagrante e câmera, em `TAREFAS_03.md`. Depois, os lugares novos de `PROPOSTA_LUGARES.md`.
 - **1.0 — Instalador** do Windows e revisão de desempenho.
 
 # Riscos

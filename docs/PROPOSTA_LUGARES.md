@@ -1,5 +1,5 @@
 # Proposta: lugares novos e cidade viva
-Lista enviada pelo diretor em 31/12. **Situação: proposta. Nada aqui começa antes de a 0.2 fechar e de o diretor dar o ok.**
+Lista enviada pelo diretor em 31/12. **Situação: etapa 1 com ok do diretor em 31/12 e em andamento (`TAREFAS_03.md`). Etapas 2 e 3 esperam a etapa 1 ficar pronta.**
 
 ## Regra
 O mapa não cresce. Cada lugar novo substitui um prédio genérico e só entra se gerar ocorrência, rotina de patrulha ou vida na rua.
