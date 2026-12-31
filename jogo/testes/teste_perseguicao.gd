@@ -198,6 +198,8 @@ func teste_furou_a_blitz_e_perseguiu() -> void:
 	if p == null:
 		return
 	igual(Jogo.jogador.assento, "passageiro", "novato vai no banco do passageiro, a IA dirige")
+	# Uma batida forte no trânsito encerra a fuga ali mesmo; aqui interessa a viatura ir longe e voltar.
+	Eventos.colisao_veiculo.disconnect(p._ao_colidir)
 	var de: Vector3 = p.viatura.global_position
 	# Ela espera o carro passar antes de sair atrás.
 	conferir(await ate(func() -> bool: return p.viatura.global_position.distance_to(de) > 15.0, 10.0),

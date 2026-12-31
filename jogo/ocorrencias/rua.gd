@@ -408,7 +408,8 @@ func _local_do_fato(de: Vector3) -> Vector3:
 	for i in 24:
 		var p: Vector3 = Mundo.calcada_perto(de + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0) * _rng.randf_range(150.0, 200.0))
 		var d := p.distance_to(Jogo.jogador.global_position)
-		var n := _rng.randf() * 10.0 - maxf(0.0, 140.0 - d) - maxf(0.0, d - 220.0) - maxf(0.0, 60.0 - p.distance_to(porta)) * 3.0
+		# Longe do jogador e também de quem chamou: é lá que o jogador vai estar quando a cena nascer.
+		var n := _rng.randf() * 10.0 - maxf(0.0, 140.0 - minf(d, p.distance_to(de))) - maxf(0.0, d - 220.0) - maxf(0.0, 60.0 - p.distance_to(porta)) * 3.0
 		if Mundo.bairro_em(p) != "" and n > nota:
 			nota = n
 			melhor = p

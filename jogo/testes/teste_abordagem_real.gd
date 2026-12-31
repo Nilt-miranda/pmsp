@@ -63,7 +63,8 @@ func teste_real_veiculo() -> void:
 	if "tem_condutor" in c:
 		c.tem_condutor = true
 	await quadros(30)
-	_robo.plano = ["calmo", "motivo", "rotina", "papeis", "doc_carro", "descer"]
+	# Mesmo quem coopera se recusa a descer uma vez em cinquenta: pede de novo.
+	_robo.plano = ["calmo", "motivo", "rotina", "papeis", "doc_carro", "descer", "descer", "descer"]
 	_robo.depois = ["decidir", "autuado"]
 	var r: Dictionary = await Abordagem.abordar(c)
 	conferir(r.decisao in ["autuado", "liberado"], "desfecho %s" % r.decisao)
