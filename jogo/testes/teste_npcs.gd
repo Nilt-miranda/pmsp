@@ -176,4 +176,70 @@ func teste_pedestre_abordado_volta_a_andar() -> void:
 	igual(n.estado, "abordado", "fica quieto")
 	n.soltar()
 	conferir(await ate(func(): return n.passeando(), 12.0), "volta a passear")
-	Populacao.maximo = 24
+	Populacao.maximo = 34
+
+
+## Dois minutos de passeio: ninguém entra em parede nem pisa no asfalto fora da faixa.
+func teste_passeio_respeita_parede_e_asfalto() -> void:
+	limite_segundos = 170.0
+	await iniciar_partida()
+	Relogio.reiniciar(11, 0)
+	Mundo.sair_interior()
+	var espaco := get_viewport().find_world_3d().direct_space_state
+	var c: RefCounted = Populacao.calcadas()
+	var ruas: Dictionary = Dados.mapa().ruas
+	var paredes := 0
+	var asfalto := 0
+	var amostras := 0
+	var exemplo := ""
+	for lugar: Vector3 in [Vector3(-60, 0.2, 9.5), Vector3(130, 0.2, -60), Vector3(180, 0.2, 180)]: # Palmeiras, Centro, Vila Operária
+		Jogo.jogador.teleportar(Transform3D(Basis(), lugar))
+		Populacao._encher = true
+		await quadros(20)
+		var antes := {}
+		for volta in 160:
+			await quadros(15)
+			for n in Populacao.perto(lugar, 100.0):
+				if not n.passeando():
+					continue
+				amostras += 1
+				var p: Vector3 = n.global_position + Vector3.UP * 1.0
+				if antes.has(n) and antes[n].distance_to(p) < 3.0 and antes[n].distance_to(p) > 0.05:
+					var r := espaco.intersect_ray(PhysicsRayQueryParameters3D.create(antes[n], p, 1))
+					if not r.is_empty():
+						paredes += 1
+						exemplo = "parede %s (%s)" % [p.snappedf(0.1), r.collider.name]
+				antes[n] = p
+				if n._no_antes >= 0 and c.e_travessia(n._no_antes, n._no):
+					continue
+				for rua in ruas.norte_sul:
+					if absf(p.x - rua.x) < rua.largura / 2.0 - 0.3 and absf(p.z) < 250.0:
+						asfalto += 1
+						exemplo = "asfalto %s" % p.snappedf(0.1)
+				for rua in ruas.leste_oeste:
+					if absf(p.z - rua.z) < rua.largura / 2.0 - 0.3 and absf(p.x) < 250.0:
+						asfalto += 1
+						exemplo = "asfalto %s" % p.snappedf(0.1)
+	print("PASSEIO %d amostras, %d em parede, %d no asfalto %s" % [amostras, paredes, asfalto, exemplo])
+	conferir(amostras > 3000, "amostras: %d" % amostras)
+	conferir(paredes == 0, "%d passagens por parede; %s" % [paredes, exemplo])
+	conferir(asfalto == 0, "%d no asfalto; %s" % [asfalto, exemplo])
+
+
+func teste_sentado_no_veiculo() -> void:
+	await _rua()
+	var n := _pessoa({"papel": "suspeito"})
+	n.algemar()
+	var banco := Node3D.new()
+	add_child(banco)
+	n.veiculo = banco
+	n.animar("sentar")
+	await quadros(3)
+	igual(n.corpo.atual, "sentar", "pose no banco")
+	conferir(n.corpo.position.y < -0.35, "assento na origem do nó")
+	n.veiculo = null
+	n.animar("parado")
+	n.seguir(Jogo.jogador)
+	await quadros(3)
+	igual(n.corpo.position.y, 0.0, "pés no chão ao sair")
+	conferir(n.algemado, "continua algemado")

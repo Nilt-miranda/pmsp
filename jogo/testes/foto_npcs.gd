@@ -25,6 +25,18 @@ func preparar(raiz: Node) -> void:
 			for r in 4:
 				lista.append({"genero": g, "idade": 30 if r < 3 else 70, "id": i * 13 + 2, "aparencia": {"rosto": r, "cor_pele": (i * 3) % 7, "bone": false, "mochila": false}})
 				i += 1
+	elif modo in ["pm", "pm_e_poses"]:
+		for k in 5:
+			lista.append({"papel": "policial", "id": k * 11 + 4, "genero": "mfmfm"[k], "nome": ["Rui Andrade", "Rita Prado", "Ivo Siqueira", "Lia Camargo", "Gil Toledo"][k],
+				"anim": ["parado", "parado", "radio", "bracos_cruzados", "mirar"][k]})
+		if modo == "pm_e_poses":
+			for p in ["conversar", "olhar_em_volta", "maos_cabeca", "maos_ao_alto", "ajoelhado", "medo", "telefone", "filmar", "imobilizado"]:
+				lista.append({"id": i * 5 + 3, "idade": 32, "anim": p, "aparencia": {"mochila": i % 3 == 0, "bone": i % 4 == 1, "roupa": ["uniforme", "vestido", "camiseta_calca", "social"][i % 4]}, "genero": "f" if i % 4 == 1 else "m"})
+				i += 1
+	elif modo == "poses":
+		for p in a.get("lista", "maos_cabeca,maos_ao_alto,ajoelhado,algemado,conversar,discutir,bracos_cruzados,nervoso,medo,refem,telefone,filmar,sentar_chao,chorar").split(","):
+			lista.append({"id": i * 5 + 3, "idade": 32, "anim": p, "aparencia": {"mochila": false}})
+			i += 1
 	else:
 		for k in int(a.get("quantos", "14")):
 			lista.append({"id": int(a.get("semente", "7")) * 100 + k})
@@ -32,8 +44,8 @@ func preparar(raiz: Node) -> void:
 	for f in lista:
 		var n := Populacao.criar(f, Vector3((i % 7 - 3) * (0.42 if modo == "rostos" else 0.95), 0, -(i / 7) * 1.3 + (i % 2) * (0.0 if modo == "rostos" else 0.25)), "foto")
 		n.rotation.y = PI + (float(a.get("giro", "0.3")) if a.get("giro", "") != "" else randf_range(-0.5, 0.5))
-		if a.has("anim"):
-			n.animar(a.anim)
+		if a.has("anim") or f.has("anim"):
+			n.animar(a.get("anim", f.get("anim", "")))
 		i += 1
 
 

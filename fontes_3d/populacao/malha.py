@@ -5,6 +5,9 @@ from mathutils.bvhtree import BVHTree
 
 IDX = {n: i for i, n in enumerate(["pele", "cabelo", "olho", "iris", "pupila", "labio", "boca", "cima", "baixo", "calcado",
                                    "sola", "extra", "detalhe", "metal", "refletivo", "branco"])}
+# A farda tem tabela própria (jogo/populacao/farda.gdshader).
+IDX.update({n: i for i, n in enumerate(["pm_pele", "pm_camisa", "pm_calca", "pm_colete", "pm_cadarco", "pm_polimero", "pm_couro", "pm_sola", "pm_dourado",
+                                        "pm_TxFrente", "pm_TxCostas", "pm_TxNome", "pm_BandeiraSP", "pm_LogoPMESP"])})
 
 
 def novo(nome, verts, faces, cor="pele"):
@@ -223,7 +226,7 @@ def aplicar_pesos(o, fn, suave=2):
     return o
 
 
-def acabar(o, contra=None, raios=14, alcance=0.22):
+def acabar(o, contra=None, raios=14, alcance=0.22, manter_uv=False):
     """Normais suaves, UV = posição em repouso (para estampas) e cor de vértice: R = índice, G = sombra de contato."""
     ativar(o); bpy.ops.object.shade_smooth()
     for m in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=m.name)
@@ -245,13 +248,14 @@ def acabar(o, contra=None, raios=14, alcance=0.22):
     idx = [x.value for x in me.attributes["idx"].data]
     while me.color_attributes: me.color_attributes.remove(me.color_attributes[0])
     c = me.color_attributes.new("Cor", 'FLOAT_COLOR', 'CORNER')
-    while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
-    uv = me.uv_layers.new(name="UVMap")
+    if not manter_uv:
+        while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
+        uv = me.uv_layers.new(name="UVMap")
     for p in me.polygons:
         for l in p.loop_indices:
             vi = me.loops[l].vertex_index; co = me.vertices[vi].co
             c.data[l].color = ((idx[p.index] * 16 + 8) / 255, ao[vi], 1 if co.y < 0 else 0, 1)
-            uv.data[l].uv = (co.x + 0.5, co.z / 2)
+            if not manter_uv: uv.data[l].uv = (co.x + 0.5, co.z / 2)
     me.color_attributes.active_color = c
     me.materials.clear(); me.materials.append(bpy.data.materials.get("Pessoa") or bpy.data.materials.new("Pessoa"))
     me.attributes.remove(me.attributes["idx"])

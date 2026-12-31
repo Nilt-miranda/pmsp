@@ -49,10 +49,32 @@ PES = Pesos([P["Pele"], P["Camisa"], calca_pm, ilhas(P["Couro"], lambda lo, hi: 
 prontos = []
 
 
-def finalizar(objs, nome, pesos=None, contra=None, suave=2):
+def larg_tronco(z):
+    pts = [(.80, .20), (1.06, .150), (1.24, .172), (1.32, .182), (1.39, .176), (1.445, .140), (1.53, .066)]
+    if z <= pts[0][0]: return pts[0][1]
+    for (z0, r0), (z1, r1) in zip(pts, pts[1:]):
+        if z <= z1: return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+    return .06
+
+
+def pesos_corpo(c):
+    """Pesos do policial, mas a lateral do tronco não segue o braço (senão vira asa de morcego)."""
+    w = PES.em(c); braco_ = {k: v for k, v in w.items() if "Arm" in k or "Hand" in k}
+    if not braco_: return w
+    tr = max(0.0, min(1.0, 1 - (abs(c.x) - larg_tronco(c.z) - .004) / .028))
+    if c.z < 1.0 and abs(c.x) < .30: tr = 1.0
+    sobe = max(0.0, min(1.0, (c.z - 1.315) / .10)); sobe = sobe * sobe * (3 - 2 * sobe)
+    m = 1 - tr * (1 - sobe); tira = sum(braco_.values()) * (1 - m)
+    for k in braco_: w[k] *= m
+    p = max(0.0, min(1.0, (c.z - 1.12) / .14)); h = max(0.0, min(1.0, (1.06 - c.z) / .10))
+    for k, q in (("Chest", p), ("Spine", (1 - p) * (1 - h)), ("Hips", (1 - p) * h)): w[k] = w.get(k, 0) + tira * q
+    return w
+
+
+def finalizar(objs, nome, pesos=None, contra=None, suave=2, manter_uv=False):
     o = juntar(objs, nome); o.data.name = nome
-    aplicar_pesos(o, pesos or PES.em, suave)
-    acabar(o, contra)
+    if pesos != 'originais': aplicar_pesos(o, pesos or pesos_corpo, suave)
+    acabar(o, contra, manter_uv=manter_uv)
     prontos.append(o); print("%-24s %5d tris" % (nome, tris(o)))
     return o
 
@@ -204,7 +226,7 @@ def cinto_pano():
 
 def colo():
     """Pele do decote, por baixo da gola."""
-    return loft([anel((0, .006, z), rx, f, n=20, ry2=t) for z, rx, f, t in ((1.34, .13, .078, .084), (1.42, .118, .066, .080), (1.462, .085, .055, .070), (1.50, .054, .047, .058))], "pele")
+    return loft([anel((0, .006, z), rx, f, n=20, ry2=t) for z, rx, f, t in ((1.36, .10, .066, .076), (1.42, .100, .062, .076), (1.462, .085, .055, .070), (1.50, .054, .047, .058))], "pele")
 
 
 def aparar(o, sai):
@@ -234,7 +256,7 @@ def corpo(nome, fem, tipo, barriga=0.0):
         dobras(b, .010, lambda c: max(0, min(1, (.92 - c.z) / .3)), (30, 30, 2), 4); reduzir(b, 3000)
         for s, m in zip(lados, ms): cortar(b, m[1], m[2], lambda c, f=m[1]: (c - f).length < .10)
         cortar(b, (0, 0, .55), (0, 0, -1)); cortar(b, (0, -.03, 1.462), (0, -.55, 1), lambda c: abs(c.x) < .12 and c.z > 1.36, .006)
-        pecas = [b, *cinto_pano(), *pernas(True, .72), *sapatos("sandalia", True), *[braco(s, True, 1.40) for s in lados], colo()]
+        pecas = [b, *cinto_pano(), *pernas(True, .72), *sapatos("sandalia", True), *[braco(s, True) for s in lados], colo()]
     elif tipo == "uniforme":
         b = blusa(fem, .42, .84, .006, tris_=2300, gola=False)
         fx = [placa(b, [(-.30, 1.08), (.30, 1.08), (.30, 1.12), (-.30, 1.12)], "refletivo", .003, f, .02) for f in (True, False)]
@@ -413,6 +435,29 @@ def acessorios():
     finalizar(m, "mochila", lambda c: {"Chest": 1.0})
 
 
+# ---------------------------------------------------------------- colega PM: a mesma farda do policial, mais leve
+def farda(nome, fem):
+    tudo = lambda lo, hi: True
+    baixo = lambda lo, hi: hi.z < 1.55
+    pecas = [reduzir(ilhas(P[m], f, cor), n) for m, f, cor, n in (
+        ("Camisa", tudo, "pm_camisa", 1500), ("Calca", baixo, "pm_calca", 1500), ("Colete", tudo, "pm_colete", 1500), ("Webbing", tudo, "pm_cadarco", 1000),
+        ("Polimero", tudo, "pm_polimero", 700), ("Couro", tudo, "pm_couro", 1500), ("Sola", tudo, "pm_sola", 240), ("TxFrente", tudo, "pm_TxFrente", 160),
+        ("TxCostas", tudo, "pm_TxCostas", 200), ("TxNome", tudo, "pm_TxNome", 48), ("BandeiraSP", tudo, "pm_BandeiraSP", 60), ("LogoPMESP", tudo, "pm_LogoPMESP", 120))]
+    pecas += [pintar(braco(s, fem, 1.30), "pm_pele") for s in (1, -1)]
+    o = juntar(pecas, nome)
+    if fem: # ombros e cintura mais estreitos, sem mexer nas juntas
+        for v in o.data.vertices:
+            c = v.co
+            if abs(c.x) < .235 and .9 < c.z < 1.56:
+                q = math.exp(-((c.z - 1.12) / .11) ** 2)
+                c.x *= .95 - .05 * q; c.y = .006 + (c.y - .006) * (.95 - .04 * q)
+            elif c.z <= .9: c.x = math.copysign(.11 + (abs(c.x) - .11) * (.95 if c.z < .75 else .98), c.x) if abs(c.x) > .02 else c.x
+    finalizar([o], nome, 'originais', manter_uv=True)
+
+
+farda("pm_m", False); farda("pm_f", True)
+finalizar([reduzir(ilhas(P["Calca"], lambda lo, hi: lo.z > 1.6, "pm_calca"), 900), reduzir(ilhas(P["Dourado"], lambda lo, hi: True, "pm_dourado"), 140)],
+          "pm_bone", lambda c: {"Head": 1.0}, manter_uv=True)
 for g, fem in (("m", False), ("f", True)):
     for t in ("camiseta_calca", "camiseta_bermuda", "social", "uniforme", "avental", "jaleco") + (("vestido",) if fem else ()):
         corpo("%s_%s" % (g, t), fem, t)

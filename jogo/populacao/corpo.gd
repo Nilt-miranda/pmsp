@@ -5,6 +5,8 @@ extends Node3D
 const PECAS := "res://populacao/modelos/pessoas.glb"
 const POLICIAL := "res://jogador/modelos/policial.glb"
 const TINTA := preload("res://populacao/pessoa.gdshader")
+const FARDA := preload("res://populacao/farda.gdshader")
+const Tarjeta := preload("res://populacao/tarjeta.gd")
 const PELES := [Color("e9bd98"), Color("d3a077"), Color("bd8659"), Color("a06c44"), Color("7f5033"), Color("5e3a25"), Color("432a1d")]
 const CABELOS := [Color("0d0a09"), Color("17100c"), Color("26180f"), Color("3a2415"), Color("55371f"), Color("8a6236"), Color("6f6c69"), Color("c9c5bf")]
 const CIMA := [Color("dcdad3"), Color("22262b"), Color("7d2a2e"), Color("27466b"), Color("3f6b4a"), Color("c29c40"),
@@ -34,8 +36,8 @@ const ANIMACOES := {"parado": ["ParadoCivil", 0.0], "andar": ["Andar", 1.42], "t
 	"medo": ["Medo", 0.0], "refem": ["Refem", 0.0], "celular": ["Celular", 0.0], "telefone": ["Telefone", 0.0], "filmar": ["Filmar", 0.0],
 	"sentar_chao": ["SentarChao", 0.0], "chorar": ["Chorar", 0.0], "olhar_em_volta": ["OlharEmVolta", 0.0], "acenar": ["Acenar", 0.0],
 	"entregar_documento": ["EntregarDocumento", 0.0], "imobilizado": ["Imobilizado", 0.0], "caido": ["Caido", 0.0], "sentar": ["Sentar", 0.0],
-	"dirigir": ["Dirigir", 0.0], "mirar": ["Mirar", 0.0], "atirar": ["Mirar", 0.0], "soco": ["Soco", 0.0], "bloquear": ["Bloquear", 0.0],
-	"algemar": ["Algemar", 0.0], "radio": ["Radio", 0.0]}
+	"dirigir": ["Dirigir", 0.0], "pilotar": ["Pilotar", 0.0], "garupa": ["Garupa", 0.0], "imobilizar": ["Imobilizar", 0.0], "mirar": ["Mirar", 0.0], "atirar": ["Mirar", 0.0], "soco": ["Soco", 0.0], "bloquear": ["Bloquear", 0.0],
+	"algemar": ["Algemar", 0.0], "radio": ["Radio", 0.0], "falar": ["Conversar", 0.0], "arma_baixa": ["ArmaBaixa", 0.0], "dormir": ["Dormir", 0.0]}
 const COM_CELULAR := ["celular", "telefone", "filmar", "andar_celular"]
 ## Distância da câmera -> segundos entre atualizações da pose.
 const RITMOS := [[12.0, 0.0], [24.0, 0.033], [45.0, 0.08], [INF, 0.16]]
@@ -57,6 +59,7 @@ static var _pecas := {} ## nome -> [Mesh, Skin]
 static var _modelo_esqueleto: PackedScene
 static var _biblioteca: AnimationLibrary
 static var _material: ShaderMaterial
+static var _fardas := {} ## nome de guerra -> material
 static var _material_celular: StandardMaterial3D
 
 
@@ -170,7 +173,37 @@ func na_tela() -> bool:
 	return _visivel.is_on_screen()
 
 
+func _fardar(ficha: Dictionary) -> void:
+	var a: Dictionary = ficha.aparencia
+	var g: String = ficha.genero
+	var cores := {"pele": PELES[a.cor_pele], "cabelo": CABELOS[a.cor_cabelo]}
+	var pano := _material_farda(ficha.nome_guerra)
+	_peca("pm_" + g, {"pele": cores.pele}, pano)
+	_peca("pm_bone", {}, pano)
+	_peca("cabeca_%s%d" % [g, a.rosto % (4 if g == "m" else 3)], cores)
+	_peca("cabelo_raspado" if g == "m" else "cabelo_coque", cores)
+	if a.oculos:
+		_peca("oculos", cores)
+	scale = Vector3.ONE * a.altura
+
+
+static func _material_farda(nome: String) -> ShaderMaterial:
+	if not _fardas.has(nome):
+		var m := ShaderMaterial.new()
+		m.shader = FARDA
+		m.set_shader_parameter("frente", load("res://jogador/modelos/policial_TxFrente.png"))
+		m.set_shader_parameter("costas", load("res://jogador/modelos/policial_TxCostas.png"))
+		m.set_shader_parameter("bandeira", load("res://comum/institucional/bandeira_sp.png"))
+		m.set_shader_parameter("logomarca", load("res://comum/institucional/logomarca_pmesp.png"))
+		m.set_shader_parameter("nome", Tarjeta.textura(nome))
+		_fardas[nome] = m
+	return _fardas[nome]
+
+
 func _vestir(ficha: Dictionary) -> void:
+	if ficha.papel == "policial":
+		_fardar(ficha)
+		return
 	var a: Dictionary = ficha.aparencia
 	var g: String = ficha.genero
 	var velho: bool = ficha.idade >= 58
@@ -212,12 +245,12 @@ func _vestir(ficha: Dictionary) -> void:
 	scale = Vector3(a.altura * a.largura, a.altura, a.altura * a.largura)
 
 
-func _peca(nome: String, cores: Dictionary) -> void:
+func _peca(nome: String, cores: Dictionary, material: Material = _material) -> void:
 	var m := MeshInstance3D.new()
 	m.name = nome
 	m.mesh = _pecas[nome][0]
 	m.skin = _pecas[nome][1]
-	m.material_override = _material
+	m.material_override = material
 	esqueleto.add_child(m)
 	m.skeleton = NodePath("..")
 	for c in cores:
@@ -280,8 +313,3 @@ func ponto_mao() -> Node3D:
 		_mao.position = frente * 0.08
 		preso.add_child(_mao)
 	return _mao
-
-
-## Altura do quadril na pose atual; no banco do carro, a origem do nó é o quadril.
-func altura_quadril() -> float:
-	return esqueleto.get_bone_global_pose(esqueleto.find_bone("Hips")).origin.y * scale.y

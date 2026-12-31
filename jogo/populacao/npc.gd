@@ -333,6 +333,7 @@ func ponto_mao() -> Node3D:
 
 func _physics_process(delta: float) -> void:
 	if veiculo:
+		corpo.tocar(_pose if _pose != "" else "sentar")
 		return
 	_t_pensar -= delta
 	_t_golpe -= delta
@@ -362,11 +363,21 @@ func _passo_de_passeio(delta: float, v: Vector3) -> void:
 		return
 	var p := global_position + velocity * delta
 	if v != Vector3.ZERO:
-		p += v.cross(Vector3.UP).normalized() * _desvio * delta
+		p += v.cross(Vector3.UP).normalized() * _desvio_possivel(p) * delta
 		if _passo_rota < _rota.size():
 			p.y = move_toward(p.y, _altura_na_rota(p), delta * 1.6)
 	global_position = p
 	_virar(delta, v)
+
+
+## Desviar de gente não pode levar para cima do poste, do muro ou da rua: no máximo 0,6 m da linha da calçada.
+func _desvio_possivel(p: Vector3) -> float:
+	if _no_antes < 0 or _desvio == 0.0:
+		return 0.0
+	var pts: PackedVector3Array = Populacao.calcadas().pontos
+	var lado := (pts[_no] - pts[_no_antes]).slide(Vector3.UP).normalized().cross(Vector3.UP)
+	var fora := (p - pts[_no_antes]).dot(lado)
+	return 0.0 if fora * _desvio > 0.0 and absf(fora) > 0.6 else _desvio
 
 
 func _altura_na_rota(p: Vector3) -> float:
@@ -584,6 +595,8 @@ func _pensar_passeio(passou: float, j: Node3D) -> void:
 					_t_reparo = 1.0
 	if _t_reparo <= 0.0 and j and _distancia < 5.0 and randf() < 0.12:
 		reparar(j.global_position, 1.8)
+		if j.fardado and _distancia < 3.5:
+			Populacao.cumprimentar(self)
 
 
 ## Vira o rosto para algo por alguns segundos, sem parar de andar.
@@ -651,8 +664,10 @@ func _pos_ameaca() -> Vector3:
 
 func _pensar_fuga(passou: float) -> void:
 	_folego -= passou
+	if typeof(_ameaca) == TYPE_OBJECT and not is_instance_valid(_ameaca):
+		_ameaca = global_position + Vector3(0, 0, 100) # quem perseguia sumiu: acabou a fuga
 	var d := global_position.distance_to(_pos_ameaca())
-	if d > (45.0 if _ameaca is Vector3 else 75.0) or (_ameaca is Object and not is_instance_valid(_ameaca)):
+	if d > (45.0 if _ameaca is Vector3 else 75.0):
 		_rota.clear()
 		_ameaca = null
 		_folego = maxf(_folego, 8.0)
@@ -760,9 +775,10 @@ func _mudar(novo: String) -> void:
 
 func _definir_veiculo(v: Node3D) -> void:
 	veiculo = v
+	_passeio = false
 	_rota.clear()
 	velocity = Vector3.ZERO
-	# A origem no banco é o quadril; em pé, é o chão.
+	# No banco, a origem do nó é o assento, que nas poses sentadas fica 0,45 m acima do chão do modelo.
 	if corpo:
-		corpo.position.y = -0.95 * corpo.scale.y if v else 0.0
+		corpo.position.y = -0.45 * corpo.scale.y if v else 0.0
 		corpo.rotation.z = 0.0

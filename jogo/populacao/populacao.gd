@@ -14,18 +14,19 @@ extends Node
 const Fichas := preload("res://populacao/fichas.gd")
 const Npc := preload("res://populacao/npc.gd")
 const Calcadas := preload("res://populacao/calcadas.gd")
-const LONGE := 95.0 ## passou disso, o pedestre é recolhido
+const LONGE := 88.0 ## passou disso, o pedestre é recolhido
 const NASCE_MIN := 28.0
-const NASCE_MAX := 80.0
+const NASCE_MAX := 78.0
 
 ## Desligue para montar uma cena sem ninguém em volta (testes, operações).
 var pedestres_ligados := true
 ## Limite de pedestres na rua; as opções gráficas podem baixar.
-var maximo := 24
+var maximo := 34
 
 var _calcadas: Calcadas
 var _t_gerar := 0.0
 var _t_ronda := 0.0
+var _proxima_fala := 0
 var _encher := true ## chegada à rua: povoa de uma vez
 
 
@@ -71,8 +72,10 @@ func lotacao() -> int:
 	match Mundo.bairro_em(Jogo.jogador.global_position):
 		"centro":
 			parte *= 1.0 if h > 7.0 and h < 20.0 else 0.8
+		"vila_aurora", "vila_operaria":
+			parte *= 0.8
 		"jardim_palmeiras":
-			parte *= 0.75
+			parte *= 0.65
 	return int(maximo * parte)
 
 
@@ -118,23 +121,40 @@ func _nascer(chegando: bool) -> void:
 		return
 	var j: Vector3 = Jogo.jogador.global_position
 	var cam := get_viewport().get_camera_3d()
-	for tentativa in 40:
+	# Entre vários pontos possíveis, fica com o melhor: na mesma rua do jogador e do lado para onde ele olha.
+	var frente := -cam.global_basis.z if cam else Vector3.FORWARD
+	var melhor := -1
+	var vizinho := -1
+	var onde := Vector3.ZERO
+	var nota := -INF
+	var bons := 0
+	for tentativa in 160:
 		var a := randi() % c.pontos.size()
 		var d := c.pontos[a].distance_to(j)
-		if d > NASCE_MAX or d < (8.0 if chegando else NASCE_MIN):
+		if d > NASCE_MAX or d < (6.0 if chegando else NASCE_MIN):
 			continue
 		var b := c.proximo(a, -1)
 		if b == a or c.e_travessia(a, b):
 			continue
 		var pos := c.pontos[a].lerp(c.pontos[b], randf())
-		if not chegando and d < 65.0 and cam and cam.is_position_in_frustum(pos + Vector3.UP):
+		if not chegando and d < 60.0 and cam and cam.is_position_in_frustum(pos + Vector3.UP) and _livre(cam.global_position, pos + Vector3.UP * 0.6):
 			continue
-		if not perto(pos, 2.5).is_empty():
-			continue
-		var n: Node3D = criar(nova_ficha("civil").merged({"bairro": Mundo.bairro_em(pos)}, true), pos)
-		if n:
-			n.passear(a, b)
+		var desvio := pos - j
+		var mesma_rua := minf(absf(desvio.x), absf(desvio.z)) < 12.0
+		var n := randf() * 1.2 + (1.4 if mesma_rua else 0.0) + 0.5 * frente.dot(desvio.normalized()) - d * 0.008
+		if n > nota and perto(pos, 2.5).is_empty():
+			nota = n
+			melhor = a
+			vizinho = b
+			onde = pos
+		bons += 1
+		if bons >= 6:
+			break
+	if melhor < 0:
 		return
+	var novo: Node3D = criar(nova_ficha("civil").merged({"bairro": Mundo.bairro_em(onde)}, true), onde)
+	if novo:
+		novo.passear(melhor, vizinho)
 
 
 ## A cada meio segundo: quem está vendo viatura com sirene, briga ou polícia chegando.
@@ -159,6 +179,22 @@ func _ronda() -> void:
 			for p in policia:
 				if n.global_position.distance_to(p) < 20.0:
 					n.ver_policia(p)
+
+
+## Quem cruza com a farda na calçada às vezes fala, conforme o respeito do bairro. No máximo um por minuto.
+func cumprimentar(n: Node3D) -> void:
+	if Time.get_ticks_msec() < _proxima_fala or n.ficha.temperamento == "assustado" or not Jogo.controle_livre():
+		return
+	var respeito: float = Carreira.reputacao.get(Mundo.bairro_em(n.global_position), 0.0)
+	var h := Relogio.hora()
+	var saudacao := "Bom dia" if h >= 5 and h < 12 else ("Boa tarde" if h >= 12 and h < 18 else "Boa noite")
+	if respeito >= 10.0:
+		n.falar([saudacao + ", soldado.", saudacao + "! Bom serviço aí.", "Que bom ver vocês por aqui."].pick_random())
+	elif respeito <= -20.0:
+		n.falar(["Lá vem...", "Agora aparece, né?", "Só passa aqui pra isso."].pick_random())
+	elif randf() < 0.3:
+		n.falar(saudacao + ".")
+	_proxima_fala = Time.get_ticks_msec() + 60000
 
 
 # --- Sustos ---------------------------------------------------------------
@@ -240,7 +276,11 @@ func criar(ficha: Dictionary, onde: Vector3, dono: String = "") -> Node3D:
 		return null
 	var f := nova_ficha(ficha.get("papel", "civil"))
 	f.merge(ficha, true)
+	if f.papel == "policial" and ficha.has("nome") and not ficha.has("nome_guerra"):
+		f.nome_guerra = String(f.nome).get_slice(" ", String(f.nome).get_slice_count(" ") - 1).to_upper()
 	var a: Dictionary = Fichas.aparencia(f.genero, int(f.idade), f.id)
+	if f.papel == "comerciante":
+		a.roupa = "avental"
 	a.merge(f.aparencia, true)
 	f.aparencia = a
 	var n := Npc.new()
