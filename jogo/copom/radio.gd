@@ -14,6 +14,10 @@ const VISOR_TINTA := Color("#1A2415")
 const ESCALA := 0.7
 const ALTURA_VISIVEL := 800.0
 const LARGURA_TALAO := 560.0
+const LARGURA_VISOR := 371.0
+const LINHAS_VISOR := 6
+## Fala comprida vira páginas no visor, trocando sozinhas.
+const SEGUNDOS_PAGINA := 3.2
 
 var aberto := false
 ## Diz se a tela pode aparecer e ler teclas agora (sem menu por cima, sem pausa).
@@ -29,7 +33,8 @@ var _mono_forte: Font
 var _subida := 0.0
 var _anim: Tween
 var _quem := ""
-var _fala := ""
+var _fala := TextParagraph.new()
+var _tempo_fala := 0.0
 var _transmitindo := false
 var _perguntando := false
 var _cancelavel := false
@@ -89,11 +94,14 @@ func _animar(alvo: float, tempo: float) -> void:
 ## Última fala da rede no visor.
 func mostrar_fala(quem: String, texto: String, propria: bool) -> void:
 	_quem = quem
-	_fala = texto
+	_tempo_fala = 0.0
+	_fala.clear()
+	_fala.width = LARGURA_VISOR
+	_fala.add_string(texto, _mono, 20 if texto.length() > 110 else 22)
 	_transmitindo = propria
 
 
-## Mostra as opções e espera. Devolve o índice, TEMPO ou CANCELOU. segundos = 0: sem limite.
+## Mostra as opções e espera. cabecalho: título e, depois de \n, uma nota miúda. Devolve o índice, TEMPO ou CANCELOU. segundos = 0: sem limite.
 func perguntar(cabecalho: String, opcoes: Array, segundos: float, cancelavel: bool, destaque: String = "", cola: Array = []) -> int:
 	cancelar()
 	_cabecalho = cabecalho
@@ -130,6 +138,7 @@ func _process(delta: float) -> void:
 	visible = _subida > 0.001 and pode_ler.call()
 	if not visible:
 		return
+	_tempo_fala += delta
 	if _perguntando and _marcada < 0 and _limite > 0.0:
 		_resta -= delta
 		if _resta <= 0.0:
@@ -191,7 +200,7 @@ func _desenhar() -> void:
 func _desenhar_ht(o: Vector2) -> void:
 	_quadro.draw_texture_rect(HT, Rect2(o, HT.get_size() * ESCALA), false)
 	# Luz de transmissão: vermelha falando, verde recebendo.
-	var led := o + Vector2(341, 486) * ESCALA + Vector2(70, 0)
+	var led := o + Vector2(196, 473) * ESCALA
 	var cor_led := Color("#2a0d0d")
 	if _transmitindo:
 		cor_led = Color("#e2382c")
@@ -230,7 +239,14 @@ func _desenhar_visor(r: Rect2) -> void:
 		else:
 			_quadro.draw_rect(Rect2(x, y + 19, l, 27), VISOR_TINTA)
 		_quadro.draw_string(_mono_forte, Vector2(x + 7, y + 39), _quem, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, VISOR_TINTA if _transmitindo else Estilo.VERDE)
-		_quadro.draw_multiline_string(_mono, Vector2(x, y + 72), _fala, HORIZONTAL_ALIGNMENT_LEFT, larg, 20 if _fala.length() > 110 else 22, 6, VISOR_TINTA)
+		var paginas := maxi(1, ceili(_fala.get_line_count() / float(LINHAS_VISOR)))
+		var primeira := int(_tempo_fala / SEGUNDOS_PAGINA) % paginas * LINHAS_VISOR
+		for i in mini(LINHAS_VISOR, _fala.get_line_count() - primeira):
+			_fala.draw_line(_quadro.get_canvas_item(), Vector2(x, y + 52 + i * 25), primeira + i, VISOR_TINTA)
+		if paginas > 1:
+			_quadro.draw_string(_mono, Vector2(x, y + 39), "%d/%d" % [primeira / LINHAS_VISOR + 1, paginas], HORIZONTAL_ALIGNMENT_RIGHT, larg, 20, VISOR_TINTA)
+	else:
+		_quadro.draw_string(_mono, Vector2(x, y + 44), "Canal livre.", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, VISOR_TINTA)
 	var base := r.end.y - 14.0
 	if _perguntando and _limite > 0.0:
 		var blocos := 26
@@ -246,7 +262,10 @@ func _desenhar_visor(r: Rect2) -> void:
 func _desenhar_talao(canto: Vector2) -> void:
 	var larg_texto := LARGURA_TALAO - 92.0
 	var alturas: Array[float] = []
-	var total := 58.0 + (46.0 if _destaque != "" else 0.0)
+	var titulo := _cabecalho.get_slice("\n", 0)
+	var nota := _cabecalho.get_slice("\n", 1) if "\n" in _cabecalho else ""
+	var alt_nota := 0.0 if nota == "" else _texto.get_multiline_string_size(nota, HORIZONTAL_ALIGNMENT_LEFT, LARGURA_TALAO - 48.0, 21).y + 4.0
+	var total := 58.0 + alt_nota + (46.0 if _destaque != "" else 0.0)
 	for t in _opcoes:
 		var h := maxf(48.0, _texto.get_multiline_string_size(str(t), HORIZONTAL_ALIGNMENT_LEFT, larg_texto, 24).y + 18.0)
 		alturas.append(h)
@@ -255,10 +274,12 @@ func _desenhar_talao(canto: Vector2) -> void:
 	_folha(r)
 	var x := r.position.x + 24.0
 	var y := r.position.y + 38.0
-	_quadro.draw_string(_titulo, Vector2(x, y), _cabecalho, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Estilo.TINTA)
+	_quadro.draw_string(_titulo, Vector2(x, y), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Estilo.TINTA)
 	if _cancelavel:
 		_quadro.draw_string(_texto, Vector2(x, y), "Q guarda o rádio", HORIZONTAL_ALIGNMENT_RIGHT, LARGURA_TALAO - 48.0, 20, Color(Estilo.TINTA, 0.7))
-	y += 12.0
+	if nota != "":
+		_quadro.draw_multiline_string(_texto, Vector2(x, y + 27.0), nota, HORIZONTAL_ALIGNMENT_LEFT, LARGURA_TALAO - 48.0, 21, -1, Estilo.TINTA)
+	y += 12.0 + alt_nota
 	if _destaque != "":
 		_quadro.draw_string(_mono_forte, Vector2(x, y + 34), _destaque, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Estilo.TINTA)
 		y += 46.0

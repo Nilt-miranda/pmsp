@@ -110,8 +110,9 @@
   ],
   "copom": {
     "chama": ["{vtr}, COPOM.", "Atenção, {vtr}. COPOM chamando.", "COPOM para {vtr}."],
-    "despacho": ["{natureza}. QTH {endereco}. {detalhe} QSL?"],
-    "despacho_urgente": ["Prioridade, {vtr}. {natureza}. QTH {endereco}. {detalhe} QSL?"],
+    "despacho": ["{natureza}. QTH {endereco}. QSL?"],
+    "despacho_urgente": ["Prioridade, {vtr}. {natureza}. QTH {endereco}. QSL?"],
+    "detalhe": ["{detalhe} QSL, {vtr}?"],
     "na_escuta": ["{vtr}, na escuta?", "{vtr}, COPOM aguarda resposta."],
     "sem_resposta": ["{vtr} sem resposta. Sigo com a rede.", "Sem contato com a {vtr}. COPOM segue."],
     "perdida": ["{vtr} não responde. Repasso para a {outra}.", "Sem resposta da {vtr}. {outra}, assuma."],

@@ -71,6 +71,7 @@ func _ready() -> void:
 	Eventos.ocorrencia_chegada.connect(func(_oc: Dictionary) -> void: _chegada_informada = automatico)
 	Eventos.ocorrencia_encerrada.connect(_ao_encerrar_ocorrencia)
 	Relogio.dia_passou.connect(efetivo.virar_dia)
+	Relogio.minuto_passou.connect(func(m: int) -> void: if m % 30 == 0: efetivo.contar_fundo())
 	Interface.registrar_app("190", "190", func() -> Control: return App190.new())
 
 
@@ -320,13 +321,18 @@ func _copom_diz(texto: String, ctx: Dictionary, g: int) -> void:
 
 ## Espera segundos reais de jogo (para na pausa, sai se a partida acabar).
 func _esperar(segundos: float, g: int) -> void:
-	if not Interface.respostas_teste.is_empty():
+	if _testando():
 		segundos = 0.05
 	var falta := segundos
 	while falta > 0.0 and g == _geracao:
 		await get_tree().process_frame
 		if not get_tree().paused:
 			falta -= get_process_delta_time()
+
+
+## Teste respondendo no lugar do jogador: sem sorteio de ordem (a certa é a 0) e sem esperas.
+func _testando() -> bool:
+	return not Interface.respostas_teste.is_empty() or Interface.responder_teste.is_valid()
 
 
 func _errar(tipo: String, sonoro: bool = true) -> void:
@@ -348,8 +354,7 @@ func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, can
 	var lista := [{"tipo": "certa", "t": certa}]
 	for e in erradas:
 		lista.append({"tipo": "errada", "t": e.t, "dados": e})
-	var testando := not Interface.respostas_teste.is_empty()
-	if not testando:
+	if not _testando():
 		lista.shuffle()
 	for i in fixas.size():
 		lista.append({"tipo": "fixa", "t": fixas[i], "fixa": i})
@@ -368,7 +373,11 @@ func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, can
 func _responder(titulo: String, textos: Array, segundos: float, cancelavel: bool, destaque: String = "") -> int:
 	if not Interface.respostas_teste.is_empty():
 		await get_tree().process_frame
-		return Interface.respostas_teste.pop_front()
+		return Interface.respostas_teste.pop_front() if not Interface.respostas_teste.is_empty() else Radio.CANCELOU
+	if Interface.responder_teste.is_valid():
+		await get_tree().process_frame
+		return int(Interface.responder_teste.call(titulo, str(historico[-1].texto) if not historico.is_empty() else "",
+			textos.map(func(t: String) -> Dictionary: return {"texto": t})))
 	var cola: Array = _d().cola if nivel() == 0 and Jogo.preferencias.get("tutorial", true) else []
 	return await _radio.perguntar(titulo, textos, segundos, cancelavel, destaque, cola)
 
@@ -446,11 +455,14 @@ func _conversa_despacho(oc: Dictionary, g: int) -> bool:
 			detalhe += "."
 	var natureza := str(oc.get("natureza", "Averiguação"))
 	natureza = natureza.substr(0, 1).to_upper() + natureza.substr(1)
-	await _copom("despacho_urgente" if int(oc.get("prioridade", 1)) >= 3 else "despacho",
-		{"natureza": natureza, "endereco": oc.get("endereco", Mundo.endereco_em(oc.pos)), "detalhe": detalhe}, g)
+	var endereco := str(oc.get("endereco", Mundo.endereco_em(oc.pos)))
+	await _copom("despacho_urgente" if int(oc.get("prioridade", 1)) >= 3 else "despacho", {"natureza": natureza, "endereco": endereco}, g)
+	if detalhe != "":
+		await _esperar(0.8 + str(historico[-1].texto).length() / 30.0, g)
+		await _copom("detalhe", {"detalhe": detalhe}, g)
 	if g != _geracao:
 		return false
-	r = await _falar("aceite", "Ocorrência: %s" % natureza.to_lower(), g, {"sem_contato": "perdida", "fixas": [_d().recusar]})
+	r = await _falar("aceite", "%s\nQTH %s" % [natureza, endereco], g, {"sem_contato": "perdida", "fixas": [_d().recusar]})
 	match r:
 		"certa", "errada":
 			aceitas += 1
@@ -878,7 +890,7 @@ func _pegar_canal(limite: float, espera_livre: bool) -> bool:
 ## Dá tempo de ler a última fala e guarda o HT.
 func _guardar_radio() -> void:
 	var g := _geracao
-	if Interface.respostas_teste.is_empty() and not _interrompido and not historico.is_empty():
+	if not _testando() and not _interrompido and not historico.is_empty():
 		await _radio.pausa(clampf(str(historico[-1].texto).length() / 26.0, 1.2, 3.2))
 	if g != _geracao:
 		return
@@ -917,7 +929,7 @@ func _interromper() -> void:
 
 
 func _pode_mostrar() -> bool:
-	return Jogo.estado == Jogo.Estado.JOGANDO and not Interface.painel_aberto() and (not _exige_livre or Jogo.controle_livre())
+	return Jogo.estado == Jogo.Estado.JOGANDO and not Interface.painel_aberto() and not Interface.escolhendo() and (not _exige_livre or Jogo.controle_livre())
 
 
 ## true enquanto o jogador conversa: a rede fica quieta.

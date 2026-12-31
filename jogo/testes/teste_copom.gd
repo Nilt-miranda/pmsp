@@ -77,7 +77,9 @@ func teste_efetivo_por_hora_e_reforco() -> void:
 	var antes: Dictionary = ef.distribuicao()
 	igual(antes.values().reduce(func(a: int, b: int) -> int: return a + b), ef.total(9), "soma do efetivo")
 	for i in 4:
-		ef.registrar_crime({"tipo": "roubo", "natureza": "roubo a pedestre", "bairro": "centro"})
+		ef.registrar_crime({"tipo": "roubo", "natureza": "roubo a pedestre", "bairro": "centro", "endereco": "Rua %d" % i})
+	ef.registrar_crime({"tipo": "roubo", "natureza": "roubo a pedestre", "bairro": "centro", "endereco": "Rua 1"})
+	igual(ef.roubos[Relogio.dia()].centro, 4, "a mesma ocorrência não conta duas vezes")
 	ef.registrar_crime({"tipo": "perturbacao", "natureza": "som alto", "bairro": "vila_aurora"})
 	Relogio.minutos += 1440
 	ef.virar_dia(Relogio.dia())
@@ -307,3 +309,43 @@ func teste_190_de_folga() -> void:
 	add_child(app)
 	await quadros(2)
 	conferir(app.get_child_count() >= 6, "app com opções")
+
+
+func teste_responde_por_texto() -> void:
+	await _de_servico()
+	Interface.respostas_teste.clear()
+	Interface.responder_teste = func(_titulo: String, _texto: String, opcoes: Array) -> int:
+		for i in opcoes.size():
+			if opcoes[i].texto.begins_with("QSL") or opcoes[i].texto.begins_with("QAP"):
+				return i
+		return -1
+	var inicio := Time.get_ticks_msec()
+	var aceitou: bool = await Copom.despachar(_oc())
+	Interface.responder_teste = Callable()
+	conferir(aceitou, "aceitou pelo texto")
+	conferir(Time.get_ticks_msec() - inicio < 8000, "sem esperar o tempo do rádio")
+
+
+## Ocorrência de verdade: gerador -> rádio respondido pelo jogador -> ocorrência ativa -> apoio com viatura e PMs reais.
+func teste_ocorrencia_real_pelo_radio() -> void:
+	await _de_servico()
+	_responder([0, 0])
+	var oc: Dictionary = Ocorrencias.criar("roubo_pedestre", Mundo.calcada_perto(Vector3(-60, 0, -60)))
+	conferir(await ate(func() -> bool: return not Ocorrencias.ativa.is_empty(), 20.0), "ficou ativa pelo rádio")
+	igual(oc.get("estado"), "aceita", "aceita")
+	conferir(Copom.historico.any(func(h: Dictionary) -> bool: return h.texto.contains(oc.endereco)), "COPOM passou o endereço")
+	conferir(Copom.historico.any(func(h: Dictionary) -> bool: return h.texto.to_lower().contains(oc.dados.despacho.to_lower().substr(0, 20))), "COPOM passou os detalhes")
+	igual(oc.dados.nota_radio, 100, "nota do rádio na ocorrência")
+	_responder([0, 0])
+	await Copom.pedir_apoio("condução de detido", 2)
+	conferir(Copom.apoio.a_caminho("condução de detido"), "apoio pedido com ocorrência aberta")
+	Ocorrencias.abandonar()
+
+
+func teste_roubos_de_fundo_contam() -> void:
+	await _de_servico()
+	for i in 2:
+		Ocorrencias._registrar_fundo("roubo_pedestre", "vila_operaria", "Rua %d" % i)
+	Copom.efetivo.contar_fundo()
+	Copom.efetivo.contar_fundo()
+	igual(Copom.efetivo.roubos[Relogio.dia()].vila_operaria, 2, "dois roubos, uma vez cada")

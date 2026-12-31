@@ -9,12 +9,15 @@ var reforcos := {}
 var roubos := {}
 ## prefixo -> minuto em que volta a ficar livre (apoios prestados ao jogador)
 var empenhadas := {}
+## Crimes já contados hoje, para a mesma ocorrência não entrar duas vezes ao mudar de equipe.
+var _contados := {}
 
 
 func zerar() -> void:
 	reforcos.clear()
 	roubos.clear()
 	empenhadas.clear()
+	_contados.clear()
 
 
 func total(hora: int) -> int:
@@ -70,7 +73,7 @@ func viaturas() -> Array:
 
 ## Ocorrências que outras equipes atendem agora ("" = distrito todo).
 func fundo(bairro: String = "") -> Array:
-	return Ocorrencias.call("fundo_ativas", bairro) if Ocorrencias.has_method("fundo_ativas") else []
+	return Ocorrencias.fundo_ativas(bairro)
 
 
 ## A patrulha muda de esquina a cada hora, sempre igual para o mesmo prefixo e hora.
@@ -128,14 +131,25 @@ func registrar_crime(oc: Dictionary) -> void:
 	var b := str(oc.get("bairro", ""))
 	if not Dados.mapa().bairros.has(b) or not (tipo.contains("roub") or tipo.contains("furt")):
 		return
+	var chave := "%s|%s|%s" % [oc.get("tipo", ""), b, oc.get("endereco", oc.get("id", randi()))]
+	if _contados.has(chave):
+		return
+	_contados[chave] = true
 	var dia: int = Relogio.dia()
 	if not roubos.has(dia):
 		roubos[dia] = {}
 	roubos[dia][b] = int(roubos[dia].get(b, 0)) + 1
 
 
+## O que as outras equipes atendem também conta. Cada uma dura 35 minutos ou mais: olhar a cada meia hora basta.
+func contar_fundo() -> void:
+	for oc in fundo():
+		registrar_crime(oc)
+
+
 ## Vira o dia: bairro com mais roubo que a média dos três anteriores ganha viatura por alguns dias.
 func virar_dia(dia: int) -> void:
+	_contados.clear()
 	var regra: Dictionary = Dados.ler(ARQUIVO)
 	for b in reforcos.keys():
 		if dia >= int(reforcos[b].ate):
