@@ -102,6 +102,12 @@
     {"id": "detido", "t": "Negativo, COPOM. Detido a bordo, a caminho do DP."}
   ],
   "recusar": "Negativo, COPOM. (dizer o motivo)",
+  "simples": {
+    "aceitar": "Aceitar a ocorrência", "recusar": "Recusar e dizer o motivo",
+    "menu": {"qth": "Dizer onde estou (QTH)"},
+    "estado": {"patrulha": "Em patrulhamento", "deslocamento": "A caminho da ocorrência", "no_local": "No local da ocorrência", "encerrada": "Ocorrência encerrada"},
+    "encerrada": ["QSL, {vtr}. Encerrada às {hora}.", "QSL. {vtr} QRV na rede."]
+  },
   "motivos_apoio": [
     {"t": "Preciso de mais uma viatura no local.", "motivo": "reforço no local", "p": 2},
     {"t": "Prioridade! Indivíduo armado no QTH.", "motivo": "indivíduo armado", "p": 3},

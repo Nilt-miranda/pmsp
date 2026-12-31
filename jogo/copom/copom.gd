@@ -3,7 +3,8 @@ extends Node
 ## despachar, consultar_placa e consultar_pessoa são corrotinas: chame com await.
 ## prioridade: 1 = pode esperar, 2 = normal, 3 = urgente.
 ## Modo simples (padrão): o jogador decide O QUE fazer e o policial fala certo sozinho. O modo completo, com a escolha
-## de cada fala e código Q, liga nas opções ("radio_completo").
+## de cada fala e código Q, liga nas opções ("radio_completo"). No simples a conversa também é curta: sem chamada antes
+## do assunto, sem o COPOM perguntar o que o policial já pode dizer, e o rádio se guarda sozinho no fim.
 ## Em teste: `Copom.automatico = true` responde tudo certo na hora, sem tela. Com
 ## Interface.respostas_teste preenchido, cada pergunta do rádio consome um índice e a opção 0 é a certa.
 
@@ -47,6 +48,8 @@ var _menu_ocioso := false
 var _interrompido := false
 var _exige_livre := false
 var _contato := 0.0
+## Respiro depois de guardar o rádio: o COPOM não chama em cima da conversa que acabou.
+var _silencio := 0.0
 var _erros_no_contato := 0
 var _falou := false
 var _contatos_ruins := 0
@@ -83,6 +86,7 @@ func _process(delta: float) -> void:
 		_interromper()
 	if _contato > 0.0 and not _ocupado:
 		_contato -= delta
+	_silencio = maxf(0.0, _silencio - delta)
 
 
 func _unhandled_input(evento: InputEvent) -> void:
@@ -202,8 +206,7 @@ func consultar_pessoa(nome: String, documento: String, ficha: Dictionary) -> Dic
 	if await _garantir_contato(g):
 		var dita := documento if documento != "" else "não apresentado"
 		transmitir(vtr(), str(_d().jogador.pessoa).format({"nome": nome, "documento": dita}))
-		await _copom("consultando", {}, g)
-		await _esperar(randf_range(2.5, 5.0), g)
+		await _consulta_demora(5.0, g)
 		if g == _geracao:
 			var chave := "pessoa_nada"
 			if not r.encontrado:
@@ -357,8 +360,8 @@ func _errar(tipo: String, sonoro: bool = true) -> void:
 
 
 ## Pergunta com uma certa, erradas [{"t", ...}] e fixas no fim. Devolve {"tipo", "t", "fixa", "dados"}.
-## tipo: "certa", "errada", "fixa", "tempo", "cancelou".
-func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, cancelavel: bool, destaque: String = "") -> Dictionary:
+## tipo: "certa", "errada", "fixa", "tempo", "cancelou". rotulo: o que se lê no lugar da fala certa no modo simples.
+func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, cancelavel: bool, destaque: String = "", rotulo: String = "") -> Dictionary:
 	var lista := [{"tipo": "certa", "t": certa}]
 	if simples():
 		if fixas.is_empty():
@@ -372,6 +375,8 @@ func _perguntar(titulo: String, certa: String, erradas: Array, fixas: Array, can
 	for i in fixas.size():
 		lista.append({"tipo": "fixa", "t": fixas[i], "fixa": i})
 	var textos := lista.map(func(o: Dictionary) -> String: return o.t)
+	if simples() and rotulo != "":
+		textos[lista.find_custom(func(o: Dictionary) -> bool: return o.tipo == "certa")] = rotulo
 	# Tempo: o de ler as opções mais uma folga que encolhe com a prática.
 	var letras := 0
 	for t in textos:
@@ -391,7 +396,7 @@ func _responder(titulo: String, textos: Array, segundos: float, cancelavel: bool
 		await get_tree().process_frame
 		return int(Interface.responder_teste.call(titulo, str(historico[-1].texto) if not historico.is_empty() else "",
 			textos.map(func(t: String) -> Dictionary: return {"texto": t})))
-	var cola: Array = _d().cola if nivel() == 0 and Jogo.preferencias.get("tutorial", true) else []
+	var cola: Array = _d().cola if not simples() and nivel() == 0 and Jogo.preferencias.get("tutorial", true) else []
 	return await _radio.perguntar(titulo, textos, segundos, cancelavel, destaque, cola)
 
 
@@ -415,7 +420,7 @@ func _falar(id: String, titulo: String, g: int, opc: Dictionary = {}) -> String:
 		return c
 	for tentativa in 2:
 		var r := await _perguntar(titulo, _formatar(str(f.certas.pick_random())), _sortear_erradas(f.erradas).map(formatar),
-			opc.get("fixas", []), opc.get("cancelavel", false))
+			opc.get("fixas", []), opc.get("cancelavel", false), "", opc.get("rotulo", ""))
 		if g != _geracao:
 			return "cancelou"
 		match r.tipo:
@@ -442,17 +447,19 @@ func _falar(id: String, titulo: String, g: int, opc: Dictionary = {}) -> String:
 
 ## Abre contato com "QAP, COPOM" se ainda não houver um aberto.
 func _garantir_contato(g: int) -> bool:
-	if _contato > 0.0:
+	if _contato > 0.0 or simples():
 		return true
 	var r := await _falar("chamada", "Chame o COPOM", g, {"cancelavel": true})
 	return g == _geracao and (r == "certa" or r == "errada")
 
 
 func _conversa_despacho(oc: Dictionary, g: int) -> bool:
-	await _copom("chama", {}, g)
-	if g != _geracao:
-		return false
-	var r := await _falar("atende", "COPOM chamando", g, {"sem_contato": "perdida"})
+	var r := "certa"
+	if not simples():
+		await _copom("chama", {}, g)
+		if g != _geracao:
+			return false
+		r = await _falar("atende", "COPOM chamando", g, {"sem_contato": "perdida"})
 	if r == "tempo":
 		perdidas += 1
 	if r != "certa" and r != "errada":
@@ -464,11 +471,13 @@ func _conversa_despacho(oc: Dictionary, g: int) -> bool:
 	var endereco := str(oc.get("endereco", Mundo.endereco_em(oc.pos)))
 	await _copom("despacho_urgente" if int(oc.get("prioridade", 1)) >= 3 else "despacho", {"natureza": natureza, "endereco": endereco}, g)
 	if detalhe != "":
-		await _esperar(0.8 + str(historico[-1].texto).length() / 30.0, g)
+		# No simples o talão repete natureza e endereço: não precisa segurar a fala.
+		await _esperar(1.2 if simples() else 0.8 + str(historico[-1].texto).length() / 30.0, g)
 		await _copom("detalhe", {"detalhe": detalhe}, g)
 	if g != _geracao:
 		return false
-	r = await _falar("aceite", "%s\nQTH %s" % [natureza, endereco], g, {"sem_contato": "perdida", "fixas": [_d().recusar]})
+	r = await _falar("aceite", "%s\n%s" % [natureza, endereco], g, {"sem_contato": "perdida", "fixas": [_d().simples.recusar if simples() else _d().recusar],
+		"rotulo": _d().simples.aceitar})
 	match r:
 		"certa", "errada":
 			aceitas += 1
@@ -492,7 +501,7 @@ func _frase(texto: Variant) -> String:
 
 func _conversa_recusa(oc: Dictionary, g: int) -> void:
 	var motivos: Array = _d().recusas
-	var i := await _responder("Motivo da recusa", motivos.map(func(m: Dictionary) -> String: return m.t), 12.0, false)
+	var i := await _responder("Motivo da recusa", motivos.map(func(m: Dictionary) -> String: return m.t), 25.0 if simples() else 12.0, false)
 	if g != _geracao:
 		return
 	if i < 0 or i >= motivos.size():
@@ -533,7 +542,7 @@ func _menu(g: int) -> void:
 			else ["encerrar" if _contato > 0.0 else "chamar", "qth", "apoio", "placa", "situacao"]
 		if apoio.tem_ativo():
 			itens.append("dispensar")
-		var nomes: Dictionary = _d().menu
+		var nomes: Dictionary = _d().menu.merged(_d().simples.menu if simples() else {}, true)
 		_menu_ocioso = true
 		var i := await _responder("Rádio, viatura %s" % vtr(), itens.map(func(k: String) -> String: return nomes[k]), 0.0, true)
 		_menu_ocioso = false
@@ -557,11 +566,7 @@ func _menu(g: int) -> void:
 				break
 			falou = r != "cancelou"
 			continue
-		if _contato <= 0.0 and simples():
-			await _garantir_contato(g)
-			if g != _geracao:
-				return
-		elif _contato <= 0.0:
+		if _contato <= 0.0 and not simples():
 			# Entrou direto no assunto, sem chamar.
 			Audio.tocar("radio_abre")
 			transmitir(vtr(), _formatar(str(_d().jogador.sem_qap.get(item, "COPOM, {vtr}."))))
@@ -579,6 +584,8 @@ func _menu(g: int) -> void:
 				transmitir(vtr(), _formatar(str(_d().jogador.dispensar)))
 				var quem: String = apoio.dispensar()
 				await _copom("apoio_dispensado", {"viaturas": quem}, g)
+		if simples():
+			break
 		_radio.estado_rede = _texto_estado()
 	if g == _geracao:
 		await _guardar_radio()
@@ -586,7 +593,12 @@ func _menu(g: int) -> void:
 
 func _conversa_qth(g: int) -> void:
 	_ultimo_qth = {}
-	var qth := await _perguntar_qth(g)
+	var qth := qth_atual()
+	if simples():
+		Audio.tocar("radio_abre")
+		transmitir(vtr(), str(_d().jogador.qth).format(qth))
+	else:
+		qth = await _perguntar_qth(g)
 	if g != _geracao or qth.is_empty():
 		return
 	var corrigido: Dictionary = apoio.corrigir_qth(qth)
@@ -651,11 +663,12 @@ func _qth_parecidos(real: Vector3, certo: String) -> Array:
 
 
 func _conversa_motivo_apoio(g: int) -> void:
-	await _copom("pede_motivo", {}, g)
+	if not simples():
+		await _copom("pede_motivo", {}, g)
 	if g != _geracao:
 		return
 	var motivos: Array = _d().motivos_apoio
-	var i := await _responder("Motivo do apoio", motivos.map(func(m: Dictionary) -> String: return m.t), 14.0, true)
+	var i := await _responder("Motivo do apoio", motivos.map(func(m: Dictionary) -> String: return m.t), 0.0 if simples() else 14.0, true)
 	if g != _geracao or i == Radio.CANCELOU:
 		return
 	if i < 0 or i >= motivos.size():
@@ -666,12 +679,15 @@ func _conversa_motivo_apoio(g: int) -> void:
 
 
 func _conversa_apoio(motivo: String, prioridade: int, g: int) -> void:
+	var pedindo := str(_d().jogador.apoio).format({"motivo": _maiuscula(motivo)})
+	if simples():
+		pedindo += " " + str(_d().jogador.qth).format(qth_atual())
 	Audio.tocar("radio_abre")
-	transmitir(vtr(), str(_d().jogador.apoio).format({"motivo": _maiuscula(motivo)}))
+	transmitir(vtr(), pedindo)
 	if apoio.a_caminho(motivo):
 		await _copom("apoio_a_caminho", {}, g)
 		return
-	var qth := await _perguntar_qth(g)
+	var qth := qth_atual() if simples() else await _perguntar_qth(g)
 	if g != _geracao:
 		return
 	if qth.is_empty():
@@ -699,7 +715,8 @@ func _conversa_escolher_placa(g: int) -> void:
 		_radio.mostrar_fala("HT", "Nenhuma placa legível daqui. Chegue mais perto, de frente para o veículo.", true)
 		await _radio.pausa(2.0)
 		return
-	transmitir(vtr(), _d().jogador.placa)
+	if not simples():
+		transmitir(vtr(), _d().jogador.placa)
 	var alvo: Node3D = vistos[0]
 	if vistos.size() > 1:
 		var i := await _responder("Qual veículo?", vistos.map(func(v: Node3D) -> String: return descrever(v.ficha)), 0.0, true)
@@ -745,7 +762,8 @@ func _veiculos_a_vista() -> Array:
 func _conversa_placa(placa: String, descricao: String, g: int) -> Dictionary:
 	var limpa := placa.to_upper().replace("-", "").replace(" ", "")
 	for tentativa in 2:
-		await _copom("pede_placa", {}, g)
+		if not simples():
+			await _copom("pede_placa", {}, g)
 		if g != _geracao:
 			return {}
 		var erradas := Fonetico.erradas(limpa, 2 if nivel() == 0 else 3, nivel()).map(
@@ -759,15 +777,14 @@ func _conversa_placa(placa: String, descricao: String, g: int) -> Dictionary:
 				await _copom("sem_resposta", {}, g)
 			continue
 		Audio.tocar("radio_abre")
-		transmitir(vtr(), r.t)
+		transmitir(vtr(), str(_d().jogador.placa) + " " + r.t + "." if simples() else r.t)
 		var falada: String = limpa if r.tipo == "certa" else r.dados.placa
 		if r.tipo == "errada":
 			_errar("placa", falada == limpa)
 			if falada == limpa:
 				await _copom("alfabeto", {}, g)
 				await _esperar(1.2, g)
-		await _copom("consultando", {}, g)
-		await _esperar(randf_range(2.5, 6.0), g)
+		await _consulta_demora(6.0, g)
 		if g != _geracao:
 			return {}
 		var res := _resultado_placa(falada)
@@ -807,6 +824,14 @@ func _placa_por_telefone(placa: String) -> Dictionary:
 	return r
 
 
+func _consulta_demora(maximo: float, g: int) -> void:
+	if simples():
+		await _esperar(randf_range(1.5, 2.5), g)
+		return
+	await _copom("consultando", {}, g)
+	await _esperar(randf_range(2.5, maximo), g)
+
+
 func _situacao() -> String:
 	if _encerrada_pendente:
 		return "encerrada"
@@ -816,6 +841,8 @@ func _situacao() -> String:
 
 
 func _texto_estado() -> String:
+	if simples():
+		return _d().simples.estado[_situacao()]
 	return {"patrulha": "QRV", "encerrada": "OCORRÊNCIA ENCERRADA", "no_local": "NO QTH", "deslocamento": "A CAMINHO DO QTH"}[_situacao()]
 
 
@@ -845,14 +872,14 @@ func _conversa_situacao(g: int) -> void:
 		if r.dados.has("falsa"):
 			return
 	else:
-		await _copom_diz(str(falas[id].resposta.pick_random()), {}, g)
+		await _copom_diz(str((_d().simples.encerrada if simples() and id == "encerrada" else falas[id].resposta).pick_random()), {}, g)
 	if g != _geracao:
 		return
 	if id == "no_local":
 		_chegada_informada = true
 	elif id == "encerrada":
 		_encerrada_pendente = false
-		if r.tipo == "certa":
+		if r.tipo == "certa" and not simples():
 			await _conversa_hora(g)
 
 
@@ -891,7 +918,7 @@ func _pegar_canal(limite: float, espera_livre: bool) -> bool:
 		if _ocupado and _menu_ocioso and _radio.aberto:
 			_interrompido = true
 			_radio.cancelar()
-		if not _ocupado and (not espera_livre or (Jogo.controle_livre() and not Abordagem.em_andamento)):
+		if not _ocupado and (not espera_livre or (_silencio <= 0.0 and Jogo.controle_livre() and not Abordagem.em_andamento)):
 			_ocupado = true
 			_exige_livre = espera_livre
 			_interrompido = false
@@ -911,7 +938,7 @@ func _pegar_canal(limite: float, espera_livre: bool) -> bool:
 func _guardar_radio() -> void:
 	var g := _geracao
 	if not _testando() and not _interrompido and not historico.is_empty():
-		await _radio.pausa(clampf(str(historico[-1].texto).length() / 26.0, 1.2, 3.2))
+		await _radio.pausa(clampf(str(historico[-1].texto).length() / 22.0, 1.6, 5.0) - _radio.tempo_fala())
 	if g != _geracao:
 		return
 	_soltar_canal()
@@ -929,6 +956,7 @@ func _guardar_radio() -> void:
 func _soltar_canal() -> void:
 	if _ocupado:
 		_gesto("parado")
+		_silencio = 0.0 if _testando() else 3.0
 	_radio.fechar()
 	_ocupado = false
 	_menu_ocioso = false
@@ -944,6 +972,7 @@ func _gesto(nome: String) -> void:
 func _interromper() -> void:
 	_geracao += 1
 	_soltar_canal()
+	_silencio = 0.0
 	_contato = 0.0
 	_erros_no_contato = 0
 	_falou = false

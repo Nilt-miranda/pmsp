@@ -1,16 +1,24 @@
 extends Node
-## Fotos do rádio. Parâmetros: tela=menu|chamada|placa|despacho|longo|apoio|190
+## Fotos do rádio. Parâmetros: tela=menu|chamada|placa|despacho|longo|fala|apoio|190 [dirigindo=1] [completo=1] [grande=1]
 
 
 func preparar(_raiz: Node) -> void:
 	var tela := "chamada"
-	for a in OS.get_cmdline_user_args():
+	var pede := OS.get_cmdline_user_args()
+	for a in pede:
 		if a.begins_with("tela="):
 			tela = a.substr(5)
 	Quartel.em_servico = true
 	Quartel.turno_atual = {"inicio": 0, "fim": 100000, "posto": "patrulha", "viatura": "M-57210"}
 	Mundo.sair_interior()
 	await get_tree().create_timer(0.3).timeout
+	Interface.prefs.valores.radio_completo = "completo=1" in pede
+	if "grande=1" in pede:
+		get_window().content_scale_factor = 1.3
+	if "dirigindo=1" in pede:
+		var v: Node3D = Veiculos.criar("viatura_duster", Veiculos.ponto_de_partida(Jogo.jogador.global_position, 30.0))
+		v.entrar(Jogo.jogador, "motorista")
+		await get_tree().create_timer(0.8).timeout
 	match tela:
 		"menu":
 			Copom.abrir_radio()
@@ -24,10 +32,20 @@ func preparar(_raiz: Node) -> void:
 			Copom.despachar({"id": 1, "tipo": "roubo", "natureza": "roubo a pedestre em andamento", "pos": Vector3.ZERO, "prioridade": 3,
 				"endereco": "Avenida Bandeirantes do Sul com Rua Coronel Lisboa", "bairro": "centro",
 				"dados": {"despacho": "Solicitante vê dois homens levando o celular de uma senhora", "caracteristicas": "um de boné vermelho, outro de moletom cinza"}})
-			await get_tree().create_timer(1.4).timeout
+			while not Copom._radio._perguntando:
+				await get_tree().process_frame
+			await get_tree().create_timer(0.4).timeout
 			if tela == "longo":
 				Copom._radio._responder(0)
 				await get_tree().create_timer(8.0).timeout
+		"fala":
+			# Pedido feito: resposta do COPOM no visor, sem talão.
+			Copom.abrir_radio()
+			await get_tree().create_timer(0.4).timeout
+			Copom._radio._escolher(1)
+			await get_tree().create_timer(0.8).timeout
+			Copom._radio._escolher(0)
+			await get_tree().create_timer(1.2).timeout
 		"apoio":
 			# Viatura chegando com a equipe: relógio normal, câmera no jogador.
 			Copom.automatico = true

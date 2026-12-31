@@ -1,5 +1,7 @@
 extends CanvasLayer
-## Tela do rádio: HT com visor verde e, ao lado, o talão com as respostas numeradas.
+## Tela do rádio: visor com a última fala e, embaixo, o talão com as respostas numeradas.
+## Ocupa só a faixa direita da tela, do rodapé para cima: a esquerda é do minimapa e o centro é das falas.
+## A pé, o HT aparece atrás do visor; na viatura o rádio é o do painel e fica só o visor, para não tampar a rua.
 ## Não pausa nem trava o jogador. Só desenha e lê teclas; quem conversa é o copom.gd.
 
 signal _respondeu(indice: int)
@@ -9,20 +11,24 @@ const CANCELOU := -2
 
 const HT: Texture2D = preload("res://copom/imagens/ht.png")
 const Estilo := preload("res://interface/estilo.gd")
-const VISOR_TINTA := Color("#1A2415")
-## Escala da imagem do HT (100 px por centímetro) e quanto dela aparece acima da borda da tela.
-const ESCALA := 0.7
-const ALTURA_VISIVEL := 800.0
-const LARGURA_TALAO := 560.0
-const LARGURA_VISOR := 371.0
-const LINHAS_VISOR := 6
+const LARGURA := 440.0
+const MARGEM := Vector2(36, 32)
+const VAO := 12.0
+const LARGURA_FALA := LARGURA - 40.0
+const LINHAS_VISOR := 5
+const ALTURA_LINHA := 27.0
+## HT miúdo atrás do visor: escala da imagem e quanto dele passa da borda de cima.
+const ESCALA_HT := 0.24
+const ALTURA_HT := 128.0
+## Dali para cima ficam os avisos da interface.
+const TETO := 400.0
 ## Fala comprida vira páginas no visor, trocando sozinhas.
 const SEGUNDOS_PAGINA := 3.2
 
 var aberto := false
 ## Diz se a tela pode aparecer e ler teclas agora (sem menu por cima, sem pausa).
 var pode_ler: Callable = func() -> bool: return true
-## Situação mostrada no rodapé do visor.
+## Situação da viatura, mostrada com o canal livre.
 var estado_rede := "QAP"
 
 var _quadro := Control.new()
@@ -30,7 +36,10 @@ var _texto: Font
 var _titulo: Font
 var _mono: Font
 var _mono_forte: Font
+var _fundo: StyleBox
 var _subida := 0.0
+## Altura do talão já à mostra: ele sobe do rodapé e empurra o visor.
+var _talao := 0.0
 var _anim: Tween
 var _quem := ""
 var _fala := TextParagraph.new()
@@ -55,6 +64,7 @@ func _ready() -> void:
 	_titulo = Estilo.fonte(800)
 	_mono = Estilo.fonte(500, true)
 	_mono_forte = Estilo.fonte(700, true)
+	_fundo = Estilo.tema().get_stylebox("panel", "Visor")
 	_quadro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_quadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quadro.draw.connect(_desenhar)
@@ -96,9 +106,14 @@ func mostrar_fala(quem: String, texto: String, propria: bool) -> void:
 	_quem = quem
 	_tempo_fala = 0.0
 	_fala.clear()
-	_fala.width = LARGURA_VISOR
-	_fala.add_string(texto, _mono, 20 if texto.length() > 110 else 22)
+	_fala.width = LARGURA_FALA
+	_fala.add_string(texto, _mono, 20 if texto.length() > 90 else 22)
 	_transmitindo = propria
+
+
+## Há quantos segundos a última fala está no ar.
+func tempo_fala() -> float:
+	return _tempo_fala
 
 
 ## Mostra as opções e espera. cabecalho: título e, depois de \n, uma nota miúda. Devolve o índice, TEMPO ou CANCELOU. segundos = 0: sem limite.
@@ -135,10 +150,13 @@ func _responder(indice: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_tempo_fala += delta
 	visible = _subida > 0.001 and pode_ler.call()
 	if not visible:
+		_talao = 0.0
 		return
-	_tempo_fala += delta
+	var alvo := _altura_talao() + VAO if _perguntando else 0.0
+	_talao = lerpf(_talao, alvo, 1.0 - exp(-22.0 * delta)) if absf(_talao - alvo) > 1.0 else alvo
 	if _perguntando and _marcada < 0 and _limite > 0.0:
 		_resta -= delta
 		if _resta <= 0.0:
@@ -188,131 +206,148 @@ func _escolher(indice: int) -> void:
 
 # ---------- desenho ----------
 
+## Pedaço da tela que o rádio ocupa agora, com o HT.
+func area() -> Rect2:
+	var r := _area_visor()
+	if _mostra_ht():
+		r = r.grow_side(SIDE_TOP, ALTURA_HT)
+	r.end.y = _quadro.size.y - MARGEM.y
+	return r
+
+
+func _area_visor() -> Rect2:
+	var h := 50.0 + _linhas_a_vista() * ALTURA_LINHA + (24.0 if _perguntando and _limite > 0.0 else 0.0) + 8.0
+	var base := _quadro.size.y - MARGEM.y - _talao + (1.0 - _subida) * 420.0
+	return Rect2(_quadro.size.x - MARGEM.x - LARGURA, base - h, LARGURA, h)
+
+
+func _linhas_a_vista() -> int:
+	return 1 if _quem == "" else clampi(_fala.get_line_count(), 1, LINHAS_VISOR)
+
+
+## Só a pé e onde sobra altura (com o texto grande a tela lógica encolhe).
+func _mostra_ht() -> bool:
+	return is_instance_valid(Jogo.jogador) and Jogo.jogador.veiculo == null and _quadro.size.y > 1000.0
+
+
 func _desenhar() -> void:
-	var tela := _quadro.size
-	var origem := Vector2(tela.x - HT.get_width() * ESCALA - 10.0, tela.y - ALTURA_VISIVEL * _subida)
-	_desenhar_ht(origem)
 	_linhas.clear()
+	var visor := _area_visor()
+	if _mostra_ht():
+		_desenhar_ht(Vector2(visor.end.x - 204.0, visor.position.y - ALTURA_HT))
+	_desenhar_visor(visor)
 	if _perguntando:
-		_desenhar_talao(Vector2(origem.x + 12.0, tela.y - 36.0 + (1.0 - _subida) * 500.0))
+		_desenhar_talao(visor.end.y + VAO)
 
 
 func _desenhar_ht(o: Vector2) -> void:
-	_quadro.draw_texture_rect(HT, Rect2(o, HT.get_size() * ESCALA), false)
+	var recorte := Rect2(0, 0, HT.get_width(), (ALTURA_HT + 4.0) / ESCALA_HT)
+	_quadro.draw_texture_rect_region(HT, Rect2(o, recorte.size * ESCALA_HT), recorte)
 	# Luz de transmissão: vermelha falando, verde recebendo.
-	var led := o + Vector2(196, 473) * ESCALA
+	var led := o + Vector2(196, 473) * ESCALA_HT
 	var cor_led := Color("#2a0d0d")
 	if _transmitindo:
 		cor_led = Color("#e2382c")
 	elif _quem != "":
 		cor_led = Color("#5fc24e")
-	_quadro.draw_circle(led, 5.0, Color("#060707"))
-	_quadro.draw_circle(led, 3.6, cor_led)
-	# Teclas que valem agora ficam acesas.
-	for i in mini(_opcoes.size(), 9):
-		var centro := o + Vector2(221 + (i % 3) * 195, 1135 + (i / 3) * 84) * ESCALA
-		var cor := Estilo.AMARELO
-		cor.a = 0.75 if i == _marcada else 0.22
-		_quadro.draw_rect(Rect2(centro - Vector2(52, 18), Vector2(104, 36)), cor)
-	_desenhar_visor(Rect2(o + Vector2(131, 556) * ESCALA, Vector2(570, 416) * ESCALA))
+	_quadro.draw_circle(led, 4.0, Color("#060707"))
+	_quadro.draw_circle(led, 3.0, cor_led)
 
 
 func _desenhar_visor(r: Rect2) -> void:
-	_quadro.draw_rect(r, Estilo.VERDE)
-	for y in range(0, int(r.size.y), 3):
-		_quadro.draw_line(r.position + Vector2(0, y), r.position + Vector2(r.size.x, y), Color(0, 0, 0, 0.045), 1.0)
-	for i in 6:  # sombra da moldura sobre o vidro
-		_quadro.draw_line(r.position + Vector2(0, i), r.position + Vector2(r.size.x, i), Color(0, 0, 0, 0.22 - i * 0.035), 1.0)
-		_quadro.draw_line(r.position + Vector2(i, 0), r.position + Vector2(i, r.size.y), Color(0, 0, 0, 0.16 - i * 0.026), 1.0)
-	var x := r.position.x + 14.0
-	var larg := r.size.x - 28.0
-	var y := r.position.y + 29.0
-	_quadro.draw_string(_mono, Vector2(x, y), "57M CANAL 2", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, VISOR_TINTA)
-	_quadro.draw_string(_mono_forte, Vector2(x, y), Relogio.texto_hora(), HORIZONTAL_ALIGNMENT_RIGHT, larg, 20, VISOR_TINTA)
-	for i in 4:
-		_quadro.draw_rect(Rect2(x + 168 + i * 8, y - 3 - i * 4, 5, 3 + i * 4), VISOR_TINTA)
-	_quadro.draw_line(Vector2(x, y + 9), Vector2(x + larg, y + 9), VISOR_TINTA, 1.5)
-	if _quem != "":
-		var l := _mono_forte.get_string_size(_quem, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 14.0
-		if _transmitindo:
-			_quadro.draw_rect(Rect2(x, y + 19, l, 27), VISOR_TINTA, false, 1.5)
-		else:
-			_quadro.draw_rect(Rect2(x, y + 19, l, 27), VISOR_TINTA)
-		_quadro.draw_string(_mono_forte, Vector2(x + 7, y + 39), _quem, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, VISOR_TINTA if _transmitindo else Estilo.VERDE)
+	_quadro.draw_style_box(_fundo, r)
+	var x := r.position.x + 20.0
+	var y := r.position.y + 31.0
+	_quadro.draw_string(_mono_forte, Vector2(x, y), Relogio.texto_hora(), HORIZONTAL_ALIGNMENT_RIGHT, LARGURA_FALA, 20, Estilo.VERDE)
+	if _quem == "":
+		_quadro.draw_string(_mono_forte, Vector2(x, y), "Canal livre", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Estilo.VERDE)
+		_quadro.draw_string(_mono, Vector2(x, y + 30.0), estado_rede, HORIZONTAL_ALIGNMENT_LEFT, LARGURA_FALA, 22, Estilo.VERDE)
+	else:
+		# Quem recebe vem com o fundo cheio; a própria viatura, só com o contorno.
+		var etiqueta := Rect2(x, y - 20.0, _mono_forte.get_string_size(_quem, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 14.0, 27)
+		_quadro.draw_rect(etiqueta, Estilo.VERDE, not _transmitindo, 1.5 if _transmitindo else -1.0)
+		_quadro.draw_string(_mono_forte, Vector2(x + 7, y), _quem, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Estilo.VERDE if _transmitindo else Estilo.VISOR)
 		var paginas := maxi(1, ceili(_fala.get_line_count() / float(LINHAS_VISOR)))
 		var primeira := int(_tempo_fala / SEGUNDOS_PAGINA) % paginas * LINHAS_VISOR
 		for i in mini(LINHAS_VISOR, _fala.get_line_count() - primeira):
-			_fala.draw_line(_quadro.get_canvas_item(), Vector2(x, y + 52 + i * 25), primeira + i, VISOR_TINTA)
+			_fala.draw_line(_quadro.get_canvas_item(), Vector2(x, y + 14.0 + i * ALTURA_LINHA), primeira + i, Estilo.VERDE)
 		if paginas > 1:
-			_quadro.draw_string(_mono, Vector2(x, y + 39), "%d/%d" % [primeira / LINHAS_VISOR + 1, paginas], HORIZONTAL_ALIGNMENT_RIGHT, larg, 20, VISOR_TINTA)
-	else:
-		_quadro.draw_string(_mono, Vector2(x, y + 44), "Canal livre.", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, VISOR_TINTA)
-	var base := r.end.y - 14.0
+			_quadro.draw_string(_mono, Vector2(x, y), "%d/%d" % [primeira / LINHAS_VISOR + 1, paginas], HORIZONTAL_ALIGNMENT_CENTER, LARGURA_FALA, 20, Estilo.VERDE)
 	if _perguntando and _limite > 0.0:
 		var blocos := 26
+		var passo := LARGURA_FALA / blocos
 		var acesos := ceili(blocos * clampf(_resta / _limite, 0.0, 1.0))
 		for i in blocos:
-			var bloco := Rect2(x + i * (larg / blocos), base - 14, larg / blocos - 4.0, 14)
-			_quadro.draw_rect(bloco, VISOR_TINTA if i < acesos else Color(VISOR_TINTA, 0.12))
-	else:
-		_quadro.draw_string(_mono, Vector2(x, base), estado_rede, HORIZONTAL_ALIGNMENT_LEFT, larg, 20, VISOR_TINTA)
+			_quadro.draw_rect(Rect2(x + i * passo, r.end.y - 24.0, passo - 4.0, 10), Color(Estilo.VERDE, 1.0 if i < acesos else 0.15))
 
 
-## `canto` = canto inferior direito do talão.
-func _desenhar_talao(canto: Vector2) -> void:
-	var larg_texto := LARGURA_TALAO - 92.0
-	var alturas: Array[float] = []
-	var titulo := _cabecalho.get_slice("\n", 0)
-	var nota := _cabecalho.get_slice("\n", 1) if "\n" in _cabecalho else ""
-	var alt_nota := 0.0 if nota == "" else _texto.get_multiline_string_size(nota, HORIZONTAL_ALIGNMENT_LEFT, LARGURA_TALAO - 48.0, 21).y + 4.0
-	var total := 58.0 + alt_nota + (46.0 if _destaque != "" else 0.0)
-	for t in _opcoes:
-		var h := maxf(48.0, _texto.get_multiline_string_size(str(t), HORIZONTAL_ALIGNMENT_LEFT, larg_texto, 24).y + 18.0)
-		alturas.append(h)
-		total += h
-	var r := Rect2(canto.x - LARGURA_TALAO, canto.y - total - 10.0, LARGURA_TALAO, total + 10.0)
-	_folha(r)
-	var x := r.position.x + 24.0
-	var y := r.position.y + 38.0
-	_quadro.draw_string(_titulo, Vector2(x, y), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Estilo.TINTA)
-	if _cancelavel:
-		_quadro.draw_string(_texto, Vector2(x, y), "Q guarda o rádio", HORIZONTAL_ALIGNMENT_RIGHT, LARGURA_TALAO - 48.0, 20, Color(Estilo.TINTA, 0.7))
-	if nota != "":
-		_quadro.draw_multiline_string(_texto, Vector2(x, y + 27.0), nota, HORIZONTAL_ALIGNMENT_LEFT, LARGURA_TALAO - 48.0, 21, -1, Estilo.TINTA)
-	y += 12.0 + alt_nota
-	if _destaque != "":
-		_quadro.draw_string(_mono_forte, Vector2(x, y + 34), _destaque, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Estilo.TINTA)
-		y += 46.0
+func _nota() -> String:
+	return _cabecalho.get_slice("\n", 1) if "\n" in _cabecalho else ""
+
+
+func _altura_nota() -> float:
+	return 0.0 if _nota() == "" else _texto.get_multiline_string_size(_nota(), HORIZONTAL_ALIGNMENT_LEFT, LARGURA - 40.0, 21).y + 4.0
+
+
+func _altura_opcao(i: int) -> float:
+	return maxf(42.0, _texto.get_multiline_string_size(str(_opcoes[i]), HORIZONTAL_ALIGNMENT_LEFT, LARGURA - 82.0, 22).y + 14.0)
+
+
+func _altura_talao() -> float:
+	var h := 56.0 + _altura_nota() + (42.0 if _destaque != "" else 0.0)
 	for i in _opcoes.size():
-		var linha := Rect2(r.position.x + 12.0, y, LARGURA_TALAO - 24.0, alturas[i])
+		h += _altura_opcao(i)
+	return h
+
+
+func _desenhar_talao(topo: float) -> void:
+	var r := Rect2(_quadro.size.x - MARGEM.x - LARGURA, topo, LARGURA, _altura_talao())
+	_folha(r)
+	var x := r.position.x + 20.0
+	var y := topo + 34.0
+	var larg := LARGURA - 40.0
+	_quadro.draw_string(_titulo, Vector2(x, y), _cabecalho.get_slice("\n", 0), HORIZONTAL_ALIGNMENT_LEFT, larg - (100.0 if _cancelavel else 0.0), 22, Estilo.TINTA)
+	if _cancelavel:
+		_quadro.draw_string(_texto, Vector2(x, y), "Q guarda", HORIZONTAL_ALIGNMENT_RIGHT, larg, 20, Color(Estilo.TINTA, 0.7))
+	if _nota() != "":
+		_quadro.draw_multiline_string(_texto, Vector2(x, y + 27.0), _nota(), HORIZONTAL_ALIGNMENT_LEFT, larg, 21, -1, Estilo.TINTA)
+	y += 12.0 + _altura_nota()
+	if _destaque != "":
+		_quadro.draw_string(_mono_forte, Vector2(x, y + 31), _destaque, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Estilo.TINTA)
+		y += 42.0
+	for i in _opcoes.size():
+		var linha := Rect2(r.position.x + 10.0, y, LARGURA - 20.0, _altura_opcao(i))
 		_linhas.append(linha)
 		if i == _marcada:
 			_quadro.draw_rect(linha, Color(Estilo.AMARELO, 0.45))
 		_quadro.draw_line(linha.position, linha.position + Vector2(linha.size.x, 0), Color(Estilo.TINTA, 0.28), 1.0)
-		var ficha := Rect2(x, y + 8.0, 32, 32)
+		var ficha := Rect2(x, y + 7.0, 28, 28)
 		_quadro.draw_rect(ficha, Estilo.AMARELO)
-		_quadro.draw_string(_mono_forte, ficha.position + Vector2(0, 24), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, Estilo.TINTA)
-		_quadro.draw_multiline_string(_texto, Vector2(x + 46.0, y + 32.0), str(_opcoes[i]), HORIZONTAL_ALIGNMENT_LEFT, larg_texto, 24, -1, Estilo.TINTA)
-		y += alturas[i]
+		_quadro.draw_string(_mono_forte, ficha.position + Vector2(0, 21), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 28, 20, Estilo.TINTA)
+		_quadro.draw_multiline_string(_texto, Vector2(x + 42.0, y + 28.0), str(_opcoes[i]), HORIZONTAL_ALIGNMENT_LEFT, LARGURA - 82.0, 22, -1, Estilo.TINTA)
+		y += linha.size.y
 	if not _cola.is_empty():
-		_desenhar_cola(Vector2(r.position.x, r.position.y - 14.0))
+		_desenhar_cola(r)
 
 
-## Cola dos códigos Q, para quem está começando. `canto` = canto inferior esquerdo.
-func _desenhar_cola(canto: Vector2) -> void:
+## Cola dos códigos Q, para quem está começando: em cima do visor ou, sem altura para isso, à esquerda do talão.
+func _desenhar_cola(talao: Rect2) -> void:
 	var meia := ceili(_cola.size() / 2.0)
-	var h := 26.0 + meia * 29.0
-	_folha(Rect2(canto.x, canto.y - h, LARGURA_TALAO, h))
+	var r := Rect2(talao.position.x, area().position.y - VAO, LARGURA, 22.0 + meia * 27.0)
+	r.position.y -= r.size.y
+	if r.position.y < TETO:
+		r.position = talao.position - Vector2(LARGURA + VAO, 0)
+	_folha(r)
 	for i in _cola.size():
-		var p := Vector2(canto.x + 24.0 + (i / meia) * 262.0, canto.y - h + 35.0 + (i % meia) * 29.0)
-		_quadro.draw_string(_mono_forte, p, str(_cola[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Estilo.VERMELHO)
-		_quadro.draw_string(_texto, p + Vector2(54, 0), str(_cola[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Estilo.TINTA)
+		var p := r.position + Vector2(20.0 + (i / meia) * 200.0, 32.0 + (i % meia) * 27.0)
+		_quadro.draw_string(_mono_forte, p, str(_cola[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Estilo.VERMELHO)
+		_quadro.draw_string(_texto, p + Vector2(50, 0), str(_cola[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Estilo.TINTA)
 
 
 ## Folha destacada do talão: borda de cima serrilhada pelo picote.
 func _folha(r: Rect2) -> void:
 	var pontos := PackedVector2Array()
-	var dentes := 56
+	var dentes := 44
 	for i in dentes + 1:
 		pontos.append(r.position + Vector2(r.size.x * i / dentes, 3.0 if i % 2 == 0 else 0.0))
 	pontos.append(r.end)
