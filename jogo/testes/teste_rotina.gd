@@ -57,7 +57,8 @@ func teste_ciclo_completo() -> void:
 		await quadros(5)
 	await _embarcar()
 
-	# Rua
+	# Rua. Só o chamado deste teste: um sorteado no salto até o fim do turno impediria, com razão, de encerrar.
+	Ocorrencias._proxima = 1 << 40
 	await _ocorrencia()
 	await _placa()
 
@@ -70,11 +71,9 @@ func teste_ciclo_completo() -> void:
 	await _entrar("batalhao", "voltar ao batalhão")
 	preferir(["encerrar", "passar o serviço", "devolver", "entregar", "assinar", "pronto", "confirmar"])
 	var livre := func() -> bool: return not Quartel.em_servico
-	for ponto in ["armaria", "escala", "vestiario"]:
-		if Quartel.em_servico and _interativo_perto(ponto) != null:
-			await usar(ponto, livre, 20.0)
-			await _controle_volta("encerrar turno")
-	if not etapa("encerrar turno", not Quartel.em_servico, "algum ponto do batalhão encerra o serviço"):
+	var encerrou: bool = await usar("armaria", livre, 20.0)
+	await _controle_volta("encerrar turno")
+	if not etapa("encerrar turno", encerrou, "a armaria encerra o serviço (ocorrência ativa: %s)" % Ocorrencias.ativa.get("tipo", "nenhuma")):
 		Quartel.encerrar_servico()
 	preferir(["civil", "tirar", "trocar", "guardar"])
 	if Jogo.jogador.fardado:

@@ -9,11 +9,16 @@ func teste_30_turnos() -> void:
 	var tipos := {}
 	var esperas: Array[int] = []
 	var maximo_fundo := 0
+	var fim := []
+	Eventos.fim_de_jogo.connect(func(motivo: String) -> void: fim.append(motivo), CONNECT_ONE_SHOT)
 	for turno in 30:
 		# Metade de dia, metade de noite.
 		var alvo: int = (Relogio.dia() + 1) * 1440 + (420 if turno % 2 == 0 else 1140)
 		Relogio.avancar(alvo - Relogio.minutos)
+		# Os saltos do teste pulam turnos da escala e estouram o fim do serviço. Sem zerar a ficha, as faltas somadas
+		# expulsam o soldado por volta do 15º turno (regra certa, mas aqui só interessa o gerador).
 		Quartel.novo_jogo()
+		Carreira.novo_jogo()
 		Quartel.iniciar_servico()
 		Quartel.turno_atual.fim = Relogio.minutos + 720
 		var quantas := 0
@@ -38,6 +43,9 @@ func teste_30_turnos() -> void:
 				turno, Quartel.em_servico, Quartel.disponivel(), Jogo.estado, Mundo.interior_atual, Ocorrencias._oferecendo.size(),
 				Ocorrencias._proxima - Relogio.minutos, Operacoes.atual])
 		Quartel.em_servico = false
+		if not fim.is_empty():
+			break
+	conferir(fim.is_empty(), "a partida acabou no meio da simulação: %s" % [fim])
 	var total: int = por_turno.reduce(func(s: int, n: int) -> int: return s + n, 0)
 	print("       por turno: %s | total %d | tipos %s" % [por_turno, total, tipos])
 	print("       intervalo mín %d máx %d | fundo máx %d" % [esperas.min(), esperas.max(), maximo_fundo])
