@@ -79,6 +79,80 @@ func teste_ambiente() -> void:
 	conferir(Audio.tocando("ambiente_bar"), "bar")
 
 
+func _sirene_soa(v: Node3D) -> bool:
+	return v.find_children("*", "AudioStreamPlayer3D", true, false).any(func(p: AudioStreamPlayer3D) -> bool:
+		return p.get_meta("id", "").begins_with("sirene_") and p.playing and not p.stream_paused)
+
+
+func _viatura_com_sirene() -> Node3D:
+	Mundo.sair_interior()
+	var v: Node3D = Veiculos.criar("viatura_sw4", Transform3D(Basis(), Jogo.jogador.global_position + Vector3(5, 1, 0)))
+	await quadros(5)
+	v.entrar(Jogo.jogador, "passageiro")
+	v.ligar_sirene(true)
+	await quadros(3)
+	return v
+
+
+func teste_sirene_so_com_o_jogador_dentro() -> void:
+	await iniciar_partida()
+	var v := await _viatura_com_sirene()
+	conferir(_sirene_soa(v) and Audio.tocando("sirene_wail"), "sirene soa com o jogador dentro")
+	var p: AudioStreamPlayer3D = v.find_children("*", "AudioStreamPlayer3D", true, false).filter(
+		func(x: AudioStreamPlayer3D) -> bool: return x.get_meta("id", "") == "sirene_wail")[0]
+	conferir(p.volume_db <= float(p.get_meta("db")) - 10.0, "mais baixa para quem está dentro")
+	v.ligar_sirene(false)
+	await quadros(3)
+	conferir(not _sirene_soa(v), "desliga")
+	v.ligar_sirene(true)
+	await quadros(3)
+	conferir(_sirene_soa(v), "religa")
+	v.sair(Jogo.jogador)
+	await quadros(3)
+	conferir(not _sirene_soa(v) and not Audio.tocando("sirene_wail"), "calada ao descer")
+	v.entrar(Jogo.jogador, "passageiro")
+	v.ligar_sirene(true)
+	await quadros(3)
+	conferir(_sirene_soa(v), "volta a funcionar depois de embarcar de novo")
+	# O estado ligado à força, sem o jogador dentro, também não pode soar.
+	v.sair(Jogo.jogador)
+	v.ligar_sirene(true)
+	await quadros(3)
+	conferir(not _sirene_soa(v), "sem o jogador dentro não soa nem com o estado ligado")
+
+
+func teste_laco_nao_atravessa_cena() -> void:
+	await iniciar_partida()
+	Audio.tocar("chuveiro")
+	Mundo.sair_interior()
+	conferir(not Audio.tocando("chuveiro"), "sair do interior corta o laço")
+	Audio.tocar("freada", Vector3.ZERO)
+	Mundo.entrar_interior("bar")
+	conferir(not Audio.tocando("freada"), "entrar no interior corta o laço")
+	Audio.tocar("esteira")
+	Eventos.servico_encerrado.emit({})
+	conferir(not Audio.tocando("esteira"), "fim do turno corta o laço")
+
+
+func teste_fim_de_jogo_em_silencio() -> void:
+	await iniciar_partida()
+	var v := await _viatura_com_sirene()
+	Audio.tocar("freada", Vector3.ZERO)
+	Jogo.terminar("Teste")
+	await quadros(3)
+	conferir(not _sirene_soa(v) and not Audio.tocando("freada"), "fim de jogo em silêncio")
+
+
+func teste_menu_em_silencio() -> void:
+	await iniciar_partida()
+	await _viatura_com_sirene()
+	Audio.tocar("freada", Vector3.ZERO)
+	await Jogo.voltar_ao_menu()
+	await quadros(3)
+	for id: String in ["sirene_wail", "freada", "ambiente_dia", "ambiente_noite"]:
+		conferir(not Audio.tocando(id), "menu sem " + id)
+
+
 ## Todo som chamado pelo código do jogo tem de existir no catálogo.
 func teste_ids_usados_existem() -> void:
 	var regex := RegEx.create_from_string("Audio\\.(?:tocar|anexar|tocando)\\(\"([^\"]+)\"")

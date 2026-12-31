@@ -3,6 +3,12 @@
     "arquivado": "Orientação verbal", "advertencia": "Advertência", "repreensao": "Repreensão",
     "detencao": "Detenção", "afastamento": "Afastamento", "expulsao": "Expulsão"
   },
+  "comunicacao": {
+    "aviso": "Comunicação disciplinar: {motivo}. Menos {pontos} pontos. {quando}",
+    "em_servico": "O Sgt Moraes vai ouvir você no batalhão, depois do turno.",
+    "de_folga": "O Sgt Moraes espera você no batalhão até {prazo}.",
+    "resumo": "Você está aqui por isto: {motivo}. Foi em {quando}{onde}."
+  },
   "ouvida": {
     "quem": "Sgt Moraes",
     "abertura": [
@@ -54,6 +60,7 @@
   "corregedoria": {
     "quem": "Cap Valverde, Corregedoria",
     "aviso": "A Corregedoria abriu apuração: {motivo}.",
+    "aviso_afasta": "Você está fora da rua até {ate} e vai receber uma ligação para se explicar.",
     "chamada": "“Sou da Corregedoria. Isto está sendo gravado. O assunto é: {motivo}. Pode começar por onde quiser.”",
     "opcoes": [
       {"id": "verdade", "texto": "Contar tudo na ordem em que aconteceu", "dica": "Eles já sabem uma parte."},

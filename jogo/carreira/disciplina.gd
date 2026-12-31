@@ -8,7 +8,7 @@ const REPETIDA := 10 ## minutos: a mesma queixa em seguida é um fato só
 const PESO := {"leve": 1.0, "media": 2.0, "grave": 3.0, "gravissima": 4.0}
 const GRAVIDADE_DA_SANCAO := {"arquivado": 0, "advertencia": 1, "repreensao": 2, "detencao": 4, "afastamento": 5}
 
-## Aguardando defesa: {id, gravidade, motivo, aberto, prazo, equipe: [ids]}
+## Aguardando defesa: {id, gravidade, motivo, bairro, aberto, prazo, equipe: [ids]}
 var processos: Array = []
 ## Corregedoria: {id, motivo, fim, ouvida: minuto (0 = já falou), prova: 0..1, afasta, confessou}
 var apuracoes: Array = []
@@ -52,8 +52,25 @@ func comunicar(gravidade: String, motivo: String) -> bool:
 	_seq += 1
 	var ids := Quartel.equipe.map(func(m: Dictionary) -> String: return m.id)
 	processos.append({"id": _seq, "gravidade": gravidade, "motivo": motivo, "aberto": Relogio.minutos,
-		"prazo": Relogio.minutos + PRAZO_OUVIDA, "equipe": ids})
+		"prazo": Relogio.minutos + PRAZO_OUVIDA, "equipe": ids, "bairro": _bairro_agora()})
+	var t: Dictionary = textos().comunicacao
+	Interface.notificar(t.aviso.format({"motivo": _minusculo(motivo), "pontos": int(Carreira.dados().punicoes[gravidade]),
+		"quando": t.em_servico if Quartel.em_servico else t.de_folga.format({"prazo": Carreira.data_em(Relogio.minutos + PRAZO_OUVIDA)})}), "ruim")
 	return true
+
+
+func _bairro_agora() -> String:
+	if Mundo.em_interior() or not is_instance_valid(Jogo.jogador):
+		return ""
+	return Mundo.bairro_em(Jogo.jogador.global_position)
+
+
+## O que aconteceu, quando e onde, em linguagem direta: abre a ouvida antes da fala do sargento.
+func resumo(p: Dictionary) -> String:
+	var bairros: Dictionary = Dados.mapa().bairros
+	var onde: String = p.get("bairro", "")
+	return textos().comunicacao.resumo.format({"motivo": _minusculo(p.motivo), "quando": Carreira.data_em(int(p.aberto)),
+		"onde": ", " + bairros[onde].nome if bairros.has(onde) else ""})
 
 
 ## prova: 0 a 1, o quanto a Corregedoria consegue demonstrar. afasta: fora da rua até a decisão.
@@ -67,7 +84,10 @@ func abrir_apuracao(motivo: String, prova: float, afasta: bool, confessou: bool 
 	apuracoes.append({"id": _seq, "motivo": motivo, "fim": fim, "ouvida": 0 if confessou else Relogio.minutos + randi_range(20, 40) * 60,
 		"prova": clampf(prova, 0.05, 0.95), "afasta": afasta, "confessou": confessou})
 	Carreira.registrar("disciplina", textos().corregedoria.aviso.format({"motivo": motivo}))
-	Interface.notificar(textos().corregedoria.aviso.format({"motivo": motivo}), "ruim")
+	var aviso: String = textos().corregedoria.aviso.format({"motivo": _minusculo(motivo)})
+	if afasta:
+		aviso += " " + textos().corregedoria.aviso_afasta.format({"ate": Carreira.data_em(fim)})
+	Interface.notificar(aviso, "ruim")
 	if afasta:
 		Carreira.impedir("afastado", fim)
 		_sancionar("afastamento", "gravissima", motivo, ceili(float(fim - Relogio.minutos) / DIA))
@@ -81,7 +101,7 @@ func tratar(g: int) -> bool:
 		if int(a.ouvida) > 0 and Relogio.minutos >= int(a.ouvida) and not Quartel.em_servico:
 			await _ouvida_corregedoria(a, g)
 			return true
-	# Ninguém é chamado para uma ouvida ao volante: só a pé, no batalhão ou na porta dele.
+	# Ninguém é chamado para uma ouvida ao volante: só a pé e dentro do batalhão.
 	if not processos.is_empty() and _no_batalhao() and not Quartel.em_servico and Jogo.jogador.veiculo == null:
 		await ouvir(processos[0], g)
 		return true
@@ -106,9 +126,7 @@ func vencer_prazos() -> void:
 
 
 func _no_batalhao() -> bool:
-	if Mundo.em_interior():
-		return Mundo.interior_atual == "batalhao"
-	return Jogo.jogador.global_position.distance_to(Dados.vetor(Dados.lugar("batalhao").porta)) < 70.0
+	return Mundo.em_interior() and Mundo.interior_atual == "batalhao"
 
 
 ## Punições de verdade nos últimos dias (orientação verbal não conta).
@@ -128,6 +146,7 @@ func ouvir(p: Dictionary, g: int) -> void:
 	var texto: String = t.abertura.pick_random().format({"motivo": _minusculo(p.motivo)})
 	if reincidencia() > 0:
 		texto = t.reincidente + " " + texto
+	texto = resumo(p) + "\n\n" + texto
 	var opcoes := [{"texto": t.opcoes.verdade, "dica": t.dica_verdade}]
 	var acoes := ["verdade"]
 	for id: String in p.equipe.slice(0, 3):

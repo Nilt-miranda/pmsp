@@ -7,6 +7,8 @@ Conferidos por medida (pico, volume, emenda do laço, espectro). **Ninguém ouvi
 - `Audio.tocar("porta", global_position)`: som no mundo. Sem posição, toca "na cabeça" (interface, rádio).
 - Laço: `Audio.tocar("chuveiro", pos)` começa e `Audio.parar("chuveiro")` termina. Chamar de novo não empilha.
 - Preso a um nó: `var p := Audio.anexar("sirene_wail", self)`; desligar com `p.stop()`, religar com `p.play()`. Some junto com o nó.
+- Sirene: só soa com o jogador dentro daquele veículo, e mais baixa (`SIRENE_DENTRO` em `audio.gd`). O veículo só cuida do estado, com `stream_paused`.
+- Laço de `tocar()` é cortado ao entrar ou sair de interior, no fim do turno, no fim de jogo e no menu.
 - Motor: `var p := Audio.anexar("motor_carro", self)` e, a cada quadro, `Audio.rotacao(p, rpm, carga)` (rpm real, 800 a 6000; carga 0 a 1 = pé no acelerador). Trânsito: `motor_transito`, mais leve, mexendo só em `p.pitch_scale`.
 - `Audio.passo("asfalto"|"piso"|"grama", pos)` é atalho dos passos.
 - Volume: `Audio.definir_volume("Geral"|"Efeitos"|"Ambiente"|"Radio"|"Interface", 0..1)` e `Audio.volume(nome)`. "Interface" passa por dentro de "Efeitos".

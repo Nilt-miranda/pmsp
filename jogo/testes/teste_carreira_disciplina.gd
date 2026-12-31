@@ -19,6 +19,39 @@ func teste_punir_e_defesa() -> void:
 	conferir(not Carreira.pode_trabalhar(), "não trabalha")
 
 
+func teste_jogador_entende_a_punicao() -> void:
+	await _partida()
+	Mundo.sair_interior()
+	Carreira.punir("media", "Atropelou uma pessoa, que ficou ferida")
+	var aviso: String = Interface.ultimo_aviso
+	for parte: String in ["atropelou uma pessoa", "Menos 25 pontos", "Sgt Moraes", "no batalhão"]:
+		conferir(aviso.contains(parte), "aviso na hora diz: " + parte)
+	var p: Dictionary = Carreira.disciplina.processos[0]
+	conferir(p.bairro != "", "guarda o bairro")
+	var visto := [""]
+	Interface.responder_teste = func(_t: String, texto: String, _o: Array) -> int:
+		visto[0] = texto
+		return 0
+	await Carreira.disciplina.ouvir(p, Carreira.geracao)
+	conferir(visto[0].begins_with("Você está aqui por isto: atropelou uma pessoa, que ficou ferida. Foi em " + Carreira.data_em(int(p.aberto))),
+		"ouvida abre com o motivo e a hora")
+	conferir(visto[0].contains(Dados.mapa().bairros[p.bairro].nome), "e com o lugar")
+	Carreira.punir("gravissima", "Atropelou uma pessoa, que morreu")
+	aviso = Interface.ultimo_aviso
+	for parte: String in ["que morreu", "Corregedoria", "fora da rua até", "ligação"]:
+		conferir(aviso.contains(parte), "aviso gravíssimo diz: " + parte)
+	conferir(Carreira.disciplina.resumo({"motivo": "Atraso", "aberto": 0}).contains("atraso. Foi em"), "processo de save antigo, sem bairro, continua legível")
+
+
+func teste_ouvida_so_dentro_do_batalhao() -> void:
+	await _partida()
+	Mundo.sair_interior()
+	Jogo.jogador.teleportar(Transform3D(Basis(), Dados.vetor(Dados.lugar("batalhao").porta)))
+	conferir(not Carreira.disciplina._no_batalhao(), "na calçada ninguém é ouvido")
+	Mundo.entrar_interior("batalhao")
+	conferir(Carreira.disciplina._no_batalhao(), "dentro, sim")
+
+
 func teste_abordagem_na_ficha() -> void:
 	await _partida()
 	var r := {"decisao": "liberado", "correto": false, "excessos": 1, "bairro": "centro", "tratamento": 20, "avaliacao": "exagerada", "reclamacao": false,

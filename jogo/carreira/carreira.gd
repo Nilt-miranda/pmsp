@@ -106,7 +106,7 @@ func registrar(tipo: String, texto: String, valor: int = 0) -> void:
 
 
 ## gravidade: "leve","media","grave","gravissima". Ex.: punir("grave", "Abuso de autoridade").
-## Tira pontos na hora e abre comunicação; o jogador se defende no batalhão, fora do serviço.
+## Tira pontos na hora, abre comunicação e avisa o motivo e quem vai ouvir, onde e quando (disciplina.comunicar).
 func punir(gravidade: String, motivo: String) -> void:
 	if not dados().punicoes.has(gravidade):
 		push_error("Carreira.punir: gravidade desconhecida: " + gravidade)
@@ -114,8 +114,6 @@ func punir(gravidade: String, motivo: String) -> void:
 	motivo = motivo.strip_edges().trim_suffix(".") # entra no meio de frases do sargento e da ficha
 	if disciplina.comunicar(gravidade, motivo):
 		pontuar(-int(dados().punicoes[gravidade]), motivo)
-		if gravidade != "gravissima":
-			Interface.notificar("Comunicação disciplinar: %s." % motivo, "ruim")
 
 
 # ---------- Funções e cursos ----------

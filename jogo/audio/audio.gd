@@ -10,6 +10,8 @@ const BARRAMENTOS := {"Efeitos": "Master", "Ambiente": "Master", "Radio": "Maste
 const RPM_REFERENCIA := 2000.0
 const AMBIENTE_INTERIOR := {"bar": "ambiente_bar", "padaria": "ambiente_padaria", "academia": "ambiente_academia"}
 const MUDO := -60.0
+## Quem está dentro da viatura ouve a sirene mais baixa: ela toca por minutos e não pode cobrir rádio e fala.
+const SIRENE_DENTRO := -14.0
 
 var _sons := {}
 var _apelidos := {}
@@ -23,6 +25,7 @@ var _avisados := {}
 var _ambientes := {} ## id -> AudioStreamPlayer
 var _ambiente_desejado := {} ## id -> volume em dB
 var _espera_ambiente := 0.0
+var _estado_antes := Jogo.Estado.MENU
 var _espera_cachorro := 30.0
 
 
@@ -42,6 +45,10 @@ func _ready() -> void:
 		var v := AudioStreamPlayer.new()
 		add_child(v)
 		_vozes_2d.append(v)
+	# Laço é do lugar onde começou: não atravessa porta, fim de turno nem fim de jogo.
+	Eventos.interior_entrou.connect(func(_id: String) -> void: _parar_lacos())
+	Eventos.interior_saiu.connect(func(_id: String) -> void: _parar_lacos())
+	Eventos.servico_encerrado.connect(func(_r: Dictionary) -> void: _parar_lacos())
 
 
 func _exit_tree() -> void:
@@ -108,6 +115,8 @@ func anexar(id: String, no: Node3D) -> AudioStreamPlayer3D:
 	var lista: Array = _anexados.get(id, []).filter(func(x: Variant) -> bool: return is_instance_valid(x))
 	lista.append(v)
 	_anexados[id] = lista
+	if _eh_sirene(id):
+		_cuidar_da_sirene(v)
 	return v
 
 
@@ -165,6 +174,8 @@ func silenciar() -> void:
 func tocando(id: String) -> bool:
 	id = _apelidos.get(id, id)
 	if _lacos.has(id) or _ambiente_desejado.has(id):
+		return true
+	if _anexados.get(id, []).any(func(v: Variant) -> bool: return is_instance_valid(v) and v.playing and not v.stream_paused):
 		return true
 	return (_vozes_2d + _vozes_3d).any(func(v: Node) -> bool: return v.playing and v.get_meta("id", "") == id)
 
@@ -275,7 +286,42 @@ func _tocar_laco(id: String, s: Dictionary, pos: Variant, volume_db: float) -> v
 		v.global_position = pos
 
 
+func _parar_lacos() -> void:
+	for id: String in _lacos.keys():
+		parar(id)
+
+
+func _eh_sirene(id: String) -> bool:
+	return id.begins_with("sirene_")
+
+
+## A sirene só soa com o jogador dentro daquele veículo. Ligar e desligar é do veículo (stream_paused);
+## aqui o som para de verdade quando o jogador não está lá e volta se ele embarcar com ela ainda ligada.
+func _cuidar_da_sirene(v: AudioStreamPlayer3D) -> void:
+	var j := Jogo.jogador
+	var dentro: bool = Jogo.estado in [Jogo.Estado.JOGANDO, Jogo.Estado.PAUSADO] and is_instance_valid(j) \
+		and j.veiculo != null and j.veiculo == v.get_parent()
+	if not dentro:
+		if not v.get_meta("cortada", false):
+			v.stop()
+			v.set_meta("cortada", true)
+		return
+	v.volume_db = float(v.get_meta("db", 0.0)) + SIRENE_DENTRO
+	if v.get_meta("cortada", false) and not v.stream_paused:
+		v.set_meta("cortada", false)
+		v.play()
+
+
 func _process(delta: float) -> void:
+	if Jogo.estado != _estado_antes:
+		_estado_antes = Jogo.estado
+		if _estado_antes in [Jogo.Estado.MENU, Jogo.Estado.FIM]:
+			silenciar()
+	for id: String in _anexados:
+		if _eh_sirene(id):
+			for v: Variant in _anexados[id]:
+				if is_instance_valid(v):
+					_cuidar_da_sirene(v)
 	_espera_ambiente -= delta
 	if _espera_ambiente <= 0.0:
 		_espera_ambiente = 0.5

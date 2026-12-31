@@ -109,11 +109,12 @@ func _olhar(_id: String, de: Vector3, para: Vector3) -> void:
 
 func _ouvida() -> void:
 	Mundo.sair_interior()
+	Carreira.punir("media", "Atropelou uma pessoa, que ficou ferida")
 	Mundo.entrar_interior("batalhao")
 	Quartel.equipe = [{"id": "prado", "nome": "Cb Prado"}, {"id": "luz", "nome": "Sd Luz"}]
 	Carreira.mudar_relacao("colega_prado", 55.0)
 	Carreira.mudar_relacao("colega_luz", -30.0)
-	Carreira.punir("media", "Busca pessoal sem motivo")
+	Carreira.disciplina.processos[0].equipe = ["prado", "luz"]
 	Carreira.disciplina.ouvir(Carreira.disciplina.processos[0], Carreira.geracao)
 
 
