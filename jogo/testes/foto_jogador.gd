@@ -78,6 +78,75 @@ func f_civil() -> void:
 	await _de_fora("civil2_frente", Vector3(0.9, 1.4, -2.6))
 
 
+## Pista vazia no céu: nada na frente da câmera.
+func _pista() -> void:
+	if _raiz.has_node("Pista"):
+		return
+	var p := StaticBody3D.new()
+	p.name = "Pista"
+	p.position = Vector3(0, 299.5, 0)
+	var c := CollisionShape3D.new()
+	c.shape = BoxShape3D.new()
+	c.shape.size = Vector3(160, 1, 160)
+	p.add_child(c)
+	var m := MeshInstance3D.new()
+	m.mesh = BoxMesh.new()
+	m.mesh.size = Vector3(160, 1, 160)
+	p.add_child(m)
+	_raiz.add_child(p)
+
+
+func _na_pista() -> void:
+	_pista()
+	j.teleportar(Transform3D(Basis.IDENTITY, Vector3(0, 300.05, 60)))
+	await _esperar(30)
+
+
+## Camiseta de perto: manga e nuca, parado, andando e correndo.
+func f_camiseta() -> void:
+	await _de_perto("cam")
+
+
+## Os mesmos ângulos com a farda, que usa os mesmos braços e o mesmo pescoço.
+func f_farda() -> void:
+	await _de_perto("farda")
+
+
+func _de_perto(nome: String) -> void:
+	for passo: Array in [["parado", [], 40], ["andando", ["mover_frente"], 60], ["correndo", ["mover_frente", "correr"], 80]]:
+		await _na_pista()
+		if nome == "cam":
+			j.escolher_roupa(1)
+		for t: String in passo[1]:
+			Input.action_press(t)
+		await _esperar(passo[2])
+		for v: Array in [["frente", Vector3(0.25, 1.45, -1.9)], ["lado", Vector3(1.9, 1.45, 0)], ["costas", Vector3(-0.35, 1.65, 1.8)], ["nuca", Vector3(0.15, 1.85, 0.9)]]:
+			await _de_fora("%s_%s_%s" % [nome, passo[0], v[0]], v[1], Vector3(0, 1.45 if v[0] == "nuca" else 1.2, 0))
+			await _esperar(9)
+		for t: String in passo[1]:
+			Input.action_release(t)
+
+
+## Pulo parado e correndo, de lado, uma foto a cada 0,11 s. A câmera acompanha na horizontal e fica na altura do chão.
+func f_pulo() -> void:
+	for passo: Array in [["parado", []], ["correndo", ["mover_frente", "correr"]]]:
+		await _na_pista()
+		for t: String in passo[1]:
+			Input.action_press(t)
+		await _esperar(70)
+		Input.action_press("pular")
+		var t0 := Time.get_ticks_msec()
+		for i in 10:
+			while Time.get_ticks_msec() - t0 < i * 110:
+				await get_tree().process_frame
+			var chao: float = 300.0 - j._corpo.global_position.y
+			await _de_fora("pulo_%s_%d" % [passo[0], i], Vector3(4.6, 1.3 + chao, -0.8), Vector3(0, 1.1 + chao, 0))
+			Input.action_release("pular")
+		for t: String in passo[1]:
+			Input.action_release(t)
+		await _esperar(60)
+
+
 func f_primeira() -> void:
 	j.primeira_pessoa = true
 	await _esperar(40)

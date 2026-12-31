@@ -15,6 +15,8 @@ const ACELERA := 9.0
 const FREIA := 13.0
 const GIRO := 10.0 ## rad/s ao virar o corpo
 const PULO := 4.1
+const PULO_CORRENDO := 3.8 ## salto mais baixo e comprido
+const PREPARO := 0.09 ## segundos dobrando os joelhos antes do pulo parado
 const DEGRAU := 0.36
 const ALTURA_EM_PE := 1.78
 const ALTURA_AGACHADO := 1.2
@@ -58,6 +60,8 @@ var _y_suave := 0.0
 var _y_pronto := false
 var _tempo_no_ar := 0.0
 var _queda := 0.0
+var _pulando := false ## saiu do chão por vontade própria
+var _preparo := 0.0
 var _gesto_fixo := ""
 var _gesto_tempo := 0.0
 var _acao_tempo := 0.0
@@ -170,7 +174,14 @@ func _physics_process(delta: float) -> void:
 	if no_chao:
 		if livre and Input.is_action_just_pressed("pular"):
 			_pular()
+		if not livre:
+			_preparo = 0.0
+		if _preparo > 0.0:
+			_preparo -= delta
+			if _preparo <= 0.0:
+				_sair_do_chao(PULO, 0.0)
 	else:
+		_preparo = 0.0
 		velocity.y -= 9.8 * delta * (1.25 if velocity.y < 0.0 else 1.0)
 		_queda = maxf(_queda, -velocity.y)
 	if no_chao:
@@ -179,6 +190,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		if not no_chao:
 			_aterrissar()
+		_pulando = false
 		_tempo_no_ar = 0.0
 	else:
 		_tempo_no_ar += delta
@@ -264,12 +276,31 @@ func _pular() -> void:
 		return
 	if folego < 0.08:
 		return
+	if _preparo > 0.0:
+		return
 	folego = maxf(0.0, folego - 0.06 / Vida.fator_folego())
-	velocity.y = PULO
+	var rapidez := Vector2(velocity.x, velocity.z).length()
+	# Correndo o impulso vem da própria passada; parado os joelhos dobram antes.
+	if rapidez > 2.4:
+		_sair_do_chao(PULO_CORRENDO, clampf((rapidez - 1.6) / 2.0, 0.0, 1.0))
+	else:
+		_preparo = PREPARO
+
+
+func _sair_do_chao(forca: float, correndo: float) -> void:
+	_preparo = 0.0
+	_pulando = true
+	velocity.y = forca
 	_queda = 0.0
+	_corpo.impulso = forca
+	_corpo.pulo_correndo = correndo
 
 
 func _aterrissar() -> void:
+	if _pulando or _tempo_no_ar > 0.14:
+		# Em movimento as pernas já seguem o passo: dobra pouco.
+		var solto := 1.0 - 0.65 * clampf(Vector2(velocity.x, velocity.z).length() / 3.0, 0.0, 1.0)
+		_corpo.aterrissar(clampf(_queda / 4.5, 0.25, 1.0) * solto)
 	if _queda > 2.5:
 		Audio.tocar("queda" if _queda > 6.0 else "passo_asfalto", global_position)
 	if _queda > 8.5:
@@ -329,7 +360,11 @@ func _process(delta: float) -> void:
 		v.x = -vira * 0.22
 	_corpo.velocidade = Vector2(0, _no_lugar) if _no_lugar > 0.0 else v
 	_corpo.agachado = _ag
-	_corpo.no_ar = _tempo_no_ar > 0.14
+	_corpo.no_ar = _pulando or _tempo_no_ar > 0.14
+	_corpo.subida = velocity.y
+	_corpo.preparando = _preparo > 0.0
+	if not _corpo.no_ar and not _corpo.preparando:
+		_corpo.pulo_correndo = clampf((v.length() - 1.6) / 2.0, 0.0, 1.0)
 	var estado := {"primeira": primeira_pessoa and _corpo.acao == "", "mirando": mirando, "correndo": _correndo, "agachado": _ag,
 		"fase": _corpo.fase, "rapidez": v.length()}
 	_camera.atualizar(delta, pe, estado, [get_rid()])
@@ -373,6 +408,8 @@ func _chao() -> String:
 
 func _trocar_veiculo() -> void:
 	_veiculo_antes = veiculo
+	_pulando = false
+	_preparo = 0.0
 	agachado = false
 	mirando = false
 	_ag = 0.0
@@ -436,6 +473,8 @@ func teleportar(t: Transform3D) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, t.basis.get_euler().y), t.origin)
 	velocity = Vector3.ZERO
 	_queda = 0.0
+	_pulando = false
+	_preparo = 0.0
 	reset_physics_interpolation()
 	_giro = rotation.y
 	_alinhar()

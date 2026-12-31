@@ -144,7 +144,7 @@ func teste_pular_e_agachar() -> void:
 	conferir(await ate(func() -> bool: return j.is_on_floor(), 2.0), "começa no chão")
 	Input.action_press("pular")
 	var alto := 0.0
-	for i in 60:
+	for i in 75:
 		await quadros(1)
 		if i == 2:
 			Input.action_release("pular")
@@ -168,6 +168,38 @@ func teste_pular_e_agachar() -> void:
 	await quadros(2)
 	_apertar("agachar")
 	conferir(not j.agachado, "levanta com espaço livre")
+
+
+func teste_pulo_correndo_e_diferente() -> void:
+	await _pista()
+	var c: Node3D = j._corpo
+	Input.action_press("pular")
+	await quadros(2)
+	Input.action_release("pular")
+	conferir(c.preparando and j.is_on_floor(), "parado, dobra os joelhos antes de sair do chão")
+	await quadros(14)
+	conferir(c.no_ar and c.pulo_correndo < 0.05, "pulo parado no ar")
+	conferir(await ate(func() -> bool: return j.is_on_floor(), 2.0), "desceu do pulo parado")
+	await quadros(3)
+	conferir(not c.no_ar and c._w.flexao > 0.2, "amortece com os joelhos, veio %.2f" % c._w.flexao)
+	await quadros(40)
+	conferir(c._w.flexao < 0.01, "volta a ficar em pé, veio %.2f" % c._w.flexao)
+	await _em(Vector3(12, 0, 16))
+	Vida.energia = 80.0
+	j.folego = 1.0
+	_segurar(["mover_frente", "correr"])
+	await quadros(70)
+	var de := j.global_position
+	Input.action_press("pular")
+	await quadros(2)
+	Input.action_release("pular")
+	conferir(not j.is_on_floor(), "correndo, sai do chão na hora")
+	await quadros(6)
+	conferir(c.no_ar and c.pulo_correndo > 0.9, "salto de corrida, veio %.2f" % c.pulo_correndo)
+	conferir(await ate(func() -> bool: return j.is_on_floor(), 2.0), "desceu do salto")
+	conferir(de.distance_to(j.global_position) > 2.5, "salto avança, veio %.2f m" % de.distance_to(j.global_position))
+	conferir(_rapidez() > 4.0, "sai do salto correndo, veio %.2f" % _rapidez())
+	_soltar()
 
 
 func teste_camera_nao_atravessa_parede() -> void:

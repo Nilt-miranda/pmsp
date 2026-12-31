@@ -116,13 +116,29 @@ def agachado_andar(p):
 ciclo(R, 'AgachadoAndar', 1, agachado_andar)
 
 
-def pulo(k):
-    """k 0 = saindo do chão, 1 = descendo"""
-    pose = Pose(R, (0, 0, .0), rx(6 - 3 * k)); pose.tronco(rx(3), rx(2), I, rx(-6 + 6 * k))
-    pose.perna(L, (.11, -.16 + .06 * k, .30 - .10 * k), rx(12 - 4 * k), (.1, -1, 0)); pose.perna(D, (-.11, .16 - .12 * k, .24 - .08 * k), rx(38 - 20 * k), (-.1, -1, 0))
-    pose.braco_fk(L, 25, -2 - 8 * k, 48, 14); pose.braco_fk(D, 10, -2 - 8 * k, 48, 14)
+# Pulo e PuloCorrendo não tocam sozinhos: corpo.gd escolhe o instante pela velocidade vertical (0 = saindo do chão, 0,5 = no alto, 1 = quase no chão).
+def no_ar(incl, tronco, pe_e, pe_d, br_e, br_d, cabeca=-6):
+    """pe = (tornozelo, giro do pé); br = (frente, abre, cotovelo)."""
+    pose = Pose(R, (0, 0, 0), rx(incl)); pose.tronco(rx(tronco), rx(tronco * .6), I, rx(cabeca))
+    for l, (t, a), (f, ab, c) in ((L, pe_e, br_e), (D, pe_d, br_d)):
+        pose.perna(l, t, rx(a), (X[l] * .12, -1, 0)); pose.braco_fk(l, f, ab, c, 16)
     return pose
-chaves(R, 'Pulo', [(0, pulo(0)), (.7, pulo(1))])
+chaves(R, 'Pulo', [
+    (0, no_ar(4, 0, ((.10, .03, .07), 42), ((-.10, .07, .07), 46), (78, -2, 38), (72, -2, 38), -8)),
+    (.5, no_ar(10, 5, ((.13, -.20, .36), 14), ((-.12, .20, .30), 48), (48, -14, 46), (28, -16, 46), -4)),
+    (1, no_ar(5, 4, ((.13, -.13, .13), 6), ((-.13, .06, .12), 18), (30, -22, 34), (22, -22, 34), 8))])
+chaves(R, 'PuloCorrendo', [
+    (0, no_ar(13, 3, ((.08, -.32, .46), 6), ((-.08, .42, .20), 62), (-34, 2, 70), (62, 2, 80), -8)),
+    (.5, no_ar(12, 5, ((.09, -.46, .40), -6), ((-.09, .46, .42), 74), (-26, -12, 56), (58, -10, 62), -8)),
+    (1, no_ar(8, 4, ((.09, -.34, .15), -12), ((-.09, .34, .34), 58), (-6, -16, 48), (34, -16, 52), 2))])
+
+def flexao(quadril, incl, tronco, br, pe_y=.03):
+    """Joelhos dobrados com os pés no chão: 0 = tomando impulso, 1 = amortecendo a queda."""
+    pose = Pose(R, quadril, rx(incl)); pose.tronco(rx(tronco), rx(tronco * .6), rx(-tronco * .5), rx(-incl * .6))
+    for l in (L, D):
+        x = X[l]; pose.perna(l, (x * .13, pe_y - .04 * x, .10), rz(x * 10), (x * .25, -1, 0)); pose.braco_fk(l, *br, 16)
+    return pose
+chaves(R, 'Flexao', [(0, flexao((0, .10, -.20), 22, 8, (-42, 2, 24))), (1, flexao((0, .12, -.27), 24, 9, (34, -10, 44)))])
 
 
 # ---------- em pé, só tronco ----------

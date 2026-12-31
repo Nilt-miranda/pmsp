@@ -35,6 +35,11 @@ const PASSO_TRAS := 1.3
 var velocidade := Vector2.ZERO
 var agachado := 0.0
 var no_ar := false
+## Velocidade vertical (m/s) e a da saída do pulo: escolhem o instante da pose no ar.
+var subida := 0.0
+var impulso := 4.1
+var pulo_correndo := 0.0 ## 0 = pulo parado, 1 = salto de corrida
+var preparando := false ## dobra os joelhos antes de sair do chão
 var gesto := ""
 var acao := ""
 var fase := 0.0 ## fase do passo (0–1); pé esquerdo em 0, direito em 0,5
@@ -47,7 +52,8 @@ var _malhas := {}
 var _mao: Marker3D
 var _fardado := false
 var _primeira := false
-var _w := {"tronco": 0.0, "corpo": 0.0, "ar": 0.0, "mira": 0.0, "punhos": 0.0}
+var _w := {"tronco": 0.0, "corpo": 0.0, "ar": 0.0, "mira": 0.0, "punhos": 0.0, "flexao": 0.0}
+var _amortece := 0.0 ## quanto ainda falta dobrar os joelhos na aterrissagem
 
 
 func _ready() -> void:
@@ -128,7 +134,13 @@ func _montar_arvore() -> void:
 	bt.add_node("ag", AnimationNodeBlend2.new())
 	bt.add_node("abaixa", AnimationNodeBlend2.new())
 	bt.add_node("pulo", _clipe("Pulo"))
+	bt.add_node("salto", _clipe("PuloCorrendo"))
+	bt.add_node("pulo_tipo", AnimationNodeBlend2.new())
+	bt.add_node("pulo_hora", AnimationNodeTimeSeek.new())
 	bt.add_node("ar", AnimationNodeBlend2.new())
+	bt.add_node("dobra", _clipe("Flexao"))
+	bt.add_node("dobra_hora", AnimationNodeTimeSeek.new())
+	bt.add_node("flexao", AnimationNodeBlend2.new())
 	_troca(ACOES, bt, "acao")
 	bt.add_node("corpo", AnimationNodeBlend2.new())
 	_troca(GESTOS, bt, "gesto")
@@ -140,7 +152,8 @@ func _montar_arvore() -> void:
 		tronco.set_filter_path(NodePath("%s:%s" % [caminho, osso]), true)
 	bt.add_node("tronco", tronco)
 	for l: Array in [["ritmo", 0, "passos"], ["loco", 0, "parado"], ["loco", 1, "ritmo"], ["ag_ritmo", 0, "ag_anda"], ["ag", 0, "ag_parado"], ["ag", 1, "ag_ritmo"],
-			["abaixa", 0, "loco"], ["abaixa", 1, "ag"], ["ar", 0, "abaixa"], ["ar", 1, "pulo"], ["corpo", 0, "ar"], ["corpo", 1, "acao"],
+			["abaixa", 0, "loco"], ["abaixa", 1, "ag"], ["ar", 0, "abaixa"], ["ar", 1, "pulo_hora"], ["pulo_hora", 0, "pulo_tipo"], ["pulo_tipo", 0, "pulo"], ["pulo_tipo", 1, "salto"],
+			["flexao", 0, "ar"], ["flexao", 1, "dobra_hora"], ["dobra_hora", 0, "dobra"], ["corpo", 0, "flexao"], ["corpo", 1, "acao"],
 			["gesto_ritmo", 0, "gesto"], ["tronco", 0, "corpo"], ["tronco", 1, "gesto_ritmo"], ["output", 0, "tronco"]]:
 		bt.connect_node(l[0], l[1], l[2])
 	arvore.tree_root = bt
@@ -168,7 +181,7 @@ func fazer_acao(nome: String) -> void:
 
 func _process(delta: float) -> void:
 	_andar(delta)
-	_ir("ar", 1.0 if no_ar and acao == "" else 0.0, delta, 9.0)
+	_pular(delta)
 	_ir("corpo", 1.0 if acao != "" else 0.0, delta, 5.0)
 	_ir("tronco", 1.0 if gesto != "" else 0.0, delta, 7.0)
 	arvore.set("parameters/ar/blend_amount", smoothstep(0.0, 1.0, _w.ar))
@@ -181,6 +194,29 @@ func _process(delta: float) -> void:
 		ajuste.clipe_mira = GESTOS[gesto][0]
 	ajuste.peso_mira = smoothstep(0.0, 1.0, _w.mira)
 	_punhos(delta)
+
+
+## Chamado ao tocar o chão. `forca` 0–1: quanto os joelhos dobram.
+func aterrissar(forca: float) -> void:
+	_amortece = maxf(_amortece, forca)
+
+
+## Pose no ar pela velocidade vertical; joelhos dobram no impulso e na chegada.
+func _pular(delta: float) -> void:
+	_ir("ar", 1.0 if no_ar and acao == "" else 0.0, delta, 12.0)
+	if no_ar:
+		arvore.set("parameters/pulo_hora/seek_request", clampf(0.5 - subida / (2.0 * impulso), 0.0, 1.0))
+	else:
+		arvore.set("parameters/pulo_hora/seek_request", 1.0)
+	arvore.set("parameters/pulo_tipo/blend_amount", pulo_correndo)
+	var alvo := 1.0 if preparando else _amortece
+	if acao != "" or no_ar:
+		alvo = 0.0
+	_ir("flexao", alvo, delta, 11.0 if alvo > _w.flexao else (9.0 if no_ar else 3.2))
+	if _w.flexao >= _amortece - 0.01:
+		_amortece = 0.0
+	arvore.set("parameters/dobra_hora/seek_request", 0.0 if preparando or no_ar else 1.0)
+	arvore.set("parameters/flexao/blend_amount", smoothstep(0.0, 1.0, _w.flexao))
 
 
 func _ir(chave: String, alvo: float, delta: float, vel: float) -> void:
