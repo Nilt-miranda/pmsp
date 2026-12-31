@@ -3,6 +3,8 @@ extends Node
 ## jogo.py foto capturas/mundo/fim.png --so=mundo cena=res://mundo/exterior.tscn codigo=res://testes/foto_mundo.gd [vistas=rua,noite]
 
 const Planta := preload("res://mundo/planta.gd")
+const Quadras := preload("res://mundo/quadras.gd")
+const Mobiliario := preload("res://mundo/mobiliario.gd")
 ## Esquinas fotografadas de perto: cruzamento [i, j] e canto [x, z]. Vistas "esquinas_dia" e "esquinas_noite".
 const ESQUINAS := [[1, 1, 1, 1], [2, 2, 1, -1], [2, 1, -1, 1], [4, 3, -1, 1], [3, 3, -1, -1], [0, 0, 1, 1]]
 const VISTAS := {
@@ -33,6 +35,9 @@ func preparar(_raiz: Node) -> void:
 	var vistas := VISTAS.duplicate()
 	for hora: int in [10, 21]:
 		vistas["esquinas_dia" if hora == 10 else "esquinas_noite"] = ESQUINAS.map(func(e: Array) -> Array: return _esquina(e, hora))
+	if quais.has("placas"):
+		Mundo.sair_interior()
+		vistas["placas"] = _frente_e_verso()
 	for nome in quais:
 		var folha := Image.create_empty(960 * 2, 540 * 3, false, Image.FORMAT_RGB8)
 		for i in 6:
@@ -41,6 +46,8 @@ func preparar(_raiz: Node) -> void:
 			cam.global_position = v[1]
 			cam.look_at(v[2])
 			cam.make_current()
+			if v.size() > 3:
+				Jogo.jogador.teleportar(Transform3D(Basis.looking_at(v[3] - v[1]), v[3]))
 			await get_tree().create_timer(0.35).timeout
 			for q in 8:
 				await get_tree().process_frame
@@ -60,3 +67,22 @@ func _esquina(e: Array, hora: int) -> Array:
 	var lo: Dictionary = Planta.lo()[e[1]]
 	var poste := Vector3(ns.x + e[2] * (ns.largura / 2.0 + 2.1), 2.5, lo.z + e[3] * (lo.largura / 2.0 + 0.55))
 	return [hora, Vector3(poste.x - e[2] * 2.6, 1.9, poste.z - e[3] * 2.4), poste]
+
+
+## Vista "placas": orelhão, PARE e placa de rua, cada um de frente e de costas, com o jogador ao lado para comparar o tamanho (pede partida=1 no lugar de cena=).
+func _frente_e_verso() -> Array:
+	var quadras := Quadras.new()
+	quadras.planejar()
+	Mobiliario.new().planejar(quadras)
+	var saida := []
+	for peca: String in ["orelhao", "pare", "poste_placa"]:
+		var t := Transform3D()
+		for chave: String in quadras.kit._lotes:
+			if chave.get_slice("|", 0) == peca:
+				t = quadras.kit._lotes[chave][0][0]
+				break
+		for lado: float in [1.0, -1.0]:
+			# Na frente do orelhão e da placa de rua a parede está perto: a câmera chega mais e olha de lado.
+			var de := Vector3(0.9, 1.6, 4.0 * lado) if lado < 0.0 or peca == "pare" else (Vector3(-0.7, 1.5, 1.8) if peca == "orelhao" else Vector3(-2.2, 1.6, 1.7))
+			saida.append([10, t * de, t * Vector3(0.3, 1.5, 0), t * Vector3(0.9, 0.05, 0)])
+	return saida

@@ -3,7 +3,7 @@ extends "res://testes/caso.gd"
 const Planta := preload("res://mundo/planta.gd")
 const Quadras := preload("res://mundo/quadras.gd")
 const Mobiliario := preload("res://mundo/mobiliario.gd")
-const CHAPA_PARE := Vector3(0.36, 0.36, 0.0105) ## Meia medida; no modelo o meio dela fica a 2,2 m do chão e 4,55 cm à frente do poste.
+const CHAPA_PARE := Vector3(0.36, 0.36, 0.0105) ## Meia medida; no modelo o meio dela fica a 2,45 m do chão e 4,55 cm à frente do poste.
 
 
 ## Só a rua e o jogador, sem depender dos outros sistemas.
@@ -134,7 +134,7 @@ func teste_placas_sem_atravessar() -> void:
 				if kit._malhas.has(malha):
 					pecas.append({"nome": malha, "t": item[0], "caixa": (item[0] as Transform3D) * (kit._malhas[malha] as Mesh).get_aabb()})
 			if peca == "pare":
-				chapas.append({"nome": "PARE", "t": (item[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 2.2, 0.0455)), "meia": CHAPA_PARE})
+				chapas.append({"nome": "PARE", "t": (item[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 2.45, 0.0455)), "meia": CHAPA_PARE})
 			elif peca == "poste_placa":
 				postes[item[0].origin] = 0
 	var por_cruz := {}
@@ -168,7 +168,7 @@ func teste_placas_sem_atravessar() -> void:
 			if not faces.has(p.nome):
 				faces[p.nome] = (kit._malhas[p.nome] as Mesh).get_faces()
 			var pontos: PackedVector3Array = (p.t as Transform3D) * (faces[p.nome] as PackedVector3Array)
-			if a.nome == "PARE" and p.nome == "pare" and (p.t.origin as Vector3).distance_to(a.t.origin) < 2.3:
+			if a.nome == "PARE" and p.nome == "pare" and (p.t.origin as Vector3).distance_to(a.t.origin) < 2.5:
 				continue # A chapa faz parte do próprio modelo.
 			if _tocam(a, pontos):
 				ruins.append("%s em %s com %s" % [a.nome, a.t.origin, p.nome])

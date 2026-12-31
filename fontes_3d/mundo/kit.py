@@ -393,23 +393,35 @@ def saco_lixo():
 
 
 def orelhao():
-    p = peca("orelhao", 1.1, 63, alcance=110); p.em()
-    p.tubo([(0, -.35, 0), (0, -.35, 1.35)], .05, 8, "#6d7173", METAL)
-    # Casca de ovo aberta na frente, lisa: azul por fora, amarela por dentro.
-    n, m = 11, 18
-    for k, cor, dentro in ((1, "#2c5f9e", False), (.955, "#e0a92e", True)):
+    """Telefone público: concha de fibra aberta na frente e embaixo, no alcance da cabeça de quem telefona. Topo a 2,15 m."""
+    p = peca("orelhao", 1.0, 63, alcance=110); p.em()
+    rx, ry, rz, meio, fibra = .48, .46, .55, 1.6, .955
+    n, m = 9, 18
+
+    def casca(i, j, k):
+        t = math.radians(122) * i / n; a = math.radians(48) + math.radians(264) * j / m
+        return p.p(math.sin(a) * math.sin(t) * rx * k, math.cos(a) * math.sin(t) * ry * k, meio + math.cos(t) * rz * k)
+
+    # Lisa: azul por fora, amarela por dentro.
+    for k, cor, dentro in ((1, "#2c5f9e", False), (fibra, "#e0a92e", True)):
         base = len(p.v)
-        for i in range(n + 1):
-            t = math.pi * i / n
-            for j in range(m + 1):
-                a = math.radians(48) + math.radians(264) * j / m
-                p.v.append(p.p(math.sin(a) * math.sin(t) * .52 * k, math.cos(a) * math.sin(t) * .5 * k, 1.72 + math.cos(t) * .6 * k))
+        p.v += [casca(i, j, k) for i in range(n + 1) for j in range(m + 1)]
         for i in range(n):
             for j in range(m):
                 q = [base + i * (m + 1) + j, base + i * (m + 1) + j + 1, base + (i + 1) * (m + 1) + j + 1, base + (i + 1) * (m + 1) + j]
                 p.f.append(tuple(q if dentro else q[::-1])); p.info.append((hexa(cor), OWN, 0.0, True))
-    p.caixa(-.13, .13, -.45, -.3, 1.4, 1.85, "#8b9092", METAL, ch=.02); p.caixa(-.17, -.13, -.42, -.32, 1.45, 1.8, ESCURO, OWN, ch=.015)
-    p.col(-.3, .3, .1, .5, 0, 2.3)
+    # Beirada da fibra, embaixo e nos dois lados da abertura.
+    for j in range(m): p.face([casca(n, j, 1), casca(n, j + 1, 1), casca(n, j + 1, fibra), casca(n, j, fibra)], "#d9d6cc", OWN, (0, 0, -1), bruto=True)
+    for i in range(n):
+        for j in (0, m): p.face([casca(i, j, 1), casca(i + 1, j, 1), casca(i + 1, j, fibra), casca(i, j, fibra)][:4 if i else 3], "#d9d6cc", OWN, (0, 1, 0), bruto=True)
+    # Letreiro nas costas, acompanhando a curva.
+    p.em(graus=180); k = len(p.v)
+    p.texto("TELEFONE", 0, 1.68, 0, .1, "#f2efe6", OWN, .006); p.texto("PÚBLICO", 0, 1.52, 0, .1, "#f2efe6", OWN, .006)
+    p.v[k:] = [(x, y + ry * math.sqrt(1 - (x / rx) ** 2 - ((z - meio) / rz) ** 2) + .004, z) for x, y, z in p.v[k:]]
+    # Poste e aparelho, inteiros do lado de dentro da concha.
+    p.em(); p.tubo([(0, -.3, 0), (0, -.3, 1.45)], .045, 8, "#6d7173", METAL)
+    p.caixa(-.13, .13, -.35, -.2, 1.4, 1.82, "#8b9092", METAL, ch=.02); p.caixa(-.17, -.13, -.33, -.23, 1.45, 1.78, ESCURO, OWN, ch=.015); p.caixa(-.05, .09, -.2, -.193, 1.5, 1.66, ESCURO, OWN)
+    p.col(-.3, .3, .1, .46, 0, 2.1)
 
 
 def ponto_onibus():
@@ -468,9 +480,11 @@ def poste_placa():
 
 
 def pare():
-    p = peca("pare", .7, 70, alcance=110); p.em(); p.tubo([(0, 0, 0), (0, 0, 2.5)], .03, 7, "#8d9193", METAL)
-    p.tubo([(0, .035, 2.2), (0, .05, 2.2)], .36, 8, "#d9d6cc", OWN, giro=.5); p.tubo([(0, .05, 2.2), (0, .056, 2.2)], .33, 8, "#b3202a", OWN, giro=.5); p.texto("PARE", 0, 2.12, .054, .15, "#f2efe6", OWN, .006)
-    p.col(-.05, .05, -.05, .05, 0, 2.4)
+    """Chapa de 66 cm entre lados retos, verso de alumínio sem pintura; borda de baixo a 2,1 m, para passar por baixo."""
+    p = peca("pare", .7, 70, alcance=110); p.em(); p.tubo([(0, 0, 0), (0, 0, 2.7)], .03, 7, "#8d9193", METAL)
+    p.tubo([(0, .035, 2.45), (0, .047, 2.45)], .36, 8, "#9a9ea0", METAL, liso=False, giro=.5); p.tubo([(0, .047, 2.45), (0, .05, 2.45)], .36, 8, "#d9d6cc", OWN, liso=False, giro=.5)
+    p.tubo([(0, .05, 2.45), (0, .056, 2.45)], .33, 8, "#b3202a", OWN, giro=.5); p.texto("PARE", 0, 2.36, .054, .19, "#f2efe6", OWN, .006)
+    p.col(-.05, .05, -.05, .05, 0, 2.6)
 
 
 def banca():
