@@ -1,5 +1,17 @@
-# Andamento — versão 0.1
-Mantido pelo `pm`. "Funciona" é o que o `pm` viu rodar só com o que está em commit. Última rodada: 31/12, 01h40.
+# Andamento
+Mantido pelo `pm`.
+
+## Versão 0.2 (em andamento, 31/12)
+O diretor jogou 40 minutos e os pedidos dele viraram as tarefas de `TAREFAS_02.md`. Os 14 donos de área ainda estão trabalhando: o que cada um entregar entra aqui depois de conferido só com o que está em commit.
+
+Conferido pelo `pm`:
+- **30 turnos seguidos de chamados**: passa, com 3 a 5 ocorrências por turno (116 no total). A falha era do teste: ele pulava dias da escala, somava faltas e o soldado era expulso perto do 15º turno. No jogo a regra continua a mesma: faltar várias vezes leva à Corregedoria e pode dar expulsão.
+- **Ciclo completo casa → turno → casa**: passa. A falha também era do teste: um chamado sorteado no fim do turno ficava aberto, a armaria não encerrava (certo) e o teste abria o calendário da escala sem fechar.
+
+Falta na 0.2: todas as áreas juntas só com commits (`tudo`), FPS com os modelos novos e uma partida do diretor.
+
+## Versão 0.1 (retrato de 31/12, 01h40)
+"Funciona" é o que o `pm` viu rodar só com o que estava em commit.
 
 **Para jogar:** dois cliques em `D:\pmsp\Jogar.bat`. O `pm` abriu o jogo até o menu, sem erro; do menu em diante, quem cobre é o teste da `interface`. Ninguém jogou ainda do começo ao fim com teclado e mouse.
 
@@ -21,11 +33,11 @@ Mantido pelo `pm`. "Funciona" é o que o `pm` viu rodar só com o que está em c
 | interface | Menu, pausa, opções, salvar, mapa, celular, ficha, fim de jogo (9 testes) | — | — |
 | operacoes | Blitz, perseguição e ROCAM (15 testes); blitz e perseguição vistas por foto | Repetir as fotos com os carros novos | — |
 
-## Ciclo completo (`testar --gravado rotina`)
+### Ciclo completo (`testar --gravado rotina`)
 Passa inteiro e todas as etapas são obrigatórias: acordar, comer, sair, batalhão, farda, armaria, preleção, viatura, ocorrência com conversa e BO, placa pelo rádio, encerrar o turno, tirar a farda, casa, dormir, salvar e carregar.
-Atalhos do teste: o jogador é levado de um lugar a outro sem andar, a viatura volta ao pátio sem dirigir e o despacho da ocorrência é aceito sem passar pelas perguntas do rádio.
+Atalhos do teste: o jogador é levado de um lugar a outro sem andar, a viatura volta ao pátio sem dirigir, os chamados sorteados ficam desligados e o despacho da ocorrência é aceito sem passar pelas perguntas do rádio.
 
-## Desempenho (GTX 1650, 1920x1080, alvo 60 médio e 45 no pior 1%)
+### Desempenho (GTX 1650, 1920x1080, alvo 60 médio e 45 no pior 1%)
 | Quando | O que havia na cena | Dia (médio / pior 1%) | Noite |
 |---|---|---|---|
 | 28/12 | Só o distrito provisório | 292 / 57 | 280 / 149 |

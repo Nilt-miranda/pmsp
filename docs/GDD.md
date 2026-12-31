@@ -13,7 +13,7 @@ Padrão **12x36** (comum entre praças da PMESP). Também 12x24, 12x48 e 24x48, 
 ## Personagem
 - Necessidades 0–100: energia, fome, estresse, saúde.
 - Atributos 0–100: comunicação, controle emocional, força, resistência, defesa pessoal, disciplina, percepção. Sobem com prática e caem devagar com abandono (sem academia, a força cai e dá para perder briga na mão).
-- Artes marciais: judô e jiu-jitsu. Faixas branca +1, azul +2, roxa +3, marrom +4, preta +5 na luta.
+- Artes marciais: judô (branca +1, amarela +1,5, laranja +2, verde +2,5, roxa +3, marrom +4, preta +5) e jiu-jitsu (branca +1, azul +2, roxa +3, marrom +4, preta +5). Na luta vale o melhor bônus das duas.
 - Temperamento importa: policial calmo conversa melhor, mas com suspeito folgado a abordagem demora mais. Estressado encurta a conversa e o suspeito não cresce, com risco real de excesso e punição.
 
 ## Rádio (COPOM)

@@ -1,6 +1,7 @@
 # Roadmap
 - **0.1 — Rotina jogável**: tudo da tabela de `EQUIPE.md`, integrado: um dia completo sem abrir o editor.
-- **0.2 — Acabamento**: animações extras, mais variedade de fachadas e pessoas, ajuste de dificuldade, som ambiente por bairro.
+- **0.2 — O que o diretor pediu depois de jogar** (em andamento, lista em `TAREFAS_02.md`): viaturas com a pintura real, minimapa e barras sempre visíveis, rádio simples, pulo de verdade, conversas com dica, judô com 7 faixas, trânsito e colegas que não travam.
+- **Depois da 0.2**: boneco mais realista (rosto, proporção e roupa), adiado para não atrasar o que atrapalha jogar; mais variedade de fachadas e pessoas; ajuste de dificuldade; som ambiente por bairro.
 - **0.3 — Profundidade**: mais ocorrências, cursos, histórias dos colegas, clima (chuva).
 - **1.0 — Instalador** do Windows e revisão de desempenho.
 

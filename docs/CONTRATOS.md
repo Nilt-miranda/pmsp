@@ -51,6 +51,10 @@ Marcador no chão, onde se fica em pé, −Z olhando para o objeto (0,5–0,9 m 
 - **Operações** (31/12): `Eventos.operacao_iniciada("blitz")` só sai quando a equipe chega ao ponto; antes disso `Operacoes.atual` já vale "blitz". Na ROCAM o sinal sai no início.
 - **Ocorrências nos testes** (31/12): `Ocorrencias.interativos_da_cena()` devolve com quem ou com o que falar agora; `Ocorrencias.assinar_bo()` sem nada assina conforme os fatos. A fase está em `Ocorrencias.ativa.dados.fase`.
 - **Fim do turno** (31/12, `quartel`): a armaria não encerra o turno com ocorrência aberta; conclua a ocorrência e o BO primeiro.
+- **Faixas** (31/12, `rotina` e `combate`): judô tem 7 graduações e jiu-jitsu 5, em `Vida.faixas`. O número da faixa não é mais o bônus: na luta use só `Vida.bonus_luta()`, que devolve `float` entre 0 (sem faixa) e 5.
+- **Canto inferior esquerdo** (31/12): é do minimapa e das barras da `interface`. O que for registrado em `"inf_esq"` empilha acima deles; o rádio e as falas não passam por cima.
+- **Sirene** (31/12): é do jogador (tecla G, em qualquer banco). Bots ligam só o giroflex.
+- **Turno nos testes** (31/12): `Ocorrencias._proxima = 1 << 40` desliga o chamado sorteado (`Ocorrencias.criar` continua valendo); `novo_jogo` religa. Saltar dias com `Relogio.avancar` conta falta e pode terminar em expulsão: quem simula muitos dias sem trabalhar chama também `Carreira.novo_jogo()` a cada turno.
 
 ## Testar
 `python D:/pmsp/ferramentas/jogo.py` sem argumentos lista os comandos. Teste da área em `jogo/testes/teste_<area>.gd` (estende `caso.gd`; `Interface.respostas_teste` responde aos menus). Foto da área com `foto`; veja a imagem de verdade antes de dizer que está bom. Capturas vão em `D:/pmsp/capturas/`.
