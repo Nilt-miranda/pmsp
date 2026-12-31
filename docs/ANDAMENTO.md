@@ -7,19 +7,19 @@ Mantido pelo `pm`. "Funciona" é o que o `pm` viu rodar só com o que está em c
 |---|---|---|---|
 | núcleo (`pm`) | Partida, interiores, salvar e carregar, volta no tempo, saves ao lado do jogo | Testar a pasta de saves no jogo exportado | — |
 | mundo | 4 bairros distintos, praça, comunidade, postes, fiação e noite legível, vistos por foto (6 testes) | — | — |
-| interiores | 8 lugares mobiliados, vistos por foto de dia e de noite | Acabamento, em trabalho | Ponto da esteira longe do aparelho: corrigido pelo dono em b6fbe33, falta repetir |
-| veiculos | Direção, assentos, placas, roubados, trânsito, encostar e fugir | Modelos definitivos em commit (já há fotos da viatura e das motos) | — |
+| interiores | 8 lugares mobiliados, vistos por foto de dia e de noite | Barra do supino e do agachamento solta do suporte; corpo mais atrás no sofá da TV | Ponto da esteira longe do aparelho: corrigido pelo dono em b6fbe33, falta repetir |
+| veiculos | Direção, assentos, placas, roubados, trânsito, encostar e fugir; modelos definitivos em commit, viatura e moto vistas por foto (o dono relata 13 de 13) | Medir o FPS com os modelos novos | Traseira da SW4: prefixo escrito por cima de "POLÍCIA MILITAR". Cabine escura em 1ª pessoa |
 | npcs | Corpos civis próprios, pedestres nas calçadas, reações, colega fardado | — | — |
-| jogador | A pé, 1ª e 3ª pessoa, gestos, roupas, veículo (13 testes) | — | — |
-| rotina | Casa, academia, mercado, contas, simulação de 14 dias | — | — |
+| jogador | A pé, 1ª e 3ª pessoa, gestos, roupas, arma na mão, ao volante e na moto (13 testes) | Capacete na ROCAM; mãos na barra da academia; som de passo na grama | — |
+| rotina | Casa, academia, mercado, contas, apagão de cansaço, simulação de 14 dias (o dono relata 14 de 14) | Conferir o estresse com turnos jogados de verdade | — |
 | quartel | Turno do começo ao fim, 4 escalas por 60 dias, faltas, hora extra (o dono relata 20 de 20) | Teste da ROCAM além do embarque | — |
 | copom | Rádio, códigos Q, placa, despacho, apoio (19 testes) | — | — |
 | abordagem | Conversa, busca, documentos, algema, decisão (22 de 24) | — | 2 testes falham por causa do boneco falso do próprio teste, que não tem `seguir()` |
 | ocorrencias | Perturbação de sossego do despacho ao BO, no ciclo completo | Varredura dos 9 tipos, rodando com o dono | — |
-| combate | Tiro, luta, refém, avaliação da força, pronto-socorro | — | — |
+| combate | Tiro, luta, refém, avaliação da força, pronto-socorro; visto por foto (o dono relata 16 de 16 com a pasta dele) | Repetir as 3 áreas só com commits | A fala cobre as barras de fôlego durante a luta |
 | carreira / áudio | Pontos, cursos, disciplina, padaria, bar (20 testes) e sons (6 testes) | — | **Ninguém ouviu os sons: falta ouvido humano** |
 | interface | Menu, pausa, opções, salvar, mapa, celular, ficha, fim de jogo (9 testes) | — | — |
-| operacoes | Blitz, perseguição e ROCAM (15 testes) | Fotos em conferência pelo dono | — |
+| operacoes | Blitz, perseguição e ROCAM (15 testes); blitz e perseguição vistas por foto | Repetir as fotos com os carros novos | — |
 
 ## Ciclo completo (`testar --gravado rotina`)
 Passa inteiro e todas as etapas são obrigatórias: acordar, comer, sair, batalhão, farda, armaria, preleção, viatura, ocorrência com conversa e BO, placa pelo rádio, encerrar o turno, tirar a farda, casa, dormir, salvar e carregar.
