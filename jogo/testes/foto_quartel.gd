@@ -23,6 +23,13 @@ func preparar(_raiz: Node) -> void:
 		await _foto("embarcado", 60)
 		Quartel.fazer(Quartel.patrulha.menu)
 		await _foto("equipe", 30)
+		Interface._escolha.responder(6)
+		await _foto("volta", 30)
+	await _painel("calendario", Quartel.Calendario.new())
+	await _painel("caderneta", Quartel.batalhao.criar_caderneta())
+	Relogio.avancar(300)
+	Quartel.encerrar_servico()
+	await _painel("resumo", Quartel.batalhao.Estilo.texto(Quartel.batalhao.texto_do_resumo(Quartel.ultimo_resumo), "", true))
 
 
 ## Usa um ponto, fotografa o que abriu e, se pedido, aceita a opção.
@@ -38,7 +45,7 @@ func _menu(ponto: String, aceitar: int = -1) -> void:
 			break
 		if Interface._escolha.ativa:
 			var ultima: int = Interface._escolha._linhas.get_child_count() - 1
-			Interface._escolha.respondeu.emit(aceitar if aceitar >= 0 else ultima)
+			Interface._escolha.responder(aceitar if aceitar >= 0 else ultima)
 		await get_tree().create_timer(1.0).timeout
 
 
@@ -47,3 +54,12 @@ func _foto(nome: String, quadros: int) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(PASTA + nome + ".png")
+
+
+func _painel(nome: String, conteudo: Control) -> void:
+	var f: Control = Interface.folha(nome, "", 940.0, 860.0)
+	f.corpo.add_child(conteudo)
+	Interface.abrir_painel(f)
+	await _foto(nome, 30)
+	Interface.fechar_painel()
+	await get_tree().process_frame

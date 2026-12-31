@@ -245,7 +245,7 @@ static func texto_do_resumo(r: Dictionary) -> String:
 	if r.excessos > 0:
 		l.append("Excessos em abordagem: %d." % r.excessos)
 	if r.punicoes > 0:
-		l.append("Punições no turno: %d." % r.punicoes)
+		l.append("Comunicações disciplinares no turno: %d." % r.punicoes)
 	l.append("Pontos: %+d." % r.pontos)
 	return "\n".join(l)
 
@@ -316,9 +316,8 @@ func _texto_prelecao(t: Dictionary, area: String, bronca: String) -> String:
 	l.append("Área de hoje: %s." % nome_bairro(area))
 	var ordem := bairros_por_crime()
 	l.append("Mais ocorrência nos últimos dias: %s e %s." % [nome_bairro(ordem[0]), nome_bairro(ordem[1])])
-	if Copom.has_method("reforcos_ativos"):
-		for r: Dictionary in Copom.call("reforcos_ativos"):
-			l.append("%s está com reforço de viatura." % r.nome)
+	for r: Dictionary in Copom.reforcos_ativos():
+		l.append("%s está com reforço de viatura." % r.nome)
 	var lista := procurados()
 	if lista.is_empty():
 		l.append("Nenhum veículo novo na lista de roubo e furto.")
@@ -336,9 +335,20 @@ func _texto_prelecao(t: Dictionary, area: String, bronca: String) -> String:
 
 
 static func descrever(f: Dictionary) -> String:
+	return "%s %s" % [nome_modelo(f), nome_cor(f)]
+
+
+## "hatch", "picape", "SUV" (sigla fica em maiúscula).
+static func nome_modelo(f: Dictionary) -> String:
 	var tipos: Dictionary = Dados.ler("res://veiculos/dados/tipos.json")
 	var nome: String = tipos.get(f.modelo, {}).get("nome", f.modelo)
-	return "%s %s" % [nome.to_lower(), f.cor]
+	return nome if nome == nome.to_upper() else nome.to_lower()
+
+
+## A cor concordando com o modelo: "hatch branco", "moto branca".
+static func nome_cor(f: Dictionary) -> String:
+	var cor := String(f.cor)
+	return cor.trim_suffix("o") + "a" if f.modelo in ["moto", "pickup", "van"] and cor.ends_with("o") else cor
 
 
 # --- Escala -----------------------------------------------------------------
@@ -421,17 +431,11 @@ func comando() -> void:
 	var sem_rocam := sem_folga
 	if sem_rocam == "" and not na_rocam and not Carreira.pode_rocam():
 		sem_rocam = "Precisa do curso, de pontos e de ter sido encarregado."
-	var acoes := ["funcao"]
-	var opcoes := [{"texto": "Perguntar o que falta para subir de função"}]
-	if Carreira.has_method("abrir_comando"):
-		acoes.append("cursos")
-		opcoes.append({"texto": "Cursos e disciplina"})
-	if Carreira.has_method("entrar_na_rocam"):
-		acoes.append("rocam")
-		opcoes.append({"texto": "Voltar para a patrulha de viatura" if na_rocam else "Pedir vaga na ROCAM", "bloqueada": sem_rocam})
-	acoes.append_array(["dispensa", "cobertura", ""])
-	opcoes.append_array([{"texto": "Pedir dispensa do próximo turno", "bloqueada": sem_folga},
-		{"texto": "Pedir para um colega cobrir o próximo turno", "bloqueada": sem_folga}, {"texto": "Voltar"}])
+	var acoes := ["funcao", "cursos", "rocam", "dispensa", "cobertura", ""]
+	var opcoes := [{"texto": "Perguntar o que falta para subir de função"}, {"texto": "Cursos e disciplina"},
+		{"texto": "Voltar para a patrulha de viatura" if na_rocam else "Pedir vaga na ROCAM", "bloqueada": sem_rocam},
+		{"texto": "Pedir dispensa do próximo turno", "bloqueada": sem_folga},
+		{"texto": "Pedir para um colega cobrir o próximo turno", "bloqueada": sem_folga}, {"texto": "Voltar"}]
 	var i: int = await Interface.escolher(TENENTE, "“Entra. Fala.”", opcoes, 0.0, true)
 	if i < 0 or not _jogando() or opcoes[i].get("bloqueada", "") != "":
 		return
@@ -439,9 +443,12 @@ func comando() -> void:
 		"funcao":
 			Interface.legenda(TENENTE, _conselho(), 7.0)
 		"cursos":
-			await Carreira.call("abrir_comando")
+			await Carreira.abrir_comando()
 		"rocam":
-			Carreira.call("sair_da_rocam" if na_rocam else "entrar_na_rocam")
+			if na_rocam:
+				Carreira.sair_da_rocam()
+			else:
+				Carreira.entrar_na_rocam()
 			Quartel.refazer_preparo()
 			Interface.legenda(TENENTE, "Certo. Volta para a viatura." if na_rocam else "Fechado. No próximo turno você sai de moto.")
 		"dispensa":

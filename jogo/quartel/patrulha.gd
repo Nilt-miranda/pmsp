@@ -462,8 +462,8 @@ func _reparar_placas() -> void:
 		if v == viatura or not v.roubado() or Quartel.turno_atual.avisadas.has(v.ficha.placa) or randf() > 0.6:
 			continue
 		Quartel.turno_atual.avisadas.append(v.ficha.placa)
-		_fala(id, Quartel.convivio.fala("aviso_placa", id, {"placa": v.ficha.placa, "cor": v.ficha.cor,
-			"modelo": String(v.dados.nome).to_lower()}))
+		_fala(id, Quartel.convivio.fala("aviso_placa", id, {"placa": v.ficha.placa,
+			"cor": Quartel.batalhao.nome_cor(v.ficha), "modelo": Quartel.batalhao.nome_modelo(v.ficha)}))
 		return
 
 

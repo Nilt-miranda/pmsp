@@ -70,9 +70,6 @@ func _ready() -> void:
 	Eventos.ocorrencia_encerrada.connect(_ao_encerrar_ocorrencia)
 	Eventos.abordagem_encerrada.connect(_ao_encerrar_abordagem)
 	Eventos.operacao_encerrada.connect(_ao_encerrar_operacao)
-	Eventos.punicao_aplicada.connect(func(_p: Dictionary) -> void:
-		if _em_turno():
-			turno_atual.punicoes += 1)
 	Eventos.jogador_caiu.connect(func(_motivo: String) -> void: _baixa())
 	Interface.registrar_app("escala", "Escala", func() -> Control: return Calendario.new(true))
 	Interface.registrar_app("caderneta", "Caderneta", batalhao.criar_caderneta)
@@ -221,7 +218,7 @@ func iniciar_servico() -> void:
 		equipe = Convivio.montar_equipe(t, funcao_no_turno(t.posto))
 	t.merge({"viatura": "M-57204", "atraso": 0, "area": "", "placas": [], "metas": [], "meta": 0, "refeicoes": 0,
 		"pausa_ate": 0, "saiu": false, "devolvida": false, "extra_min": 0, "ocioso_min": 0, "ultima_oc": -1,
-		"punicoes": 0, "ocorrencias": 0, "exitos": 0, "detidos": 0, "abordagens": 0, "excessos": 0, "metas_feitas": 0,
+		"queixas_antes": _queixas(), "ocorrencias": 0, "exitos": 0, "detidos": 0, "abordagens": 0, "excessos": 0, "metas_feitas": 0,
 		"pontos_antes": int(Carreira.pontos), "avisadas": [], "operacao": ""})
 	t.erase("dispensado")
 	if pronto:
@@ -253,6 +250,8 @@ func encerrar_servico(situacao: String = "cumprido") -> void:
 		return
 	var t := turno_atual
 	patrulha.recolher()
+	# A sanção só sai depois da ouvida; o que conta para o turno é ter havido comunicação ou apuração nova.
+	var queixas := maxi(0, _queixas() - int(t.queixas_antes))
 	var valor := 0
 	if situacao == "cumprido":
 		valor = roundi(t.extra_min * VALOR_HORA_EXTRA / 60.0)
@@ -261,7 +260,7 @@ func encerrar_servico(situacao: String = "cumprido") -> void:
 		if t.motivo == "voluntario":
 			valor += VALOR_BLITZ
 			Vida.receber(VALOR_BLITZ, "Serviço extra na blitz")
-		if t.atraso <= FOLGA_ATRASO and t.punicoes == 0:
+		if t.atraso <= FOLGA_ATRASO and queixas == 0:
 			Carreira.pontuar(4, "Turno sem alteração")
 			Vida.mudar_atributo("disciplina", 0.5)
 		for m: Dictionary in equipe:
@@ -276,9 +275,9 @@ func encerrar_servico(situacao: String = "cumprido") -> void:
 	ultimo_resumo = {"inicio": t.inicio, "fim": t.fim, "encerrado": Relogio.minutos, "posto": t.posto, "situacao": situacao,
 		"atraso": t.atraso, "extra_min": t.extra_min, "valor_extra": valor, "ocorrencias": t.ocorrencias,
 		"exitos": t.exitos, "detidos": t.detidos, "abordagens": t.abordagens, "excessos": t.excessos,
-		"metas_feitas": t.metas_feitas, "metas_total": t.metas.size(), "punicoes": t.punicoes, "operacao": t.operacao,
+		"metas_feitas": t.metas_feitas, "metas_total": t.metas.size(), "punicoes": queixas, "operacao": t.operacao,
 		"pontos": int(Carreira.pontos) - int(t.pontos_antes),
-		"equipe": equipe.map(func(m: Dictionary) -> String: return m.nome), "radio": Copom.call("resumo_turno") if Copom.has_method("resumo_turno") else {}}
+		"equipe": equipe.map(func(m: Dictionary) -> String: return m.nome), "radio": Copom.resumo_turno()}
 	em_servico = false
 	turno_atual = {}
 	equipe = []
@@ -291,6 +290,11 @@ func _baixa() -> void:
 	if not Combate.armas_cauteladas.is_empty():
 		Combate.devolver_armas()
 	encerrar_servico("baixa")
+
+
+## Comunicações disciplinares e apurações abertas contra o jogador.
+func _queixas() -> int:
+	return Carreira.disciplina.processos.size() + Carreira.disciplina.apuracoes.size()
 
 
 ## Marca a chegada ao batalhão para o turno da vez.

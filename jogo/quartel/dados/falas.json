@@ -106,7 +106,7 @@
 
     {"s": "aviso_placa", "x": "Olha ali: {modelo} {cor}, placa {placa}. Está na lista de hoje, não está?"},
     {"s": "aviso_placa", "x": "{placa}. Eu anotei essa. Confere no rádio antes de encostar."},
-    {"s": "aviso_placa", "t": ["calmo"], "x": "Devagar. Esse {modelo} {cor} bate com a preleção. {placa}."},
+    {"s": "aviso_placa", "t": ["calmo"], "x": "Devagar. Olha: {modelo} {cor}, bate com a preleção. {placa}."},
     {"s": "aviso_placa", "t": ["nervoso"], "x": "É esse, é esse! {placa}! Ou quase... não, é esse mesmo."},
 
     {"s": "apoio", "x": "Estou contigo. Vai pela direita."},

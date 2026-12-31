@@ -3,7 +3,6 @@ extends "res://testes/caso.gd"
 
 const DIA := 1440
 var _faltas := []
-var _punicoes := []
 var _menus := []
 var _respostas := {} ## título (ou começo) -> texto da opção
 
@@ -14,15 +13,12 @@ func _init() -> void:
 
 func _enter_tree() -> void:
 	Eventos.falta_no_servico.connect(_ouvir_falta)
-	Eventos.punicao_aplicada.connect(_ouvir_punicao)
+	Carreira.novo_jogo()
 	Quartel.novo_jogo()
-	Carreira.relacoes = {}
-	Carreira.detido_ate = 0
 
 
 func _exit_tree() -> void:
 	Eventos.falta_no_servico.disconnect(_ouvir_falta)
-	Eventos.punicao_aplicada.disconnect(_ouvir_punicao)
 	Interface.responder_teste = Callable()
 
 
@@ -30,8 +26,9 @@ func _ouvir_falta(t: Dictionary) -> void:
 	_faltas.append(t.inicio)
 
 
-func _ouvir_punicao(p: Dictionary) -> void:
-	_punicoes.append(p.gravidade)
+## Gravidade das comunicações abertas contra o jogador (a sanção só sai depois da ouvida).
+func _comunicacoes() -> Array:
+	return Carreira.disciplina.processos.map(func(p: Dictionary) -> String: return p.gravidade)
 
 
 # --- Escala -----------------------------------------------------------------
@@ -55,6 +52,8 @@ func teste_60_dias_24x48() -> void:
 ## Anda os 60 dias minuto a minuto no Relogio, cumprindo os turnos ímpares e faltando aos pares.
 func _sessenta_dias(tipo: String, ciclo_h: int) -> void:
 	Relogio.reiniciar(5, 30)
+	# Só o calendário interessa aqui: com a apuração já aberta e sem afastar, faltar muito não tira da escala.
+	Carreira.disciplina.abrir_apuracao("Falta ao serviço", 0.0, false)
 	Quartel.mudar_escala(tipo)
 	igual(Quartel.proximo_turno().inicio, 420, "primeiro turno dia 1 às 7h")
 	var esperados := []
@@ -166,6 +165,12 @@ func teste_falas() -> void:
 				conferir(Quartel.convivio.fala(s, c.id) != "", "%s sem fala de %s" % [c.id, s])
 		var x: String = Quartel.convivio.fala("aviso_placa", c.id, {"placa": "ABC1D23", "modelo": "hatch", "cor": "prata"})
 		conferir(x.contains("ABC1D23") and not x.contains("{"), "placa na fala: " + x)
+
+
+func teste_descricao_de_veiculo() -> void:
+	igual(Quartel.batalhao.descrever({"modelo": "moto", "cor": "branco"}), "moto branca", "concorda")
+	igual(Quartel.batalhao.descrever({"modelo": "suv", "cor": "preto"}), "SUV preto", "sigla")
+	igual(Quartel.batalhao.descrever({"modelo": "van", "cor": "prata"}), "van prata", "cor sem gênero")
 
 
 func teste_dispensa_extra_e_afastamento() -> void:
@@ -293,7 +298,7 @@ func teste_turno_completo() -> void:
 	igual(Combate.armas_cauteladas, [], "arma devolvida")
 	igual(Quartel.ultimo_resumo.situacao, "cumprido", "resumo")
 	conferir(_menus.back().begins_with("Fim do turno"), "mostra o resumo")
-	igual(_punicoes, [], "sem punição")
+	igual(_comunicacoes(), [], "sem comunicação")
 	await usar("vestiario")
 	conferir(not Jogo.jogador.fardado, "à paisana")
 	igual(Quartel.proximo_turno().inicio, 420 + 48 * 60, "próximo turno")
@@ -307,11 +312,11 @@ func teste_atraso() -> void:
 	Relogio.avancar(420 + 25 - Relogio.minutos)
 	await _assumir()
 	igual(Quartel.turno_atual.get("atraso"), 25, "atraso anotado")
-	igual(_punicoes, ["leve"], "punição leve")
+	igual(_comunicacoes(), ["leve"], "comunicação leve")
 	conferir(_menus.any(func(m): return m.contains("25 minutos de atraso")), "o sargento cobra")
 	Quartel.encerrar_servico()
 	# Com amigo na equipe, o próximo atraso curto é coberto.
-	_punicoes.clear()
+	Carreira.disciplina.novo_jogo()
 	for c: Dictionary in Quartel.Convivio.todos():
 		Carreira.relacoes["colega_" + c.id] = 60.0
 	Combate.devolver_armas()
@@ -321,7 +326,7 @@ func teste_atraso() -> void:
 	Mundo.sair_interior()
 	_ate_minuto(t.inicio + 20)
 	await _assumir()
-	igual(_punicoes, [], "colega cobriu")
+	igual(_comunicacoes(), [], "colega cobriu")
 	igual(_faltas, [], "atraso não é falta")
 
 
@@ -333,8 +338,22 @@ func teste_falta() -> void:
 	igual(_faltas, [], "ainda dá para chegar")
 	Relogio.avancar(1)
 	igual(_faltas, [420], "falta")
-	igual(_punicoes, ["grave"], "punição grave")
+	igual(_comunicacoes(), ["grave"], "comunicação grave")
 	igual(Quartel.proximo_turno().inicio, 420 + 48 * 60, "segue para o próximo")
+
+
+## A terceira falta vira apuração com afastamento: a escala só volta depois dela, sem contar novas faltas.
+func teste_tres_faltas_afastam() -> void:
+	Relogio.reiniciar(5, 30)
+	for k in 3:
+		_ate_minuto(420 + k * 48 * 60 + 120)
+	igual(_faltas.size(), 3, "três faltas")
+	igual(_comunicacoes(), ["grave", "grave"], "as duas primeiras")
+	igual(Carreira.disciplina.apuracoes.size(), 1, "a terceira abre apuração")
+	conferir(Carreira.detido_ate > Relogio.minutos, "afastado")
+	conferir(Quartel.proximo_turno().inicio >= Carreira.detido_ate, "só volta depois do afastamento")
+	_ate_minuto(Carreira.detido_ate)
+	igual(_faltas.size(), 3, "afastado não falta")
 
 
 func teste_hora_extra_e_demora() -> void:
@@ -352,12 +371,13 @@ func teste_hora_extra_e_demora() -> void:
 	igual(Quartel.ultimo_resumo.valor_extra, Quartel.VALOR_HORA_EXTRA, "valor")
 	conferir(Vida.dinheiro - antes >= Quartel.VALOR_HORA_EXTRA - 0.01, "recebeu")
 	# Sem ocorrência, segurar a viatura dá punição e o turno acaba à força.
-	_punicoes.clear()
+	igual(_comunicacoes(), [], "hora extra não é falta")
 	_ate_minuto(Quartel.proximo_turno().inicio)
 	Quartel.iniciar_servico()
 	_ate_minuto(Quartel.turno_atual.fim + 240)
 	conferir(not Quartel.em_servico, "recolhido à força")
-	igual(_punicoes, ["leve", "grave"], "punições por demora")
+	igual(_comunicacoes(), ["leve", "grave"], "comunicações por demora")
+	igual(Quartel.ultimo_resumo.punicoes, 2, "o resumo conta as duas")
 
 
 func teste_salvar_no_meio() -> void:
@@ -411,3 +431,74 @@ func teste_rancho_escala_e_comando() -> void:
 		await Quartel.convivio.conversar(c.id, "rancho")
 		mudou = mudou or Quartel.Convivio.relacao(c.id) != r
 	conferir(mudou, "conversa muda a relação")
+
+
+## Cada função senta no lugar certo; quem dirige é o jogador só como motorista ou na ROCAM.
+func teste_funcoes_na_viatura() -> void:
+	for caso: Array in [["P2", "tras_esq", 3, true], ["motorista", "motorista", 2, false],
+			["encarregado", "passageiro", 2, true], ["rocam", "motorista", 0, false]]:
+		Carreira.novo_jogo()
+		Quartel.novo_jogo()
+		await iniciar_partida()
+		Relogio.correndo = false
+		Mundo.sair_interior()
+		Carreira.funcao = caso[0]
+		if caso[0] == "rocam":
+			Carreira.pontos = 700
+			Carreira.cursos.rocam = true
+		await _assumir()
+		if not Quartel.em_servico:
+			return
+		igual(Quartel.turno_atual.posto, "rocam" if caso[0] == "rocam" else "patrulha", "%s: posto" % caso[0])
+		igual(Quartel.assento_do_jogador(), caso[1], "%s: assento" % caso[0])
+		igual(Quartel.corpos_da_equipe().size(), caso[2], "%s: colegas na viatura" % caso[0])
+		conferir(Quartel.viatura.entrar(Jogo.jogador, caso[1]), "%s: embarca" % caso[0])
+		igual(Quartel.patrulha.colega_motorista() != "", caso[3], "%s: colega ao volante" % caso[0])
+		Quartel.encerrar_servico()
+		await quadros(2)
+		conferir(Quartel.viatura == null and Quartel.corpos_da_equipe().is_empty(), "%s: tudo recolhido" % caso[0])
+
+
+## Pausa pedida pela tecla C: sem chamado por uma hora, refeição no rancho e volta à patrulha.
+func teste_refeicao_no_turno() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	Mundo.sair_interior()
+	await _assumir()
+	if not Quartel.em_servico:
+		return
+	Relogio.avancar(200)
+	_menu({"Equipe": "Parar para a refei", "Rancho": "Comer"})
+	await Quartel.fazer(Quartel.patrulha.menu)
+	conferir(not Quartel.disponivel(), "sem chamado na pausa")
+	Mundo.entrar_interior("batalhao")
+	await quadros(5)
+	Vida.fome = 20.0
+	await usar("rancho")
+	igual(Quartel.turno_atual.refeicoes, 1, "conta a refeição")
+	conferir(Vida.fome > 20.0, "comeu")
+	await usar("saida_patio")
+	conferir(Quartel.disponivel() and not Mundo.em_interior(), "de volta à patrulha")
+
+
+## Colega com relação ruim fica na viatura na ocorrência; com relação boa, desce junto.
+func teste_convivio_na_ocorrencia() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	Mundo.sair_interior()
+	await _assumir()
+	if not Quartel.em_servico:
+		return
+	for ruim: bool in [true, false]:
+		for m: Dictionary in Quartel.equipe:
+			Carreira.relacoes["colega_" + m.id] = -60.0 if ruim else 60.0
+		Quartel.viatura.entrar(Jogo.jogador, Quartel.assento_do_jogador())
+		conferir(await ate(func(): return Quartel.corpos_da_equipe().all(func(n): return n.veiculo == Quartel.viatura), 12.0), "embarcados")
+		Ocorrencias.ativa = {"id": 1, "tipo": "perturbacao", "pos": Quartel.viatura.global_position, "bairro": "centro",
+			"prioridade": 1, "estado": "no_local", "natureza": "", "endereco": "", "criada": 0, "prazo": 99999, "dados": {}}
+		Quartel.viatura.sair(Jogo.jogador)
+		await quadros(5)
+		var fora: int = Quartel.corpos_da_equipe().filter(func(n): return n.veiculo == null).size()
+		igual(fora, 0 if ruim else 3, "omissão" if ruim else "apoio")
+		igual(Quartel.apoio_da_equipe(), 0.0 if ruim else 1.0, "medida do apoio")
+		Ocorrencias.ativa = {}
