@@ -37,7 +37,7 @@ func _patrulha(transito := false) -> bool:
 	Relogio.avancar(90) # 7h, hora do turno
 	Jogo.jogador.vestir(true)
 	Combate.receber_arma("pistola", 15, 30)
-	Combate.set("luta_automatica", 0.85)
+	Combate.set("luta_automatica", 1.0) # a briga tem teste próprio; aqui o jogador vence
 	Quartel.marcar_chegada()
 	Quartel.patrulha.sair_do_patio()
 	Copom.automatico = false
@@ -118,6 +118,7 @@ func _levar_ao_dp(quem: String) -> void:
 
 
 func _sem_sobra(quem: String) -> void:
+	await ate(func(): return Jogo.controle_livre(), 5.0) # quem perde a briga fica 3 s no chão
 	igual(_da_ocorrencia(), 0, quem + ": ninguém da cena sobrou")
 	conferir(Jogo.controle_livre(), quem + ": controle livre, travas %s" % [Jogo._travas.keys()])
 	conferir(not _vtr.sirene, quem + ": sem sirene")

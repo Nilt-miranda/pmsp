@@ -114,6 +114,9 @@ func _patrulhar(minutos: int) -> void:
 		if Ocorrencias.ativa.is_empty() and visto - _parada_desde > _presa_max:
 			_presa_max = visto - _parada_desde
 			_presa_onde = "%s, rumo %s, ia '%s'" % [v.global_position.round(), Quartel.patrulha.rumo, v.ia.modo if v.ia else ""]
+			# Só parada de cartão (15 min) e ocorrência seguram a viatura; além disso, diz o que está na frente.
+			if _presa_max in [18, 25, 35]:
+				print("       parada há %d min às %s: %s%s" % [_presa_max, Relogio.texto_hora(), _presa_onde, _o_que_segura(v)])
 		if Jogo.controle_livre():
 			_travada_desde = visto
 		elif visto - _travada_desde == 15:
@@ -200,3 +203,16 @@ func _pedaco(nome: String, minutos_depois: int) -> void:
 	for i: int in _intervalos():
 		conferir(i >= 30, "acontecimentos a %d min um do outro" % i)
 	await _conferir_sobras()
+
+
+## Por que a viatura não anda: gás, freio, quem embarca e o que o motorista enxerga à frente.
+func _o_que_segura(v: Node3D) -> String:
+	var frente: Dictionary = v.ia._obstaculo(0.0, 15.0) if v.ia and v.ia.modo != "" else {}
+	var no: Variant = frente.get("no")
+	if is_instance_valid(no):
+		frente = {"folga": frente.get("folga"), "o_que": no.ficha.get("papel", no.ficha.get("modelo", "?")) if "ficha" in no else String(no.name),
+			"em": no.global_position.round(), "dono": no.get("dono"), "estado": no.get("estado")}
+	return " | embarcando %s, gás %.1f, freio %.1f, freio de mão %s, tentativas %s, à frente %s, meta %s, perto %s" % [Quartel.patrulha._embarcando,
+		v.gas, v.freio, v.freio_mao, v.ia._tentativas if v.ia else "-", frente, Quartel.patrulha.meta_atual(),
+		Veiculos.perto(v.global_position, 10.0).filter(func(o: Node3D) -> bool: return o != v).map(func(o: Node3D) -> Array:
+			return [o.tipo, v.to_local(o.global_position).round(), "%.0f km/h" % o.velocidade_kmh(), o.ia.modo if o.ia else "sem ia"])]

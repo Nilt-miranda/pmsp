@@ -2,9 +2,19 @@ extends "res://testes/rua_ponta_base.gd"
 ## Da patrulha à delegacia: o roubado visto pela câmera e o flagrante, os dois com prisão.
 
 
+## Quem dirige roubado pode correr ao ouvir a placa, mesmo calmo: isso é do jogo, e aí a prisão é tentada de novo.
 func teste_camera_ate_o_dp() -> void:
+	for vez in 3:
+		if await _camera_ate_o_dp():
+			return
+		print("       câmera: o condutor fugiu na tentativa %d" % (vez + 1))
+	erros.append("câmera: o condutor fugiu três vezes seguidas")
+
+
+## Devolve false só quando o condutor fugiu.
+func _camera_ate_o_dp() -> bool:
 	if not await _patrulha(true):
-		return
+		return true
 	var f: Dictionary = Veiculos.roubado_fora_de_cena()
 	conferir(not f.is_empty(), "há roubado rodando")
 	# Só a reação de quem dirige é fixada: aqui interessa a prisão, não a fuga.
@@ -15,9 +25,9 @@ func teste_camera_ate_o_dp() -> void:
 	igual(_comecos, ["camera"], "acontecimento")
 	conferir(await ate(func(): return is_instance_valid(v) and v.velocidade_kmh() > 10.0, 30.0), "o carro está rodando")
 	if not is_instance_valid(v):
-		return
+		return true
 	var c: Dictionary = v.ficha_condutor()
-	c.merge({"reacao_forcada": "obedeceu", "cooperacao": 100.0, "armado": ""}, true)
+	c.merge({"reacao_forcada": "obedeceu", "cooperacao": 100.0, "temperamento": "calmo", "armado": ""}, true)
 	# A viatura alcança o carro na mesma mão.
 	_vtr.teleportar(Transform3D(v.global_basis, v.global_position + v.global_basis.z * 16.0 + Vector3.UP * 0.1))
 	conferir(Copom.has_method("encerrar_camera") and not Copom._camera.is_empty(), "a placa está no visor")
@@ -31,10 +41,12 @@ func teste_camera_ate_o_dp() -> void:
 	await _descer()
 	_ir(v.ponto_porta("motorista") + (v.ponto_porta("motorista") - v.global_position).slide(Vector3.UP).normalized() * 0.6)
 	conferir(await ate(func(): return not Abordagem.em_andamento, 120.0), "a abordagem acaba")
+	if sessao.r.get("decisao", "") == "fugiu":
+		return false
 	igual(sessao.r.get("decisao", ""), "detido", "deteve o condutor: %s" % [_menus.slice(-12)])
 	if not await ate(func(): return Ocorrencias.ativa.get("tipo", "") == "conducao", 5.0):
 		erros.append("câmera: sem condução ao DP")
-		return
+		return true
 	igual(Ocorrencias.ativa.dados.origem, "camera", "o BO sabe que veio da câmera")
 	conferir(Copom._camera.is_empty(), "a placa sai do visor")
 	var placa: String = f.placa
@@ -44,7 +56,8 @@ func teste_camera_ate_o_dp() -> void:
 	igual(Veiculos.consultar_placa(placa).situacao, "regular", "recuperado: baixa na queixa")
 	conferir(not Veiculos.roubados_do_dia().any(func(x: Dictionary) -> bool: return x.placa == placa), "saiu da lista do dia")
 	conferir(await ate(func(): return not is_instance_id_valid(no), 20.0), "o carro apreendido não fica na rua para sempre")
-	_sem_sobra("câmera")
+	await _sem_sobra("câmera")
+	return true
 
 
 func teste_flagrante_ate_o_dp() -> void:
@@ -69,7 +82,7 @@ func teste_flagrante_ate_o_dp() -> void:
 	else:
 		await _terminar("flagrante")
 	print("       flagrante: nota %s" % _ultimo.get("r", {}).get("nota"))
-	_sem_sobra("flagrante")
+	await _sem_sobra("flagrante")
 
 
 ## Roubo montado adiante da viatura, até o jogador ver. A cena que a viatura deixou para trás sem ver (mais de 176 m) é

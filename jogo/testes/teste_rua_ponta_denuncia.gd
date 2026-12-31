@@ -33,7 +33,7 @@ func teste_denuncia_ate_o_bo() -> void:
 		else:
 			await _terminar("denúncia")
 	print("       denúncia: nota %s, %s" % [_ultimo.get("r", {}).get("nota"), _ultimo.get("r", {}).get("resumo")])
-	_sem_sobra("denúncia")
+	await _sem_sobra("denúncia")
 
 
 ## Volta o roubado parado do dia; o jogador só conhece a placa que está lendo no para-choque.
@@ -79,7 +79,7 @@ func teste_roubado_parado_ate_o_bo() -> void:
 	var no := v.get_instance_id()
 	_ir(Mundo.calcada_perto(v.global_position + Vector3(150, 0, 150)))
 	conferir(await ate(func(): return not is_instance_id_valid(no), 20.0), "o guincho leva o carro quando ninguém olha")
-	_sem_sobra("roubado parado")
+	await _sem_sobra("roubado parado")
 
 
 func teste_salvar_com_roubado_parado() -> void:
@@ -114,6 +114,8 @@ func teste_salvar_com_roubado_parado() -> void:
 	await quadros(5)
 	await Copom.consultar_placa(placa)
 	conferir(await ate(func(): return Ocorrencias.ativa.get("tipo", "") == "veiculo_localizado", 10.0), "depois de carregar, a placa ainda abre a ocorrência")
+	conferir(await ate(func(): return Ocorrencias.ativa.get("estado", "") == "no_local", 5.0), "depois de carregar: no local, está %s, jogador a %.0f m" % [
+		Ocorrencias.ativa.get("estado", ""), Jogo.jogador.global_position.distance_to(Ocorrencias.ativa.get("pos", Vector3.INF))])
 	if not Ocorrencias.ativa.is_empty() and await _jogar_cena("depois de carregar"):
 		await _terminar("depois de carregar")
 	igual(Veiculos.consultar_placa(placa).situacao, "regular", "recuperado")
