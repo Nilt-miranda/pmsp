@@ -695,7 +695,16 @@ func sair(quem: String) -> void:
 	if valido(a.alca):
 		a.alca.queue_free()
 	if valido(a.no) and not a.coisa:
-		Populacao.liberar(a.no)
+		_largar(a.no)
+
+
+## Fora da história ninguém continua atacando nem parado de mãos na cabeça.
+func _largar(no: Node3D) -> void:
+	if no.estado == "agredindo":
+		no.fugir_de(Jogo.jogador.global_position if Jogo.jogador else no.global_position)
+	elif no.estado == "rendido" and not no.algemado:
+		no.soltar()
+	Populacao.liberar(no)
 
 
 func socorrer(quem: String) -> void:
@@ -793,6 +802,6 @@ func limpar(manter_detidos: bool) -> Dictionary:
 		if manter_detidos and a.situacao == "detido":
 			presos[id] = a.no
 		elif a.situacao != "fora":
-			Populacao.liberar(a.no)
+			_largar(a.no)
 			a.situacao = "fora"
 	return presos

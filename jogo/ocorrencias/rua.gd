@@ -22,7 +22,7 @@ const TENTA_DE_NOVO := 6 ## não achou lugar ou gente agora
 const VISTO_ATE := 78.0
 const ENTRA_NA_CENA := 22.0
 const PERTO_DEMAIS := 40.0 ## flagrante largado a menos que isso rende fala do colega
-const JANELA := 8.0 ## conversa pela janela da viatura parada
+const JANELA := 10.0 ## conversa pela janela da viatura parada, mesmo com a pessoa na calçada do outro lado
 const LONGE := 110.0
 const PRAZO := {"denuncia": 40, "roubado_parado": 90, "preparo": 25, "flagrante": 22, "camera": 60}
 
@@ -289,7 +289,7 @@ func _frente() -> Vector3:
 
 
 ## Calçada entre `de` e `ate` metros, de preferência na mesma rua e à frente, onde ninguém vê a cena nascer.
-## `folga`: metros para cada lado que também precisam estar escondidos. null se não há.
+## De carro, só vale o que está adiante. `folga`: metros para cada lado que também precisam estar escondidos. null se não há.
 func _lugar(de: float, ate: float, folga: float) -> Variant:
 	var j: Vector3 = Jogo.jogador.global_position
 	var frente := _frente()
@@ -301,10 +301,13 @@ func _lugar(de: float, ate: float, folga: float) -> Variant:
 		var d := p.distance_to(j)
 		if d < de or d > ate or Mundo.bairro_em(p) == "" or p.distance_to(porta) < 45.0:
 			continue
+		var adiante := (p - j).normalized().dot(frente)
+		if Jogo.jogador.veiculo and adiante < 0.3:
+			continue
 		if not [Vector3.ZERO, Vector3.RIGHT * folga, Vector3.LEFT * folga, Vector3.BACK * folga, Vector3.FORWARD * folga].all(
 				func(o: Vector3) -> bool: return escondido(p + o)):
 			continue
-		var n := _rng.randf() + (p - j).normalized().dot(frente) * (2.0 if Jogo.jogador.veiculo else 0.6)
+		var n := _rng.randf() + adiante * (2.0 if Jogo.jogador.veiculo else 0.6)
 		if _sem_parede(j + Vector3.UP * 1.6, p + Vector3.UP * 1.4):
 			n += 2.0
 		if n > nota:
@@ -442,7 +445,7 @@ func conversar() -> void:
 	_alca.ativo = false
 	n.parar_de_chamar()
 	n.olhar_para(Jogo.jogador.global_position)
-	var fala: String = m.fala.format({"onde": Mundo.endereco_em(_ev.onde)})
+	var fala: String = m.fala.format({"onde": Denuncias.onde(Mundo.endereco_em(_ev.onde))})
 	var feitas := {}
 	while true:
 		var ops: Array = []
@@ -481,7 +484,7 @@ func _decidir_denuncia(id: String, m: Dictionary) -> void:
 	if id == "atender" and m.has("tipo"):
 		var oc: Dictionary = Ocorrencias.presenciar(m.tipo, onde, m.variacao, "denuncia")
 		if not oc.is_empty():
-			oc.dados.despacho = m.fala.format({"onde": Mundo.endereco_em(onde)})
+			oc.dados.despacho = m.fala.format({"onde": Denuncias.onde(Mundo.endereco_em(onde))})
 		_fechar_conversa("cancelado" if oc.is_empty() else "ocorrencia")
 		return
 	Ocorrencias.adiar_radio(DEPOIS_DE_OCORRENCIA)

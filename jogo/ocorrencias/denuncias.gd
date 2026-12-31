@@ -1,7 +1,7 @@
 extends RefCounted
 ## O que uma pessoa conta quando chama o policial na rua. Só textos e regras; quem conduz é rua.gd.
 ##
-## motivo = {"aceno": o que grita, "fala": o caso ({onde} vira o endereço), "perguntas": [{"id","texto","resposta"}],
+## motivo = {"aceno": o que grita, "fala": o caso ({onde} vira "na Rua Tal, nº 10"), "perguntas": [{"id","texto","resposta"}],
 ##   "tipo","variacao": ocorrência que existe de verdade no lugar; sem "tipo", resolve ali mesmo,
 ##   "atender": [opção, resposta], "copom": resposta, "orientar": [opção, resposta],
 ##   "certas": escolhas que ajudam, "urgente": gente em risco, "crime": bool, "peso", "horas": [de, até]}
@@ -9,56 +9,56 @@ extends RefCounted
 const MOTIVOS := {
 	"roubo": {"peso": 2.0, "crime": true, "urgente": true, "tipo": "roubo_pedestre", "variacao": "saiu", "certas": ["atender"],
 		"aceno": "Polícia! Aqui, por favor!",
-		"fala": "Acabaram de tomar o celular de uma pessoa em {onde}. Ela ficou lá, tremendo.",
+		"fala": "Acabaram de tomar o celular de uma pessoa {onde}. Ela ficou lá, tremendo.",
 		"perguntas": [{"id": "viu", "texto": "Perguntar se viu para onde ele foi", "resposta": "Saiu andando pela calçada. De boné. Mais que isso eu não vi."}],
 		"atender": ["Ir até lá agora", "Vai, vai! Ela está sozinha."],
 		"copom": "Tá. Mas fala para virem logo, ela está sozinha.",
 		"orientar": ["Pedir que a vítima ligue 190", "Ligar como? Levaram o celular dela..."]},
 	"furto": {"peso": 2.0, "crime": true, "tipo": "furto_comercio", "variacao": "fugiu", "horas": [8, 20], "certas": ["atender"],
 		"aceno": "Ô, polícia! Um minuto!",
-		"fala": "Levaram mercadoria de uma loja em {onde}. O gerente está na porta, bravo.",
+		"fala": "Levaram mercadoria de uma loja {onde}. O gerente está na porta, bravo.",
 		"perguntas": [{"id": "tempo", "texto": "Perguntar faz quanto tempo", "resposta": "Agorinha. Uns cinco minutos, no máximo."}],
 		"atender": ["Ir falar com o gerente", "Ele vai ficar aliviado. Já é a terceira vez."],
 		"copom": "Certo. Eu aviso o gerente que vem alguém.",
 		"orientar": ["Orientar a registrar pela internet", "Vou falar para ele. Não sei se ele sabe mexer."]},
 	"agressao": {"peso": 1.4, "crime": true, "urgente": true, "tipo": "violencia_domestica", "variacao": "agressao", "certas": ["atender"],
 		"aceno": "Moço da polícia! Preciso falar com você!",
-		"fala": "Tem uma mulher pedindo socorro numa casa em {onde}. Não diz que fui eu que falei, por favor.",
+		"fala": "Tem uma mulher pedindo socorro numa casa {onde}. Não diz que fui eu que falei, por favor.",
 		"perguntas": [{"id": "sigilo", "texto": "Garantir que ninguém vai saber quem avisou", "resposta": "Obrigada. Fiquei com medo de ligar."}], "genero": "f",
 		"atender": ["Ir até a casa agora", "Graças a Deus. Vai com cuidado."],
 		"copom": "Eles demoram? Ela estava gritando.",
 		"orientar": ["Explicar o Ligue 180", "Eu guardo o número. Mas é agora que ela precisa."]},
 	"briga": {"peso": 1.6, "crime": true, "tipo": "briga_bar", "variacao": "amigos", "horas": [17, 3], "certas": ["atender", "copom"],
 		"aceno": "Ei! Polícia!",
-		"fala": "Dois sujeitos estão se pegando em {onde}. Começou por causa de dinheiro.",
+		"fala": "Dois sujeitos estão se pegando {onde}. Começou por causa de dinheiro.",
 		"perguntas": [{"id": "arma", "texto": "Perguntar se alguém está armado", "resposta": "Arma eu não vi. Só empurrão e muito grito."}],
 		"atender": ["Ir separar os dois", "Beleza. Eu é que não me meto."],
 		"copom": "Tá bom. Espero que não piore até lá.",
 		"orientar": ["Pedir que se afaste e ligue 190 se piorar", "Já estou longe. Era só para vocês saberem."]},
 	"macanetas": {"peso": 1.6, "crime": true, "tipo": "atitude_suspeita", "variacao": "macanetas", "certas": ["atender", "copom"],
 		"aceno": "Seu guarda! Dá uma olhada aqui!",
-		"fala": "Tem um homem puxando a maçaneta dos carros em {onde}. Um por um.",
+		"fala": "Tem um homem puxando a maçaneta dos carros {onde}. Um por um.",
 		"perguntas": [{"id": "fez", "texto": "Perguntar se ele abriu algum carro", "resposta": "Abrir, não vi. Mas ele mexeu com um ferrinho num deles."}],
 		"atender": ["Ir verificar", "Vai lá que ainda pega ele."],
 		"copom": "Certo. Vou ficar de olho no meu carro.",
 		"orientar": ["Orientar a conferir as portas do carro", "O meu está trancado. E os dos outros?"]},
 	"carro_largado": {"peso": 1.4, "crime": true, "tipo": "veiculo_localizado", "variacao": "abandonado", "certas": ["atender", "copom"],
 		"aceno": "Opa! Vocês podem ver uma coisa?",
-		"fala": "Largaram um carro em {onde} faz dias. Vidro aberto e tudo.",
+		"fala": "Largaram um carro {onde} faz dias. Vidro aberto e tudo.",
 		"perguntas": [{"id": "dono", "texto": "Perguntar se é de alguém da rua", "resposta": "De ninguém. Perguntei em todas as casas."}],
 		"atender": ["Ir conferir a placa", "Boa. Aquilo está me dando agonia."],
 		"copom": "Tá. Se guincharem, melhor ainda.",
 		"orientar": ["Explicar como denunciar carro abandonado", "Vou ligar, então. Valeu."]},
 	"perdido": {"peso": 1.6, "tipo": "atitude_suspeita", "variacao": "perdido", "certas": ["atender"],
 		"aceno": "Por favor! Alguém ajuda aqui!",
-		"fala": "Tem uma pessoa idosa perdida em {onde}. Está tentando abrir um portão que não é dela.",
+		"fala": "Tem uma pessoa idosa perdida {onde}. Está tentando abrir um portão que não é dela.",
 		"perguntas": [{"id": "nome", "texto": "Perguntar se ela disse o nome", "resposta": "Disse que mora ali. Mas ali mora outra pessoa."}],
 		"atender": ["Ir ajudar", "Que bom. Fiquei com dó, parece minha avó."],
 		"copom": "Tá bom. Só não deixem a pessoa esperando muito.",
 		"orientar": ["Pedir que fique com a pessoa até a família chegar", "Eu ficaria, mas entro no serviço agora."]},
 	"barulho": {"peso": 1.4, "tipo": "perturbacao", "variacao": "festa", "horas": [18, 4], "certas": ["atender", "copom", "orientar"],
 		"aceno": "Ô, polícia! Olha esse barulho!",
-		"fala": "Está ouvindo? É festa em {onde}. Ninguém dorme mais nessa rua.",
+		"fala": "Está ouvindo? É festa {onde}. Ninguém dorme mais nessa rua.",
 		"perguntas": [{"id": "pediu", "texto": "Perguntar se já pediu para baixar", "resposta": "Pedi uma vez. Baixaram por dez minutos."}],
 		"atender": ["Ir conversar com o dono da festa", "Isso. De vocês eles têm respeito."],
 		"copom": "Tá. Vou pôr um algodão no ouvido.",
@@ -98,3 +98,8 @@ static func cabe(m: Dictionary, hora: int) -> bool:
 
 static func ids(hora: int, crime: bool) -> Array:
 	return MOTIVOS.keys().filter(func(k: String) -> bool: return cabe(MOTIVOS[k], hora) and MOTIVOS[k].get("crime", false) == crime)
+
+
+## "na Rua das Palmeiras, nº 338"; lugar sem nome de via fica com "em".
+static func onde(endereco: String) -> String:
+	return ("na " if endereco.get_slice(" ", 0) in ["Rua", "Avenida", "Praça", "Travessa", "Alameda", "Estrada"] else "em ") + endereco

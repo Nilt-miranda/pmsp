@@ -302,6 +302,8 @@ func preparar(tipo: String, pos: Vector3, variacao: String, origem: String) -> D
 		oc.dados.atraso = 0
 		oc.dados.despacho = {"flagrante": "Você viu acontecer durante a patrulha.", "patrulha": "Encontrado por você durante a patrulha.",
 			"camera": "Localizado depois do aviso da câmera."}.get(origem, oc.dados.despacho)
+		if tipo == "briga_bar" and origem == "flagrante":
+			oc.natureza = "briga na rua"
 	return oc
 
 
@@ -1047,26 +1049,26 @@ func _ao_encerrar_servico(resumo: Dictionary) -> void:
 func _criar_app() -> Control:
 	var v := Estilo.coluna(14)
 	if ativa.is_empty():
-		v.add_child(Estilo.texto("Nenhuma ocorrência em aberto.", "Claro", true))
+		v.add_child(Estilo.texto("Nenhuma ocorrência em aberto.", "", true))
 	else:
-		v.add_child(Estilo.texto(_maiuscula(ativa.natureza), "ClaroForte", true))
-		v.add_child(Estilo.texto(ativa.endereco, "Claro", true))
+		v.add_child(Estilo.texto(_maiuscula(ativa.natureza), "Forte", true))
+		v.add_child(Estilo.texto(ativa.endereco, "", true))
 		if ativa.dados.fase == "bo":
 			if ativa.dados.no_balcao:
-				v.add_child(Estilo.texto("O BO desta é no balcão do 98º DP.", "NotaClara", true))
+				v.add_child(Estilo.texto("O BO desta é no balcão do 98º DP.", "Nota", true))
 			else:
-				v.add_child(Estilo.botao("Preencher o BO", _abrir_bo_do_app, "BotaoCelular"))
+				v.add_child(Estilo.botao("Preencher o BO", _abrir_bo_do_app, "BotaoLinha"))
 		else:
-			v.add_child(Estilo.texto(ativa.dados.get("despacho", ativa.dados.get("texto_desfecho", "")), "Claro", true))
+			v.add_child(Estilo.texto(ativa.dados.get("despacho", ativa.dados.get("texto_desfecho", "")), "", true))
 			if pode_comunicar():
-				v.add_child(Estilo.botao("Avisar o COPOM", _comunicar_do_app, "BotaoCelular"))
-			v.add_child(Estilo.botao("Passar para outra equipe", _confirmar_abandono, "BotaoCelular"))
+				v.add_child(Estilo.botao("Avisar o COPOM", _comunicar_do_app, "BotaoLinha"))
+			v.add_child(Estilo.botao("Passar para outra equipe", _confirmar_abandono, "BotaoLinha"))
 	if not _historico.is_empty():
 		v.add_child(Estilo.linha())
-		v.add_child(Estilo.texto("Últimas", "ClaroForte"))
+		v.add_child(Estilo.texto("Últimas", "Forte"))
 		for h in _historico.slice(0, 5):
-			v.add_child(Estilo.texto("%s · nota %d" % [_maiuscula(h.natureza), int(h.nota)], "Claro", true))
-			v.add_child(Estilo.texto(h.resumo, "NotaClara", true))
+			v.add_child(Estilo.texto("%s · nota %d" % [_maiuscula(h.natureza), int(h.nota)], "", true))
+			v.add_child(Estilo.texto(h.resumo, "Nota", true))
 	return v
 
 

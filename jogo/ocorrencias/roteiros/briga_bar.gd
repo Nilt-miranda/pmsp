@@ -10,7 +10,7 @@ const DESPACHOS := {
 
 
 func montar() -> void:
-	pessoa("atendente", "comerciante", ponto(-7.0), {"rotulo": "atendente do bar", "bo": ["Testemunha"],
+	pessoa("atendente", "comerciante", ponto(-7.0), {"rotulo": "comerciante da rua" if d.get("origem", "") == "flagrante" else "atendente do bar", "bo": ["Testemunha"],
 		"fala": "Ainda bem. Eu já estava com o telefone na mão."})
 	match variacao():
 		"amigos":
