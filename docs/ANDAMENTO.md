@@ -1,14 +1,20 @@
 # Andamento
 Mantido pelo `pm`.
 
-## Versão 0.2 (em andamento, 31/12)
-O diretor jogou 40 minutos e os pedidos dele viraram as tarefas de `TAREFAS_02.md`. Os 14 donos de área ainda estão trabalhando: o que cada um entregar entra aqui depois de conferido só com o que está em commit.
+## Versão 0.2 (31/12, pronta para o diretor jogar; falta medir o FPS)
+Os 15 agentes entregaram o que está em `TAREFAS_02.md`. Teste geral só com o que estava em commit: **44 áreas de 44**. O teste de trânsito não cabia em 90 s, foi dividido em dois e passou na pasta de trabalho.
 
-Conferido pelo `pm`:
-- **30 turnos seguidos de chamados**: passa, com 3 a 5 ocorrências por turno (116 no total). A falha era do teste: ele pulava dias da escala, somava faltas e o soldado era expulso perto do 15º turno. No jogo a regra continua a mesma: faltar várias vezes leva à Corregedoria e pode dar expulsão.
-- **Ciclo completo casa → turno → casa**: passa. A falha também era do teste: um chamado sorteado no fim do turno ficava aberto, a armaria não encerrava (certo) e o teste abria o calendário da escala sem fechar.
+Visto por foto: viaturas novas (frente, lados, trás), pulo, camiseta e roupas dos civis, minimapa e barras, rádio, folha do BO, quadros da academia, placas e orelhões.
 
-Falta na 0.2: todas as áreas juntas só com commits (`tudo`), FPS com os modelos novos e uma partida do diretor.
+**Falta**
+- **FPS com o PC livre.** O diretor avisa quando puder deixar o PC parado. A medição de 31/12, 16h, não vale: outro jogo e o papel de parede animado usavam cerca de 70% da placa. Deu 79 médio e 33 no pior 1% de dia, 70 e 37 à noite.
+- **Engasgo a investigar** nessa medição: um passo de física de 151 ms de dia e 79 ms à noite (já havia um de 69 ms na 0.1). Criar carro (até 6 ms) ou pessoa (menos de 1 ms) não é a causa. Percorrendo o trajeto sem janela, os quadros lentos mudam de lugar a cada volta e uma volta inteira saiu sem nenhum: pode ser disputa de processador.
+- **Uma partida do diretor.** Ninguém jogou a 0.2 à mão nem ouviu os sons.
+- Conferir com o diretor: tons de cinza e vermelho das viaturas, traseira da Duster, cor da moto da ROCAM.
+
+**Defeitos pequenos abertos**
+- Barra da camiseta do jogador ondula ao correr; de bermuda, um ponto de pele no tênis dos civis; alça do avental feminino solta na nuca.
+- `jogo.py checar` diz "Compilation failed" em arquivo que usa autoload: a verificação isolada não os carrega. O jogo e os testes carregam.
 
 ## Versão 0.1 (retrato de 31/12, 01h40)
 "Funciona" é o que o `pm` viu rodar só com o que estava em commit.
