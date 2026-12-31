@@ -233,3 +233,24 @@ func teste_quem_nao_foi_visto_tenta_de_novo() -> void:
 	r.minuto()
 	conferir(r._vez != "camera" and r.atual().get("tipo", "") != "camera", "sorteou outro")
 	r.encerrar("cancelado")
+
+
+## Preso ao volante do roubado: queixa baixada, carro recolhido longe dos olhos, BO igual.
+func teste_prisao_recupera_o_carro() -> void:
+	if not await _rua():
+		return
+	var ficha: Dictionary = Veiculos.roubado_fora_de_cena()
+	var v: Node3D = Veiculos.estacionar_perto(ficha, Jogo.jogador.global_position)
+	conferir(v != null, "carro em cena")
+	if v == null:
+		return
+	var preso: Node3D = Populacao.criar(Populacao.nova_ficha("suspeito"), Jogo.jogador.global_position + Vector3(1.5, 0, 0), "teste")
+	conferir(Ocorrencias.conduzir_ao_dp(preso, "receptação", "Condutor de carro com queixa.", {"placa": ficha.placa}), "conduz")
+	igual(Veiculos.consultar_placa(ficha.placa).situacao, "regular", "baixa na queixa")
+	conferir(not Veiculos.roubados_do_dia().any(func(f: Dictionary) -> bool: return f.placa == ficha.placa), "fora da lista do dia")
+	igual(Ocorrencias.ativa.dados.fatos.natureza, "receptação", "o BO continua sendo de receptação")
+	await quadros(40)
+	conferir(is_instance_valid(v), "não some com a equipe ao lado")
+	_ir(Mundo.calcada_perto(PONTO + Vector3(0, 0, 160)))
+	conferir(await ate(func(): return Veiculos.por_placa(ficha.placa) == null, 3.0), "recolhido depois que a equipe saiu")
+	await _terminar("prisão no roubado")

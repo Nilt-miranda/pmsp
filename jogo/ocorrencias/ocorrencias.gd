@@ -396,11 +396,18 @@ func conduzir_ao_dp(npc: Node3D, natureza: String, resumo: String, opcoes := {})
 				"envolvidos": [{"nome": npc.ficha.nome, "papeis": ["Autor"]}]}}}
 	if opcoes.has("placa"):
 		ativa.dados.placa = opcoes.placa
+		_recolher_roubado(opcoes.placa)
 	_proximo_id += 1
 	if not npc.algemado:
 		npc.algemar()
 	_iniciar_conducao({"preso": npc})
 	return true
+
+
+## Preso no carro roubado: baixa na queixa, e o guincho leva o carro quando a equipe sair dali.
+func _recolher_roubado(placa: String) -> void:
+	Veiculos.marcar_recuperado(placa)
+	guardar_carros([Veiculos.por_placa(placa)])
 
 
 # --- Consultas dos outros sistemas ---------------------------------------------
