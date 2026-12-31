@@ -15,6 +15,10 @@ extends Node
 const Fichas := preload("res://populacao/fichas.gd")
 const Npc := preload("res://populacao/npc.gd")
 const Calcadas := preload("res://populacao/calcadas.gd")
+const Estorvos := preload("res://populacao/estorvos.gd")
+const Planta := preload("res://mundo/planta.gd")
+const BEIRA := 0.45 ## de quem chama até o meio-fio; árvore e poste ficam a 0,6, e na mesma fileira eles tapariam a pessoa
+const FOLGA_ESTORVO := 1.0
 const LONGE := 88.0 ## passou disso, o pedestre é recolhido
 const NASCE_MIN := 28.0
 const NASCE_MAX := 78.0
@@ -25,6 +29,7 @@ var pedestres_ligados := true
 var maximo := 34
 
 var _calcadas: Calcadas
+var _estorvos: Estorvos
 var _t_gerar := 0.0
 var _t_ronda := 0.0
 var _proxima_fala := 0
@@ -35,7 +40,9 @@ var _encher := true ## chegada à rua: povoa de uma vez
 func _ready() -> void:
 	Eventos.interior_entrou.connect(_ao_trocar_ambiente.unbind(1))
 	Eventos.interior_saiu.connect(_ao_trocar_ambiente.unbind(1))
-	Eventos.jogo_iniciado.connect(func(_novo: bool) -> void: _encher = true)
+	Eventos.jogo_iniciado.connect(func(_novo: bool) -> void:
+		_encher = true
+		estorvos()) # lê a planta agora: no meio do jogo daria um tranco
 	Eventos.tiro_disparado.connect(_ao_ouvir_tiro)
 	Eventos.arma_sacada.connect(_ao_ver_arma)
 	Eventos.npc_ferido.connect(func(n: Node3D, _a: Node, _c: Dictionary) -> void: _ao_ver_briga(n))
@@ -217,21 +224,62 @@ func quem_esta_perto(pos: Vector3, raio: float) -> Array:
 	return r
 
 
-## Meio-fio mais perto, uns 60 cm para dentro da calçada. Longe de rua (praça, viela), o próprio lugar.
-func beira_da_calcada(pos: Vector3) -> Vector3:
-	var na_rua := Mundo.altura_piso(pos) < 0.08
-	var base := Mundo.calcada_perto(pos) if na_rua else pos
-	var melhor := base
-	var dist := INF
+## Trajeto até onde ficar para chamar `alvo`: a beira da calçada (junto do meio-fio), com 1 m livre de
+## lixeira, poste, árvore, ponto de ônibus e carro parado, num ponto que ele enxergue. Longe de rua, o próprio lugar.
+func beira_para_chamar(pos: Vector3, alvo: Node3D) -> PackedVector3Array:
+	var no_asfalto := Mundo.altura_piso(pos) < 0.08
+	var base := Mundo.calcada_perto(pos) if no_asfalto else pos
+	var quadra := Rect2()
+	for q in Planta.quarteiroes():
+		if (q.rua as Rect2).has_point(Vector2(base.x, base.z)):
+			quadra = q.rua
+	if not quadra.has_area():
+		return PackedVector3Array([base])
+	var perto_dali := estorvos().perto(base, 60.0)
+	for v: Node3D in Veiculos.perto(base, 60.0):
+		if v != alvo and v.velocidade_kmh() < 4.0:
+			perto_dali.append(Estorvos.do_veiculo(v))
+	var ali := perto_dali.filter(func(e: Dictionary) -> bool: return Vector2(base.x, base.z).distance_squared_to(e.c) < 324.0)
+	var olho := alvo.global_position
+	var melhor := PackedVector3Array([base])
+	var nota := INF
 	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
-		for k in range(1, 17):
-			if Mundo.altura_piso(base + d * k * 0.25) < 0.08:
-				var p := base + d * (k * 0.25 - 0.6)
-				if absf(k * 0.25 - 0.6) < dist and (na_rua or _livre(pos, p)):
-					dist = absf(k * 0.25 - 0.6)
-					melhor = p
+		var canto := quadra.end if d.x + d.z > 0.0 else quadra.position
+		var ate_a_guia := absf(canto.x - base.x if d.x != 0.0 else canto.y - base.z)
+		if ate_a_guia > 4.0:
+			continue
+		var ao_longo := d.cross(Vector3.UP)
+		var vem := signf((olho - base).dot(ao_longo))
+		for i in 41: # do mais perto para o mais longe; assim que há um bom, o resto nem é medido
+			var k := (i + 1) / 2 * (1 if i % 2 else -1)
+			var p := base + d * (ate_a_guia - BEIRA) + ao_longo * (k * 0.5)
+			var n := base.distance_to(p)
+			if n >= nota:
 				break
+			n += 40.0 * maxf(0.0, FOLGA_ESTORVO - Estorvos.folga(ali, p))
+			if n >= nota:
+				continue
+			if not quadra.has_point(Vector2(p.x, p.z)):
+				continue
+			var por := p - d # pelo meio da calçada, que é livre, e só então até a beira
+			if Estorvos.na_linha(perto_dali, olho, p):
+				n += 8.0
+			if Estorvos.na_linha(perto_dali, p + d * 3.5 + ao_longo * vem * 14.0, p):
+				n += 5.0 # nem quando ele chegar mais perto
+			if n >= nota or Mundo.altura_piso(p) < 0.08 or not _livre(base, por) or not _livre(por, p):
+				continue
+			if Estorvos.na_linha(ali, base, por, 0.1):
+				n += 8.0
+			if n < nota:
+				nota = n
+				melhor = PackedVector3Array([por, p])
 	return melhor
+
+
+func estorvos() -> Estorvos:
+	if _estorvos == null:
+		_estorvos = Estorvos.new()
+	return _estorvos
 
 
 ## Crime ou confusão à vista em `pos`: quem está perto se afasta, quem está longe para e olha, e até dois apontam.

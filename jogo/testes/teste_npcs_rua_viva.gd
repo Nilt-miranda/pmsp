@@ -102,6 +102,68 @@ func teste_chama_da_calcada() -> void:
 	await _acabou()
 
 
+## Em todas as quadras: o ponto escolhido fica na calçada, na beira, a 1 m de tudo e à vista de quem vem pela rua.
+func teste_beira_livre_de_estorvo() -> void:
+	limite_segundos = 120.0
+	var v: Node3D = null
+	await _calcada()
+	var t0 := Time.get_ticks_usec()
+	var planta: RefCounted = Populacao.Estorvos.new()
+	print("PLANTA DOS ESTORVOS %.0f ms, %d peças" % [(Time.get_ticks_usec() - t0) / 1000.0, planta.lista.size()])
+	for peca in ["lixeira", "saco_lixo", "orelhao", "poste", "arvore_a", "ponto_onibus", "semaforo"]:
+		conferir(planta.lista.any(func(e): return e.peca == peca), "a planta tem " + peca)
+	var alvo := Node3D.new()
+	Jogo.principal.add_child(alvo)
+	var total := 0
+	var escondidos := 0
+	var pior := INF
+	var gasto := 0
+	for e: Dictionary in planta.lista: # começa o mais difícil possível: em cima de cada estorvo da calçada
+		if e.peca in ["banco_praca", "poste_praca", "arvore_b"] or total >= 400:
+			continue
+		var de := Mundo.calcada_perto(Vector3(e.c.x, 0, e.c.y))
+		if Vector2(de.x, de.z).distance_to(e.c) > 3.0:
+			continue
+		var no_x := Mundo.altura_piso(de + Vector3(0, 0, 3.0)) < 0.08 or Mundo.altura_piso(de - Vector3(0, 0, 3.0)) < 0.08
+		var fora := 1.0 if Mundo.altura_piso(de + (Vector3(0, 0, 3.0) if no_x else Vector3(3.0, 0, 0))) < 0.08 else -1.0
+		alvo.global_position = de + (Vector3(30, 0, 4 * fora) if no_x else Vector3(4 * fora, 0, 30))
+		t0 = Time.get_ticks_usec()
+		var p: Vector3 = Populacao.beira_para_chamar(de, alvo)[-1]
+		gasto = maxi(gasto, Time.get_ticks_usec() - t0)
+		total += 1
+		var perto: Array[Dictionary] = planta.perto(p, 60.0)
+		var folga: float = Populacao.Estorvos.folga(perto, p)
+		pior = minf(pior, folga)
+		if folga < 0.95:
+			conferir(false, "perto demais (%.2f m) em %s, saindo de %s" % [folga, p, e.peca])
+		if Mundo.altura_piso(p) < 0.08:
+			conferir(false, "no asfalto em %s" % p)
+		if Populacao.Estorvos.na_linha(perto, alvo.global_position, p):
+			escondidos += 1
+	print("BEIRA %d pontos, menor folga %.2f m, %d escondidos a 30 m, no máximo %.1f ms por escolha" % [total, pior, escondidos, gasto / 1000.0])
+	conferir(gasto < 16000, "escolher não dá tranco: %.1f ms" % (gasto / 1000.0))
+	conferir(total > 150, "conferiu muitas quadras: %d" % total)
+	conferir(escondidos < total * 0.1, "quase todos à vista: %d de %d escondidos" % [escondidos, total])
+	# Carro parado bem na frente: sai de trás dele.
+	var guia := Mundo.calcada_perto(Vector3(-60, 0, 9.5))
+	alvo.global_position = guia + Vector3(30, 0, 0)
+	var antes: Vector3 = Populacao.beira_para_chamar(guia, alvo)[-1]
+	var rua := (antes - guia).slide(Vector3.UP).project(Vector3.BACK).normalized()
+	v = Veiculos.criar("hatch", Transform3D(Basis.looking_at(Vector3.RIGHT), antes + rua * 1.9 - Vector3.UP * 0.1))
+	await quadros(30)
+	var depois: Vector3 = Populacao.beira_para_chamar(guia, alvo)[-1]
+	var do_carro: Array[Dictionary] = [Populacao.Estorvos.do_veiculo(v)]
+	conferir(Populacao.Estorvos.folga(do_carro, depois) >= 0.95, "longe do carro parado: %.2f m" % Populacao.Estorvos.folga(do_carro, depois))
+	# E a pessoa de verdade chega lá.
+	var n := _pedestre(guia)
+	n.chamar(alvo, "", 60.0)
+	conferir(await ate(func(): return n._na_beira and n.corpo.atual == "chamar", 15.0), "chegou e acenou")
+	conferir(n.global_position.distance_to(depois) < 0.7, "no ponto escolhido (a %.2f m)" % n.global_position.distance_to(depois))
+	Veiculos.remover(v)
+	alvo.queue_free()
+	await _acabou()
+
+
 func teste_quem_esta_perto() -> void:
 	var p := await _calcada()
 	var longe := _pedestre(p + Vector3(9, 0, 0))

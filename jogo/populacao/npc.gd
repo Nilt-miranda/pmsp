@@ -63,6 +63,7 @@ var _t_chamar := 0.0
 var _fala_chamar := ""
 var _t_gritar := 0.0
 var _na_beira := false
+var _beira := Vector3.INF ## onde vai ficar para chamar
 var _t_beira := 0.0
 # Confusão que está vendo
 var _foco := Vector3.INF
@@ -149,6 +150,7 @@ func chamar(quem: Node3D, fala: String, segundos: float) -> void:
 	_t_chamar = segundos
 	_t_gritar = 0.0
 	_na_beira = false
+	_beira = Vector3.INF
 	_t_beira = 6.0
 	_pose = "chamar"
 	_olhar = quem.global_position
@@ -603,10 +605,15 @@ func _pensar_chamado(passou: float) -> void:
 		return
 	# Chama da beira da calçada, onde árvore e poste não escondem; nunca do asfalto.
 	if not _na_beira and global_position.y > -250.0:
-		var beira := Populacao.beira_da_calcada(global_position)
-		if beira.distance_to(global_position) > 0.6 and _t_beira > 0.0:
+		if _beira == Vector3.INF:
+			var trajeto := Populacao.beira_para_chamar(global_position, _chamado)
+			_beira = trajeto[-1]
+			if _beira.distance_to(global_position) > 0.3:
+				_tracar(trajeto[0], false)
+				return
+		if (_beira - global_position).slide(Vector3.UP).length() > 0.3 and _t_beira > 0.0:
 			_t_beira -= passou
-			_tracar(beira, false)
+			_tracar(_beira, false)
 			return
 		_na_beira = true
 	_pose = "chamar"
@@ -637,7 +644,8 @@ func _dar_passagem(passou: float) -> bool:
 		_t_pressa = 1.0
 		return false
 	_sair_para = fora
-	_na_beira = false # empurrado por um carro, volta para a beira depois
+	_na_beira = false # empurrado por um carro, escolhe outro ponto da beira depois
+	_beira = Vector3.INF
 	_t_beira = 6.0
 	_t_sair = 2.0
 	_cedeu_para = carro
