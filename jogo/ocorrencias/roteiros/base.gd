@@ -218,9 +218,9 @@ func pessoa(id: String, o_papel: String, onde: Vector3, dados := {}) -> Dictiona
 
 ## Quem já trabalha ou joga ali (ficha.funcao) entra na história em vez de aparecer um segundo igual.
 func _do_lugar(funcao: String, onde: Vector3) -> Node3D:
-	if funcao == "" or not Populacao.has_method("no_lugar"):
+	if funcao == "":
 		return null
-	for n: Node3D in Populacao.call("no_lugar", d.lugar):
+	for n: Node3D in Populacao.no_lugar(d.lugar):
 		if n.ficha.get("funcao", "") == funcao and n.dono != "ocorrencia" and n.global_position.distance_to(onde) < 40.0 \
 				and not n.estado in ["caido", "morto", "fugindo", "agredindo"]:
 			return n

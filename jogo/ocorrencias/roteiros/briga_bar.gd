@@ -1,15 +1,33 @@
 extends "base.gd"
-## Briga de bar: dois amigos exaltados, uma garrafada, ou só as cadeiras derrubadas.
+## Briga de bar: dois amigos exaltados, uma garrafada, ou só as cadeiras derrubadas. Na quadra, dois jogadores depois de uma falta:
+## o mesmo caminho dos amigos, com outra conversa.
 
-const VARIACOES := {"amigos": 3.0, "garrafada": 3.0, "acabou": 1.5}
+const VARIACOES := {"amigos": 3.0, "garrafada": 3.0, "acabou": 1.5, "quadra": 2.0}
+const LUGARES := {"quadra": ["quadra"]}
+const NATUREZAS := {"quadra": "briga na quadra"}
 const DESPACHOS := {
 	"amigos": "Dois homens discutindo em frente ao bar, um empurrou o outro. Sem informação de arma.",
 	"garrafada": "Briga em bar com uma pessoa ferida. Solicitante fala em garrafa quebrada.",
+	"quadra": "Quadra da Vila. Dois jogadores se empurrando depois de uma falta. Sem informação de arma.",
 	"acabou": "Briga generalizada no bar, pelo menos cinco pessoas, segundo o solicitante.",
 }
+const FALAS := {
+	"amigos": {"viu": "O de xadrez empurrou primeiro. Ou foi o outro? São amigos. Toda sexta é isso, sábado estão abraçados.",
+		"a": "Emprestei cinquenta para o gás. Vim cobrar e ele riu. Aí perdi a cabeça.",
+		"b": "Eu paguei vinte já! E ele que me empurrou primeiro. Quer dizer... eu puxei a camisa dele.",
+		"sim": "Vou embora. Amanhã a gente conversa sem cerveja.", "nao": "Saio daqui só depois que ele pedir desculpa.",
+		"fim": "Os dois foram separados, ouvidos e foram embora cada um para um lado."},
+	"quadra": {"viu": "Foi uma falta feia, aí veio o empurrão. Um empurrou, o outro devolveu. Ninguém bateu em ninguém.",
+		"a": "Levei uma entrada no tornozelo e perdi a cabeça. Empurrei, sim. Não devia.",
+		"b": "Cheguei atrasado na bola, foi sem querer. Aí veio o empurrão e eu devolvi.",
+		"sim": "Tá certo. Peço desculpa. É só um jogo.", "nao": "Só se pedir desculpa primeiro.",
+		"fim": "Os dois jogadores foram separados, ouvidos e pediram desculpa. O jogo continuou."}}
 
 
 func montar() -> void:
+	if variacao() == "quadra":
+		_montar_quadra()
+		return
 	pessoa("atendente", "comerciante", ponto(-7.0), {"rotulo": "comerciante da rua" if d.get("origem", "") == "flagrante" else "atendente do bar", "bo": ["Testemunha"],
 		"fala": "Ainda bem. Eu já estava com o telefone na mão."})
 	match variacao():
@@ -31,6 +49,21 @@ func montar() -> void:
 					"rotulo": "homem exaltado", "fala": "Ele que começou! Mexeu com a minha irmã!"})
 
 
+func _montar_quadra() -> void:
+	pessoa("atendente", "testemunha", no_lugar("portao", Vector3(1.5, 0, 0)), {"funcao": "plateia", "rotulo": "quem estava assistindo", "bo": ["Testemunha"],
+		"fala": "Ainda bem que vieram. Estava ficando feio."})
+	pessoa("a", "civil", no_lugar("centro", Vector3(-0.8, 0, 3.0)), {"funcao": "jogador", "genero": "m", "rotulo": "quem levou a falta",
+		"temperamento": "nervoso", "bo": ["Parte envolvida", "Autor"], "animar": "discutir", "fala": "Isso não é falta, é agressão!"})
+	pessoa("b", "civil", no_lugar("centro", Vector3(0.8, 0, 3.0)), {"funcao": "jogador", "genero": "m", "rotulo": "quem fez a falta",
+		"temperamento": "calmo", "bo": ["Parte envolvida", "Vítima"], "animar": "discutir", "fala": "Foi na bola! Na bola!"})
+	# Quem já estava jogando vem de onde estiver.
+	if onde_esta("a").distance_to(onde_esta("b")) > 2.5:
+		andar_ate("b", onde_esta("a") + Vector3(1.4, 0, 0))
+	nota.recusas = 0
+	if atraso == 2:
+		nota.lesao = true
+
+
 func comecar_flagrante() -> void:
 	super()
 	animar("a", "discutir")
@@ -48,8 +81,8 @@ func ao_chegar() -> void:
 		objetivo("Os dois já se separaram. Ouça cada um.", ponto(0.0))
 		return
 	match variacao():
-		"amigos":
-			objetivo("Separe os dois e ouça cada um.", ponto(0.0))
+		"amigos", "quadra":
+			objetivo("Separe os dois e ouça cada um.", onde_esta("a"))
 		"garrafada":
 			objetivo("Há um ferido. Cuide dele e descubra quem fez.", ponto(-3.0))
 		"acabou":
@@ -57,11 +90,11 @@ func ao_chegar() -> void:
 
 
 func minuto(desde: int) -> void:
-	if variacao() == "amigos" and desde > 12 and not nota.has("separados") and not nota.has("lesao"):
+	if variacao() in ["amigos", "quadra"] and desde > 12 and not nota.has("separados") and not nota.has("lesao"):
 		nota.lesao = true
 		marcar("tecnica", -15, "Demorou a separar os dois e um soco saiu")
 		falar("b", "Ai! Você me deu um soco! Vocês viram isso?")
-		objetivo("Saiu um soco. Separe os dois agora e veja o machucado.", ponto(0.0))
+		objetivo("Saiu um soco. Separe os dois agora e veja o machucado.", onde_esta("a"))
 	elif variacao() == "garrafada" and desde == 15 and existe("agressor") and atores.agressor.situacao == "normal" \
 			and not nota.has("contido"):
 		fugir("agressor")
@@ -69,7 +102,7 @@ func minuto(desde: int) -> void:
 
 func opcoes(quem: String) -> Array:
 	match variacao():
-		"amigos":
+		"amigos", "quadra":
 			return _op_amigos(quem)
 		"garrafada":
 			return _op_garrafada(quem)
@@ -84,15 +117,16 @@ func _op_amigos(quem: String) -> Array:
 	var sep: bool = nota.has("separados")
 	if quem == "atendente":
 		return [op(quem, "viu", "Perguntar quem começou")]
+	var quadra := variacao() == "quadra"
 	var ouvidos := feito("a", "ouvir") and feito("b", "ouvir")
 	return [op(quem, "separar", "Ficar entre os dois e levar um para cada lado", not sep),
 		risco(op(quem, "gritar", "Gritar para pararem", not sep), "pode esquentar ainda mais a briga."),
-		op(quem, "ouvir", "Ouvir a versão dele", sep),
-		op(quem, "acordo", "Propor que vá para casa", sep and ouvidos and not nota.has("acordo_" + quem), "", true),
+		op(quem, "ouvir", "Ouvir a versão %s" % ("dela" if atores[quem].ficha.genero == "f" else "dele"), sep),
+		op(quem, "acordo", "Propor um pedido de desculpa e o fim da briga" if quadra else "Propor que vá para casa", sep and ouvidos and not nota.has("acordo_" + quem), "", true),
 		op(quem, "socorro", "Olhar o machucado e chamar o SAMU", nota.has("lesao") and quem == "b" and not nota.has("samu")),
 		op(quem, "termo", "Levar os dois ao distrito", sep and (nota.has("lesao") or nota.recusas > 1),
 			"Para quando não há acordo ou alguém saiu machucado."),
-		risco(op(quem, "fim", "Ver os dois irem embora e encerrar", nota.has("acordo_a") and nota.has("acordo_b")),
+		risco(op(quem, "fim", "Ver os dois se acertarem e encerrar" if quadra else "Ver os dois irem embora e encerrar", nota.has("acordo_a") and nota.has("acordo_b")),
 			"há um machucado sem socorro.", nota.has("lesao") and not nota.has("samu"))]
 
 
@@ -124,7 +158,7 @@ func motivo_abordagem(quem: String) -> Dictionary:
 
 func escolheu(quem: String, o: String) -> void:
 	match variacao():
-		"amigos":
+		"amigos", "quadra":
 			_amigos(quem, o)
 		"garrafada":
 			await _garrafada(quem, o)
@@ -133,9 +167,10 @@ func escolheu(quem: String, o: String) -> void:
 
 
 func _amigos(quem: String, o: String) -> void:
+	var f: Dictionary = FALAS[variacao()]
 	match o:
 		"viu":
-			falar(quem, "O de xadrez empurrou primeiro. Ou foi o outro? São amigos. Toda sexta é isso, sábado estão abraçados.")
+			falar(quem, f.viu)
 			marcar("tecnica", 6, "Procurou testemunha isenta")
 		"separar", "gritar":
 			if o == "gritar" and not convence(quem, 55.0):
@@ -146,21 +181,20 @@ func _amigos(quem: String, o: String) -> void:
 			marcar("tecnica", 14 if o == "separar" else 6, "Separou as partes antes de ouvir")
 			animar("a", "parado")
 			animar("b", "parado")
-			andar_ate("b", ponto(8.0))
+			andar_ate("b", no_lugar("gol_b", Vector3(-4, 0, 0)) if variacao() == "quadra" else ponto(8.0))
 			falar(quem, "Tá, tá bom. Parei.")
-			objetivo("Ouça um de cada vez e proponha uma saída.", ponto(0.0))
+			objetivo("Ouça um de cada vez e proponha uma saída.", onde_esta("a"))
 		"ouvir":
-			falar(quem, "Emprestei cinquenta para o gás. Vim cobrar e ele riu. Aí perdi a cabeça." if quem == "a"
-				else "Eu paguei vinte já! E ele que me empurrou primeiro. Quer dizer... eu puxei a camisa dele.")
+			falar(quem, f[quem])
 			if feito("a", "ouvir") and feito("b", "ouvir"):
 				marcar("comunicacao", 14, "Ouviu os dois lados")
 		"acordo":
 			if convence(quem, 78.0 - (12.0 if nota.has("lesao") else 0.0)):
 				nota["acordo_" + quem] = true
-				falar(quem, "Vou embora. Amanhã a gente conversa sem cerveja.")
+				falar(quem, f.sim)
 			else:
 				nota.recusas += 1
-				falar(quem, "Saio daqui só depois que ele pedir desculpa.")
+				falar(quem, f.nao)
 		"socorro":
 			socorrer(quem)
 		"termo":
@@ -171,7 +205,7 @@ func _amigos(quem: String, o: String) -> void:
 		"fim":
 			if nota.has("lesao") and not nota.has("samu"):
 				marcar("tecnica", -12, "Deixou um ferido sem oferecer socorro")
-			concluir(80 if nota.has("lesao") else 95, "Os dois foram separados, ouvidos e foram embora cada um para um lado.", "acordo",
+			concluir(80 if nota.has("lesao") else 95, f.fim, "acordo",
 				_extra_amigos())
 
 

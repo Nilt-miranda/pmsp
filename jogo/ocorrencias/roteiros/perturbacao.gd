@@ -1,27 +1,43 @@
 extends "base.gd"
-## Perturbação de sossego: festa em casa, paredão na calçada, ou silêncio quando a viatura chega.
+## Perturbação de sossego: festa em casa, paredão na calçada, som alto na quadra, ou silêncio quando a viatura chega.
+## O cliente exaltado da farmácia tem roteiro próprio.
 
-const VARIACOES := {"festa": 4.0, "paredao": 3.0, "nada": 1.5}
+const VARIACOES := {"festa": 4.0, "paredao": 3.0, "nada": 1.5, "quadra": 2.5, "farmacia": 3.0}
+const LUGARES := {"quadra": ["quadra"], "farmacia": ["farmacia"]}
+const ARQUIVOS := {"farmacia": "exaltado_farmacia"}
+const NATUREZAS := {"farmacia": "cliente exaltado na farmácia"}
 const DESPACHOS := {
 	"festa": "Vizinho reclama de som alto em festa numa residência. Diz que já pediu para baixar.",
 	"paredao": "Carro com som alto na calçada. Solicitante diz que ninguém dorme na rua.",
 	"nada": "Som alto vindo de uma casa, solicitante não quis se identificar.",
+	"quadra": "Quadra da Vila. Caixa de som muito alta durante o jogo. Uma moradora pede que baixem.",
+	"farmacia": "Farmácia Boa Hora. Cliente gritando no balcão porque o remédio acabou. Ninguém foi agredido.",
 }
+## Por variação: quem é o responsável, o que ele diz, como resiste, e a queixa da vizinha.
+const FALAS := {
+	"festa": {"rotulo": "dono da festa", "fala": "Opa. Que foi? É aniversário da minha filha.",
+		"nao": "Ih, isso é coisa daquela vizinha. Estou na minha festa.",
+		"queixa": "Está assim desde as duas da tarde. Todo santo fim de semana é isso! Minha mãe tem oitenta e nove anos e não dorme."},
+	"paredao": {"rotulo": "dono do carro", "fala": "Opa, chefia. Só um sonzinho com os amigos.", "nao": "A rua é pública, ué.",
+		"queixa": "Está assim desde as duas da tarde. Todo santo fim de semana é isso! Minha mãe tem oitenta e nove anos e não dorme."},
+	"quadra": {"rotulo": "quem organiza o jogo", "fala": "Opa. É só o nosso jogo, com um som para animar.", "nao": "A quadra é pública, ué.",
+		"queixa": "O jogo não me incomoda, é bom ver a quadra cheia. O problema é a caixa de som virada para a minha janela."}}
 
 
 func montar() -> void:
 	if variacao() == "nada":
 		coisa("portao", "Escutar no portão", ponto(0.0))
 		return
-	var festa := variacao() == "festa"
+	var f: Dictionary = FALAS[variacao()]
+	var quadra := variacao() == "quadra"
 	pessoa("vizinha", "testemunha", ponto(2.0 if atraso == 2 else 15.0), {"genero": "f", "rotulo": "solicitante", "idade": 63,
 		"temperamento": "nervoso", "bo": ["Solicitante"],
 		"fala": "Até que enfim! Fui eu que chamei. Olha a altura desse som!"})
-	pessoa("responsavel", "civil", ponto(0.0), {"genero": "m", "rotulo": "dono da festa" if festa else "dono do carro",
-		"temperamento": "folgado" if rng.randf() < 0.5 else "calmo", "embriaguez": 0.2 if festa else 0.5,
+	pessoa("responsavel", "civil", no_lugar("portao") if quadra else ponto(0.0), {"funcao": "jogador" if quadra else "", "genero": "m", "rotulo": f.rotulo,
+		"temperamento": "folgado" if rng.randf() < 0.5 else "calmo", "embriaguez": {"festa": 0.2, "paredao": 0.5}.get(variacao(), 0.0),
 		"bo": ["Autor", "Parte envolvida"], "animar": "conversar",
-		"fala": "Opa. Que foi? É aniversário da minha filha." if festa else "Opa, chefia. Só um sonzinho com os amigos."})
-	if not festa:
+		"fala": f.fala})
+	if variacao() == "paredao":
 		carro("hatch", vaga(-2.0), Veiculos.nova_ficha("hatch"))
 		pessoa("amiga", "civil", ponto(-4.0), {"genero": "f", "rotulo": "amiga dele", "idade": 27,
 			"fala": "Eu vim de ônibus. Não bebo, tomo remédio."})
@@ -36,9 +52,9 @@ func ao_chegar() -> void:
 		animar("vizinha", "discutir")
 		animar("responsavel", "discutir")
 		falar("vizinha", "Eu esperei uma vida por vocês! Vim resolver eu mesma!")
-		objetivo("A vizinha e o dono do som estão batendo boca. Separe os dois.", ponto(0.0))
+		objetivo("A vizinha e o responsável pelo som estão batendo boca. Separe os dois.", onde_esta("responsavel"))
 	else:
-		objetivo("Fale com quem reclamou e com o dono do som.", ponto(0.0))
+		objetivo("Fale com quem reclamou e com o responsável pelo som.", onde_esta("vizinha"))
 
 
 func opcoes(quem: String) -> Array:
@@ -64,6 +80,7 @@ func opcoes(quem: String) -> Array:
 				risco(op(quem, "ordem", "\"Desliga agora ou vai preso\"", livre), "ameaça logo de cara costuma irritar e tira pontos."),
 				op(quem, "termo", "Registrar termo e recolher o equipamento", livre and nota.recusas > 1,
 					"Para quando a conversa não resolveu."),
+				op(quem, "horario", "Combinar um horário para desligar o som", variacao() == "quadra" and nota.get("baixou", false)),
 				op(quem, "dirigir", "Perguntar quem vai levar o carro", variacao() == "paredao" and nota.get("baixou", false)),
 				risco(op(quem, "encerrar", "Conferir da calçada e encerrar", nota.get("baixou", false),
 					"" if feito("vizinha", "ouvir") else "Quem chamou ainda não foi ouvida."),
@@ -102,9 +119,9 @@ func escolheu(quem: String, o: String) -> void:
 			andar_ate("vizinha", ponto(9.0))
 			falar("vizinha", "Tá bom, tá bom. Eu espero ali.")
 			falar("responsavel", "Ela já chegou gritando, chefe. Eu ia baixar.")
-			objetivo("Ouça cada um em separado.", ponto(0.0))
+			objetivo("Ouça cada um em separado.", onde_esta("responsavel"))
 		"vizinha:ouvir":
-			falar(quem, "Está assim desde as duas da tarde. Todo santo fim de semana é isso! Minha mãe tem oitenta e nove anos e não dorme.")
+			falar(quem, FALAS[variacao()].queixa)
 			marcar("comunicacao", 8, "Ouviu a solicitante")
 		"vizinha:antes":
 			falar(quem, "Bom... chamar, chamar, é a primeira vez. Da outra vez era a casa do lado. Mas hoje passou do limite.")
@@ -115,7 +132,7 @@ func escolheu(quem: String, o: String) -> void:
 		"responsavel:calma":
 			marcar("comunicacao", 12, "Pediu com respeito e explicou o motivo")
 			_resposta(convence(quem, 66.0), "Puxa, não sabia que estava incomodando. Vou baixar já.",
-				"Ih, isso é coisa daquela vizinha. Estou na minha festa." if variacao() == "festa" else "A rua é pública, ué.")
+				FALAS[variacao()].nao)
 		"responsavel:lei":
 			marcar("comunicacao", 6, "Explicou a lei sem ameaçar")
 			_resposta(convence(quem, 88.0), "Tá certo. Não quero problema. Pronto, desliguei.", "Quero ver onde está escrito isso.")
@@ -127,6 +144,9 @@ func escolheu(quem: String, o: String) -> void:
 			concluir(78, "Responsável recusou os pedidos. Termo assinado e equipamento de som recolhido.", "termo",
 				{"alternativas": ["desobediência", "ameaça"],
 				"exagero": "Responsável agrediu a equipe verbalmente e resistiu à ação."})
+		"responsavel:horario":
+			falar(quem, "Às nove a gente desliga a caixa e joga sem som. Pode avisar a vizinha.")
+			marcar("comunicacao", 10, "Combinou um horário com quem usa a quadra")
 		"responsavel:dirigir":
 			falar(quem, "Eu mesmo levo, moro ali na esquina... é, bebi umas quatro. Melhor não, né?")
 			marcar("tecnica", 12, "Pensou em quem ia dirigir depois")
@@ -141,7 +161,7 @@ func _resposta(aceitou: bool, sim: String, nao: String) -> void:
 	falar("responsavel", sim if aceitou else nao)
 	if aceitou:
 		nota.baixou = true
-		objetivo("O som baixou. Confira e encerre.", ponto(0.0))
+		objetivo("O som baixou. Confira e encerre.", onde_esta("responsavel"))
 	else:
 		nota.recusas += 1
 
