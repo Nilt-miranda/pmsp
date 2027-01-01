@@ -60,13 +60,23 @@ func _camera_ate_o_dp() -> bool:
 	return true
 
 
+## O autor pode escapar da equipe: também é do jogo, e o flagrante é tentado de novo.
 func teste_flagrante_ate_o_dp() -> void:
+	for vez in 3:
+		if await _flagrante_ate_o_dp():
+			return
+		print("       flagrante: o autor escapou na tentativa %d" % (vez + 1))
+	erros.append("flagrante: o autor escapou três vezes seguidas")
+
+
+## Devolve false só quando o autor escapou; a ocorrência sem preso também é levada até o BO.
+func _flagrante_ate_o_dp() -> bool:
 	if not await _patrulha():
-		return
+		return true
 	conferir(await _ver_o_crime(), "o jogador vê acontecer")
 	conferir(await ate(func(): return not Ocorrencias.ativa.is_empty(), 20.0), "comunicou e assumiu")
 	if Ocorrencias.ativa.is_empty():
-		return
+		return true
 	igual(Ocorrencias.ativa.dados.origem, "flagrante", "origem")
 	conferir(await ate(func(): return _vtr.parado() or _vtr.global_position.distance_to(Ocorrencias.ativa.pos) < 20.0, 60.0), "o colega chega junto")
 	await _descer()
@@ -75,14 +85,15 @@ func teste_flagrante_ate_o_dp() -> void:
 		_ir(autor.no.global_position + Vector3(3, 0, 0))
 	conferir(await ate(func(): return Ocorrencias.ativa.get("estado", "") == "no_local", 5.0), "no local")
 	if not await _jogar_cena("flagrante"):
-		return
-	conferir(Ocorrencias.conducao != null, "flagrante com prisão: %s" % [" ".join(_trilha.slice(-16))])
-	if Ocorrencias.conducao != null:
+		return true
+	var preso: bool = Ocorrencias.conducao != null
+	if preso:
 		await _levar_ao_dp("flagrante")
 	else:
 		await _terminar("flagrante")
 	print("       flagrante: nota %s" % _ultimo.get("r", {}).get("nota"))
 	await _sem_sobra("flagrante")
+	return preso
 
 
 ## Roubo montado adiante da viatura, até o jogador ver. A cena que a viatura deixou para trás sem ver (mais de 176 m) é

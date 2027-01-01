@@ -2,6 +2,10 @@ extends "res://testes/abordagem_comum.gd"
 ## Trezentas abordagens com menus sorteados, em partes: cada uma cabe com folga no tempo de um teste.
 
 
+## Luta é rara (3 a 5 em 75): vale ter acontecido em alguma das partes.
+static var _lutas := 0
+
+
 ## Centenas de abordagens completas, com menus sorteados: nada pode prender o jogo.
 func _sortear(de: int, ate_i: int) -> void:
 	_montar().queue_free()
@@ -42,7 +46,8 @@ func _sortear(de: int, ate_i: int) -> void:
 				alvo.motorista.queue_free()
 			alvo.queue_free()
 	print("  desfechos: %s em %.0f s" % [conta, (Time.get_ticks_msec() - inicio) / 1000.0])
-	for d in ["liberado", "detido", "autuado", "fugiu", "luta"]:
+	_lutas += conta.get("luta", 0)
+	for d in ["liberado", "detido", "autuado", "fugiu"]:
 		conferir(conta.get(d, 0) > 0, "nunca aconteceu: " + d)
 	igual(_sinais.ini, _sinais.fim, "sinais em par")
 
@@ -61,3 +66,4 @@ func teste_sorteadas_151_a_225() -> void:
 
 func teste_sorteadas_226_a_300() -> void:
 	await _sortear(225, 300)
+	conferir(_lutas > 0, "nunca aconteceu: luta")

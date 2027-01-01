@@ -93,10 +93,14 @@ func _levar_ao_dp(quem: String) -> void:
 	igual(preso.estado, "viatura", quem + ": detido no compartimento")
 	_embarcar()
 	var dp := Dados.vetor(Dados.lugar("delegacia").porta)
-	conferir(await ate(func(): return _vtr.velocidade_kmh() > 8.0, 40.0), quem + ": o colega sai para o DP (rumo %s)" % Quartel.patrulha.rumo)
+	Relogio.correndo = true # a cada minuto o colega confere se ficou parado à toa
+	if not await ate(func(): return _vtr.velocidade_kmh() > 8.0, 12.0):
+		print("       %s: demorou a sair%s" % [quem, _por_que_nao_sai()])
+	conferir(await ate(func(): return _vtr.velocidade_kmh() > 8.0, 40.0), quem + ": o colega sai para o DP" + _por_que_nao_sai())
 	conferir(Dados.vetor(Quartel.patrulha.rumo.get("pos", [0, 0, 0])).distance_to(dp) < 3.0, quem + ": rumo é a delegacia")
 	conferir(await ate(func(): return _vtr.global_position.distance_to(dp) < 50.0 and _vtr.parado(), 150.0),
-		quem + ": a viatura chega ao DP, está a %.0f m" % _vtr.global_position.distance_to(dp))
+		quem + ": a viatura chega ao DP, está a %.0f m%s" % [_vtr.global_position.distance_to(dp), _por_que_nao_sai()])
+	Relogio.correndo = false
 	await _descer()
 	Mundo.entrar_interior("delegacia")
 	await quadros(5)
@@ -123,3 +127,16 @@ func _sem_sobra(quem: String) -> void:
 	conferir(Jogo.controle_livre(), quem + ": controle livre, travas %s" % [Jogo._travas.keys()])
 	conferir(not _vtr.sirene, quem + ": sem sirene")
 	igual(Ocorrencias.rua.atual(), {}, quem + ": nada em curso")
+
+
+## Para a mensagem de falha: tudo o que o colega confere antes de sair.
+func _por_que_nao_sai() -> String:
+	var p: Node = Quartel.patrulha
+	var o: Dictionary = _vtr.ia._obstaculo(_vtr.ia._lateral, 25.0) if _vtr.ia and _vtr.ia.modo != "" else {}
+	return " (viatura %s a %.0f km/h, dano %.0f, na frente %s, rumo %s, fase %s, detidos %s, volante %s, embarcando %s, ia '%s', operação '%s', equipe %s)" % [_vtr.global_position.round(), _vtr.velocidade_kmh(), _vtr.dano,
+		"nada" if o.is_empty() else "%s em %s a %.1f m" % [o.no.name, o.no.global_position.round(), o.folga], p.rumo, p._fase(),
+		Ocorrencias.ativa.get("dados", {}).get("detidos", []).map(func(d: Dictionary) -> String: return "%s %s" % [d.id, d.estado]),
+		_vtr.motorista.ficha.get("nome", "?") if _vtr.motorista else "vazio", p._embarcando, _vtr.ia.modo if _vtr.ia else "", Operacoes.atual,
+		Quartel.equipe.map(func(m: Dictionary) -> String:
+			var n: Variant = p.corpos.get(m.id)
+			return "%s:%s%s" % [m.funcao, n.estado if is_instance_valid(n) else "sem corpo", " dentro" if is_instance_valid(n) and n.veiculo == _vtr else ""])]
