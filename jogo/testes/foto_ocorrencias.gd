@@ -1,10 +1,11 @@
 extends Node
 ## foto ... partida=1 codigo=res://testes/foto_ocorrencias.gd tipo=furto_comercio variacao=contido tela=cena|conversa|bo|devolvido|nota|talao
+## Posto, estacionamento, quadra e farmácia: pos= e olhar= escolhem a câmera. de=x,z: onde fica o jogador.
 ## conversa: quem=<id do ator> feitos=<ator:opção,...> ; bo e devolvido: rolar=1 mostra o fim da folha
 
 
 func preparar(_raiz: Node) -> void:
-	var a := {"tipo": "perturbacao", "variacao": "", "tela": "cena", "quem": "", "feitos": "", "rolar": ""}
+	var a := {"tipo": "perturbacao", "variacao": "", "tela": "cena", "quem": "", "feitos": "", "rolar": "", "de": ""}
 	for s in OS.get_cmdline_user_args():
 		if s.contains("="):
 			a[s.get_slice("=", 0)] = s.substr(s.find("=") + 1)
@@ -16,9 +17,11 @@ func preparar(_raiz: Node) -> void:
 	Jogo.jogador.vestir(true)
 	Relogio.correndo = false
 	var pos: Vector3 = Mundo.calcada_perto(Vector3(-60, 0, -60))
-	Ocorrencias.criar(a.tipo, pos, a.variacao)
+	pos = Ocorrencias.criar(a.tipo, pos, a.variacao).pos # casos de lugar certo acontecem lá
 	await _quadros(4)
 	Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, Mundo.calcada_perto(pos + Vector3(3, 0, 3)) + Vector3.UP * 0.1))
+	if a.de != "":
+		Jogo.jogador.teleportar(Transform3D(Basis.IDENTITY, Vector3(float(a.de.get_slice(",", 0)), 0.3, float(a.de.get_slice(",", 1)))))
 	await _quadros(90)
 	if a.tela == "cena":
 		_camera()

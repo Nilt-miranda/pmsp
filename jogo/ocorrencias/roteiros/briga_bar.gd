@@ -8,8 +8,8 @@ const NATUREZAS := {"quadra": "briga na quadra"}
 const DESPACHOS := {
 	"amigos": "Dois homens discutindo em frente ao bar, um empurrou o outro. Sem informação de arma.",
 	"garrafada": "Briga em bar com uma pessoa ferida. Solicitante fala em garrafa quebrada.",
-	"quadra": "Quadra da Vila. Dois jogadores se empurrando depois de uma falta. Sem informação de arma.",
 	"acabou": "Briga generalizada no bar, pelo menos cinco pessoas, segundo o solicitante.",
+	"quadra": "Quadra da Vila. Dois jogadores se empurrando depois de uma falta. Sem informação de arma.",
 }
 const FALAS := {
 	"amigos": {"viu": "O de xadrez empurrou primeiro. Ou foi o outro? São amigos. Toda sexta é isso, sábado estão abraçados.",

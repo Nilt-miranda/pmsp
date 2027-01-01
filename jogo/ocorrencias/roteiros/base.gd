@@ -713,8 +713,12 @@ func deter(quem: String) -> void:
 		return
 	var a: Dictionary = atores[quem]
 	a.situacao = "detido"
-	if valido(a.no) and not a.no.algemado:
-		a.no.algemar()
+	if valido(a.no):
+		if not a.no.algemado:
+			a.no.algemar()
+		# Vem junto enquanto o policial volta à vítima: preso longe dali, ficaria para trás e se perderia.
+		if Jogo.jogador:
+			a.no.seguir(Jogo.jogador)
 	fatos_forca("algemas")
 	d.detidos.append({"id": quem, "nome": a.nome, "ficha": a.ficha, "estado": "comigo"})
 	a.alca.ativo = false
