@@ -200,7 +200,8 @@ func teste_ritmo() -> void:
 	r.comecou.disconnect(anotar)
 	r.encerrar("cancelado")
 	print("       em 1100 min: ", inicios.map(func(x: Array) -> String: return "%s+%d" % [x[1], x[0] - inicios[0][0]]))
-	conferir(inicios.size() >= 4 and inicios.size() <= 18, "%d acontecimentos" % inicios.size())
+	# Parado 18 h no mesmo lugar saem de 3 a 7, conforme o sorteio. O ritmo com a viatura rodando é do turno_vivo.
+	conferir(inicios.size() >= 2 and inicios.size() <= 18, "%d acontecimentos" % inicios.size())
 	for i in range(1, inicios.size()):
 		conferir(inicios[i][0] - inicios[i - 1][0] >= 55, "intervalo de %d min" % (inicios[i][0] - inicios[i - 1][0]))
 	_limpo("ritmo")
