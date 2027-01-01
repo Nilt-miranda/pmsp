@@ -43,6 +43,7 @@ var preparo := {}
 var afastado_ate := 0
 var sem_extra_ate := 0
 var ultimo_resumo := {}
+var entregou_na_reserva := false ## a próxima equipe comenta, uma vez
 ## Nó da viatura (ou moto) do turno; null fora dela.
 var viatura: Node3D:
 	get:
@@ -536,13 +537,14 @@ func novo_jogo() -> void:
 	afastado_ate = 0
 	sem_extra_ate = 0
 	ultimo_resumo = {}
+	entregou_na_reserva = false
 	_prox = {}
 
 
 func exportar() -> Dictionary:
 	return {"em_servico": em_servico, "turno_atual": turno_atual, "equipe": equipe, "preparo": preparo,
 		"afastado_ate": afastado_ate, "sem_extra_ate": sem_extra_ate, "escala": escala.exportar(),
-		"convivio": convivio.exportar(), "patrulha": patrulha.exportar()}.duplicate(true)
+		"convivio": convivio.exportar(), "entregou_na_reserva": entregou_na_reserva, "patrulha": patrulha.exportar()}.duplicate(true)
 
 
 func importar(d: Dictionary) -> void:
@@ -556,6 +558,7 @@ func importar(d: Dictionary) -> void:
 	preparo = d.preparo
 	afastado_ate = d.afastado_ate
 	sem_extra_ate = d.sem_extra_ate
+	entregou_na_reserva = d.get("entregou_na_reserva", false)
 	escala.importar(d.escala)
 	convivio.importar(d.convivio)
 	patrulha.importar(d.patrulha)
