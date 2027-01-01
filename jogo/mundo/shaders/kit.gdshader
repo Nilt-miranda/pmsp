@@ -3,6 +3,7 @@ shader_type spatial;
 // INSTANCE_CUSTOM.rgb = cor da parede deste prédio, .a = semente.
 // 0 cor própria | 1 parede pintada | 2 portão e esquadria | 3 vidro de janela | 4 tijolo à vista | 5 telha
 // 6 lâmpada de rua | 7 metal | 8 letreiro | 9 fio | 10 loja aberta | 11 concreto aparente
+// 12 luz forte na cor própria (cobertura do posto, refletor, cruz da farmácia)
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float noite = 0.0;
 uniform float janelas = 0.0;
@@ -103,6 +104,9 @@ void fragment() {
 	} else if (k == 11) {
 		cor = vec3(0.34, 0.325, 0.3) * (0.7 + 0.5 * r1.r) * (1.0 - 0.3 * r1.b);
 		asp = 0.95;
+	} else if (k == 12) {
+		asp = 0.35;
+		emite = cor * 4.0 * noite;
 	} else {
 		cor *= 0.86 + 0.22 * r1.r;
 	}

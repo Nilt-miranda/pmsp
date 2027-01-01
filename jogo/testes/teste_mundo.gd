@@ -299,3 +299,44 @@ func teste_entradas_de_carro_livres() -> void:
 			c.collision_mask = 1
 			var batidas: Array = Jogo.principal.get_world_3d().direct_space_state.intersect_shape(c)
 			conferir(batidas.is_empty(), "%s de %s livre: %s" % [n, id, batidas.map(func(b: Dictionary) -> String: return b.collider.name)])
+
+
+## Dentro dos lugares novos: piso no nível certo, vagas e pontos sem nada em cima, cerca que fecha e portão que passa.
+func teste_lugares_por_dentro() -> void:
+	await _rua()
+	var e: PhysicsDirectSpaceState3D = Jogo.principal.get_world_3d().direct_space_state
+	for id: String in Lugares.NOVOS:
+		conferir(not Jogo.principal.exterior.find_children("lugar_%s_*" % id, "MultiMeshInstance3D", true, false).is_empty(), "modelo de " + id)
+		var formas: Array[Array] = []
+		var corpo := CapsuleShape3D.new()
+		corpo.radius = 0.3
+		corpo.height = 1.7
+		var carro := BoxShape3D.new()
+		carro.size = Vector3(2.0, 1.5, 4.8)
+		var pontos: Dictionary = Mundo.pontos_do_lugar(id)
+		for n: String in pontos:
+			formas.append([n, corpo, Transform3D(Basis.IDENTITY, pontos[n] + Vector3.UP * 1.05)])
+			var r := _raio(pontos[n], 1.8)
+			conferir(not r.is_empty() and absf(r.position.y - pontos[n].y) < 0.04, "piso em %s de %s: %s" % [n, id, r.get("position", "nada")])
+		for v: Transform3D in Mundo.vagas_do_lugar(id):
+			formas.append(["vaga", carro, v.translated(Vector3.UP * 0.95)])
+		for f in formas:
+			var c := PhysicsShapeQueryParameters3D.new()
+			c.shape = f[1]
+			c.transform = f[2]
+			c.collision_mask = 1
+			conferir(e.intersect_shape(c).is_empty(), "%s de %s livre em %s" % [f[0], id, f[2].origin])
+	var centro: Vector3 = Mundo.pontos_do_lugar("quadra").centro
+	var fora := Vector3(centro.x, centro.y, 113.6)
+	var passa := func(a: Vector3, b: Vector3) -> bool: return e.intersect_ray(PhysicsRayQueryParameters3D.create(a + Vector3.UP, b + Vector3.UP, 1)).is_empty()
+	conferir(passa.call(fora, centro), "portão da quadra aberto")
+	for d: Vector3 in [Vector3(-6, 0, 0), Vector3(6, 0, 0)]:
+		conferir(not passa.call(fora + d, centro + d), "alambrado fecha a frente da quadra")
+	# A pé se entra pela passagem, não pela cerca.
+	for id: String in ["quadra", "estacionamento"]:
+		var alvo: Vector3 = Mundo.pontos_do_lugar(id).get("gol_a", Mundo.vagas_do_lugar("estacionamento")[0].origin)
+		for rota: PackedVector3Array in [Mundo.rota_a_pe(Vector3(-20, 0.15, -6), alvo), Mundo.rota_a_pe(alvo, Vector3(-20, 0.15, -6))]:
+			var presos := 0
+			for k in rota.size() - 1:
+				presos += int(not passa.call(rota[k], rota[k + 1]))
+			igual(presos, 0, "rota a pé de e para %s sem atravessar nada" % id)

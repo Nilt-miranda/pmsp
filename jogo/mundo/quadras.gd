@@ -50,6 +50,8 @@ func planejar() -> void:
 			var t := Planta.terreno(id)
 			var frente := Dados.vetor(l.frente)
 			kit.por("lugar_" + id, Vector3(t.get_center().x, Planta.ALTURA, porta.z), frente, Color(String(kit.medidas["lugar_" + id].cor)), 0.3)
+			if kit.medidas.has("lugar_%s_tela" % id):
+				kit.por("lugar_%s_tela" % id, Vector3(t.get_center().x, Planta.ALTURA, porta.z), frente)
 	kit.por("lugar_patio", Vector3(92, 0, -11), Vector3.BACK, Color(String(kit.medidas["lugar_patio"].cor)), 0.3)
 
 

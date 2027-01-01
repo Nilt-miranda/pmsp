@@ -3,7 +3,7 @@ Blender: X = direita de quem olha da rua, -Y = rua, Z = cima. Frente da peça em
 import bpy, math, random, json
 from mathutils import Vector
 
-OWN, PAREDE, PORTAO, VIDRO, TIJOLO, TELHA, LAMPADA, METAL, LETREIRO, FIO, LOJA, CONCRETO = range(12)
+OWN, PAREDE, PORTAO, VIDRO, TIJOLO, TELHA, LAMPADA, METAL, LETREIRO, FIO, LOJA, CONCRETO, ACESO = range(13)
 FONTE = "D:/pmsp/jogo/comum/fontes/Overpass.ttf"
 
 
@@ -341,8 +341,8 @@ class Peca:
             s.folhas.append((q[0], -q[1], h + .1, copa * k, copa * k * .72, n // 6))
         s.folhas.append((t[0], -t[1], z + alt * .9, copa * .62, copa * .42, n // 5))
 
-    def texto(s, txt, u, v, w, alt, cor=BRANCO, tipo=LETREIRO, prof=.05, peso=0.0):
-        """Letra em relevo (Overpass), centrada em u, com a base em v."""
+    def texto(s, txt, u, v, w, alt, cor=BRANCO, tipo=LETREIRO, prof=.05, peso=0.0, chapada=False):
+        """Letra em relevo (Overpass), centrada em u, com a base em v. chapada: só a face da frente, para letra miúda."""
         c = bpy.data.curves.new("t", "FONT"); c.body = txt; c.font = bpy.data.fonts.load(FONTE, check_existing=True)
         c.size = alt * 1.4; c.extrude = prof / 2; c.resolution_u = 2; c.align_x = "CENTER"; c.offset = peso
         o = bpy.data.objects.new("t", c); bpy.context.collection.objects.link(o)
@@ -350,7 +350,7 @@ class Peca:
         k = len(s.v)
         s.v += [s.p(u + q.co.x, w + prof / 2 + q.co.z, v + q.co.y) for q in me.vertices]
         for f in me.polygons:
-            if f.normal.z > -.9:
+            if f.normal.z > (.9 if chapada else -.9):
                 s.f.append(tuple(k + i for i in f.vertices)); s.info.append((hexa(cor), tipo, 0.0, False))
         av.to_mesh_clear(); bpy.data.objects.remove(o)
 

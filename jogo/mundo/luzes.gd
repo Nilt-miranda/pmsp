@@ -90,4 +90,4 @@ func _postes() -> void:
 		luz.position = l.pos
 		luz.light_color = l.cor
 		luz.omni_range = l.alcance
-		luz.light_energy = 15.0 * noite * smoothstep(LONGE, PERTO, perto[i][0])
+		luz.light_energy = 15.0 * float(l.get("forca", 1.0)) * noite * smoothstep(LONGE, PERTO, perto[i][0])

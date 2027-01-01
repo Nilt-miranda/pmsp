@@ -7,6 +7,12 @@ const Quadras := preload("res://mundo/quadras.gd")
 const Mobiliario := preload("res://mundo/mobiliario.gd")
 ## Esquinas fotografadas de perto: cruzamento [i, j] e canto [x, z]. Vistas "esquinas_dia" e "esquinas_noite".
 const ESQUINAS := [[1, 1, 1, 1], [2, 2, 1, -1], [2, 1, -1, 1], [4, 3, -1, 1], [3, 3, -1, -1], [0, 0, 1, 1]]
+## Lugares abertos da 0.4, da rua e de dentro. Vistas "novos_dia" e "novos_noite".
+const NOVOS := [[Vector3(-76, 1.9, 3), Vector3(-98, 3, -16)], [Vector3(-123, 1.9, -6), Vector3(-98, 2.6, -21)], [Vector3(-90, 1.75, -17), Vector3(-101, 1.9, -29)],
+	[Vector3(47, 1.9, -117), Vector3(60, 1.6, -138)], [Vector3(171, 2.0, 121), Vector3(186, 2, 100)], [Vector3(138, 1.9, 3), Vector3(148, 3, -11)]]
+## Os mesmos do alto e por dentro: "novos_alto".
+const NOVOS_ALTO := [[Vector3(-70, 22, 14), Vector3(-98, 0, -22)], [Vector3(40, 26, -98), Vector3(58, 0, -140)], [Vector3(160, 20, 128), Vector3(183, 0, 100)],
+	[Vector3(58, 1.75, -130), Vector3(50, 1.2, -150)], [Vector3(183, 1.75, 109), Vector3(170, 1.6, 98)], [Vector3(174, 1.75, 104), Vector3(184, 1.5, 91)]]
 const VISTAS := {
 	"dia": [[10, Vector3(-122, 1.9, 60), Vector3(-119, 1.8, 0)], [10, Vector3(-46, 1.9, -5), Vector3(-90, 3, -14)], [10, Vector3(30, 1.9, 3), Vector3(60, 4, -14)],
 		[10, Vector3(118, 1.9, -30), Vector3(122, 6, -90)], [15, Vector3(-60, 2.4, 110), Vector3(-60, 2.5, 70)], [15, Vector3(180, 2.2, 121), Vector3(180, 5, 160)]],
@@ -35,9 +41,19 @@ func preparar(_raiz: Node) -> void:
 	var vistas := VISTAS.duplicate()
 	for hora: int in [10, 21]:
 		vistas["esquinas_dia" if hora == 10 else "esquinas_noite"] = ESQUINAS.map(func(e: Array) -> Array: return _esquina(e, hora))
+	for par: Array in [["novos_dia", NOVOS, 10], ["novos_noite", NOVOS, 21], ["novos_alto", NOVOS_ALTO, 15]]:
+		vistas[par[0]] = par[1].map(func(v: Array) -> Array: return [par[2], v[0], v[1]])
 	if quais.has("placas"):
 		Mundo.sair_interior()
 		vistas["placas"] = _frente_e_verso()
+	if OS.get_cmdline_user_args().has("sem_novos=1"):
+		# A mesma vista sem os lugares da 0.4, para comparar o custo.
+		for id: String in ["posto", "estacionamento", "quadra", "farmacia"]:
+			Dados.mapa().lugares.erase(id)
+		for f in _raiz.get_children():
+			if f.scene_file_path == "res://mundo/exterior.tscn":
+				f.free()
+		add_child(load("res://mundo/exterior.tscn").instantiate())
 	for nome in quais:
 		var folha := Image.create_empty(960 * 2, 540 * 3, false, Image.FORMAT_RGB8)
 		for i in 6:

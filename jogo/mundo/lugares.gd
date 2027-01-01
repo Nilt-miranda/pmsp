@@ -24,6 +24,15 @@ const REBAIXOS := {
 	"11": [{"lugar": "posto", "lado": "S", "t": -87.0, "largura": 7.0, "fundo": false}, {"lugar": "posto", "lado": "O", "t": -21.2, "largura": 9.0, "fundo": false}],
 	"20": [{"lugar": "estacionamento", "lado": "S", "t": 58.0, "largura": 6.0, "fundo": false}]}
 
+## Luz da noite: [x, altura, z, alcance, força].
+const LUZES := {
+	"posto": [[-3.5, 4.6, -5.5, 17.0, 1.2], [3.5, 4.6, -5.5, 17.0, 1.2], [-3.5, 4.6, -14.8, 17.0, 1.2], [3.5, 4.6, -14.8, 17.0, 1.2]],
+	"estacionamento": [[-16.4, 5.5, -12.0, 24.0, 1.5], [16.4, 5.5, -12.0, 24.0, 1.5], [0.0, 5.5, -22.3, 24.0, 1.5]],
+	"quadra": [[-15.4, 7.8, -2.8, 26.0, 1.5], [15.4, 7.8, -2.8, 26.0, 1.5], [-15.4, 7.8, -20.4, 26.0, 1.5], [15.4, 7.8, -20.4, 26.0, 1.5]],
+	"farmacia": [[0.0, 3.1, 1.6, 9.0, 0.5]]}
+const MOITAS := {"posto": [[-12.0, -0.9], [-9.6, -0.9], [-7.2, -0.9], [-4.8, -0.9]]}
+## Terreno cercado: o único jeito de entrar a pé, [lado de dentro, lado de fora], em [x, z].
+const PASSAGENS := {"quadra": [[0.0, -1.6], [0.0, 1.4]], "estacionamento": [[0.0, -1.6], [0.0, 1.4]]}
 ## Metade da largura da calçada sem árvore, lixeira nem ponto de ônibus na frente.
 const FRENTE_LIMPA := {"posto": 15.0, "estacionamento": 8.0, "quadra": 5.0, "farmacia": 8.0}
 
@@ -56,4 +65,14 @@ static func pontos(id: String) -> Dictionary:
 		if p.size() > 2:
 			v.y = p[2]
 		saida[nome] = v
+	return saida
+
+
+## Passagem a pé do terreno cercado em que `pos` está: [dentro, fora], ou [] se não está em nenhum.
+static func passagem(pos: Vector3) -> Array[Vector3]:
+	var saida: Array[Vector3] = []
+	for id: String in PASSAGENS:
+		if Dados.mapa().lugares.has(id) and pos.y > -50.0 and Planta.terreno(id).has_point(Vector2(pos.x, pos.z)):
+			for p: Array in PASSAGENS[id]:
+				saida.append(base(id) * Vector3(p[0], 0.0, p[1]))
 	return saida

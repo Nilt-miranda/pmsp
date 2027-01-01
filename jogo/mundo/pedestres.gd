@@ -4,6 +4,7 @@ extends RefCounted
 
 const Planta := preload("res://mundo/planta.gd")
 const Comunidade := preload("res://mundo/comunidade.gd")
+const Lugares := preload("res://mundo/lugares.gd")
 
 var pontos := PackedVector3Array()
 var ligacoes: Array[PackedInt32Array] = []
@@ -120,6 +121,16 @@ func _faixa(a: int, b: int) -> void:
 
 
 func rota(de: Vector3, para: Vector3) -> PackedVector3Array:
-	var r := astar.get_point_path(astar.get_closest_point(de), astar.get_closest_point(para))
+	# Quadra e estacionamento são cercados: entra-se e sai-se pela passagem, não atravessando a cerca.
+	var saindo := Lugares.passagem(de)
+	var entrando := Lugares.passagem(para)
+	if not saindo.is_empty() and saindo == entrando:
+		return PackedVector3Array([para])
+	var r := PackedVector3Array(saindo)
+	var a: Vector3 = de if saindo.is_empty() else saindo[1]
+	var b: Vector3 = para if entrando.is_empty() else entrando[1]
+	r.append_array(astar.get_point_path(astar.get_closest_point(a), astar.get_closest_point(b)))
+	entrando.reverse()
+	r.append_array(PackedVector3Array(entrando))
 	r.append(para)
 	return r

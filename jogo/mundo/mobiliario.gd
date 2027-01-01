@@ -12,7 +12,7 @@ const PLACA_RUA := Vector2(0.96, 0.24)
 const PLACA_AFASTADA := 0.06 ## Do eixo do poste até a beira da chapa; as presilhas do modelo contam com isso.
 const PLACA_MEIA_ESPESSURA := 0.012
 
-## Bocas de luz: {pos, cor, alcance}. Quem acende perto do jogador é luzes.gd.
+## Bocas de luz: {pos, cor, alcance, forca (1 se faltar)}. Quem acende perto do jogador é luzes.gd.
 var lampadas: Array[Dictionary] = []
 ## Lentes de semáforo: {t: Transform3D, cruz: Vector2i, ns: bool, cor: "vermelho"|"amarelo"|"verde"}.
 var lentes: Array[Dictionary] = []
@@ -43,6 +43,7 @@ func planejar(quadras: Quadras) -> void:
 	_comunidade()
 	_bordas()
 	_letreiros_novos()
+	_lugares_novos()
 
 
 func _reservar() -> void:
@@ -301,6 +302,18 @@ func _letreiros_novos() -> void:
 	for l in _quadras.letreiros:
 		if l.origem == Quadras.Origem.NOVO:
 			_letreiro(l)
+
+
+## Luzes e moitas do posto, do estacionamento, da quadra e da farmácia. O modelo de cada um é posto por quadras.gd.
+func _lugares_novos() -> void:
+	for id: String in Lugares.NOVOS:
+		if not Dados.mapa().lugares.has(id):
+			continue
+		var base := Lugares.base(id)
+		for l: Array in Lugares.LUZES.get(id, []):
+			lampadas.append({"pos": base * Vector3(l[0], l[1], l[2]), "cor": Color("#E8F1FF"), "alcance": l[3], "forca": l[4]})
+		for m: Array in Lugares.MOITAS.get(id, []):
+			_kit.por("moita", base * Vector3(m[0], 0.25, m[1]), base.basis.z, Color.WHITE, -1.0, Vector3(0.8, 0.6, 0.5))
 
 
 # --------------------------------------------------------------- praça
