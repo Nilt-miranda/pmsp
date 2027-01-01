@@ -180,6 +180,23 @@ func teste_pedestre_abordado_volta_a_andar() -> void:
 
 
 ## Dois minutos de passeio: ninguém entra em parede nem pisa no asfalto fora da faixa.
+## Mastro em frente à delegacia, bem na faixa de quem anda à direita: desvia em qualquer recuo.
+func teste_passeio_desvia_de_haste() -> void:
+	await _rua()
+	var c: RefCounted = Populacao.calcadas()
+	var a: int = c.mais_perto(Vector3(162.9, 0.15, 9.6))
+	var b: int = c.mais_perto(Vector3(180.0, 0.15, 9.6))
+	for faixa in [0.2, 0.25, 0.3, 0.4, 0.55]:
+		for par in [[a, b], [b, a]]:
+			var n := _pessoa({}, c.pontos[par[0]])
+			n._faixa_lado = faixa
+			n.passear(par[0], par[1])
+			var lado: Vector3 = (c.pontos[par[1]] - c.pontos[par[0]]).normalized().cross(Vector3.UP)
+			var f: float = (n._rota[0] - c.pontos[par[1]]).dot(lado)
+			conferir(Populacao.passagem_livre(c.pontos[par[0]] + lado * f, n._rota[0]), "linha livre com recuo %.2f (ficou %.2f)" % [faixa, f])
+			n.free()
+
+
 func teste_passeio_respeita_parede_e_asfalto() -> void:
 	limite_segundos = 170.0
 	await iniciar_partida()

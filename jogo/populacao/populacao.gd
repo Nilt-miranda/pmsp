@@ -9,6 +9,7 @@ extends Node
 ##   levar_dano(qtd: float, tipo: String, autor: Node, parte := "tronco")
 ##   falar(texto: String, segundos := 3.0) ; animar(nome: String) ; ponto_mao() -> Node3D
 ##   chamar(alvo: Node3D, fala: String, segundos: float) ; parar_de_chamar() ; chamando() -> bool
+##   ir_por(pontos, correndo := false) ; correr_ate(pos, ritmo) ; gesto(nome, segundos) ; plantado: bool
 ##   sinais: chegou(), caiu(), rendeu(), escapou(), desistiu(), estado_mudou(novo)
 ## Papel na ficha: "civil","suspeito","vitima","testemunha","policial","comerciante".
 
@@ -17,6 +18,7 @@ const Npc := preload("res://populacao/npc.gd")
 const Calcadas := preload("res://populacao/calcadas.gd")
 const Estorvos := preload("res://populacao/estorvos.gd")
 const Planta := preload("res://mundo/planta.gd")
+const Lugares := preload("res://populacao/lugares.gd")
 const BEIRA := 0.45 ## de quem chama até o meio-fio; árvore e poste ficam a 0,6, e na mesma fileira eles tapariam a pessoa
 const FOLGA_ESTORVO := 1.0
 const LONGE := 88.0 ## passou disso, o pedestre é recolhido
@@ -28,6 +30,7 @@ var pedestres_ligados := true
 ## Limite de pedestres na rua; as opções gráficas podem baixar.
 var maximo := 34
 
+var lugares := Lugares.new()
 var _calcadas: Calcadas
 var _estorvos: Estorvos
 var _t_gerar := 0.0
@@ -40,6 +43,7 @@ var _encher := true ## chegada à rua: povoa de uma vez
 func _ready() -> void:
 	Eventos.interior_entrou.connect(_ao_trocar_ambiente.unbind(1))
 	Eventos.interior_saiu.connect(_ao_trocar_ambiente.unbind(1))
+	Eventos.interior_entrou.connect(lugares.entrar)
 	Eventos.jogo_iniciado.connect(func(_novo: bool) -> void:
 		_encher = true
 		estorvos()) # lê a planta agora: no meio do jogo daria um tranco
@@ -51,7 +55,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Jogo.estado != Jogo.Estado.JOGANDO or Jogo.jogador == null or Mundo.em_interior():
+	if Jogo.estado != Jogo.Estado.JOGANDO or Jogo.jogador == null:
+		return
+	if Mundo.em_interior():
+		lugares.cuidar_dentro()
 		return
 	_t_gerar -= delta
 	if _t_gerar <= 0.0:
@@ -107,7 +114,8 @@ func _cuidar_dos_pedestres() -> void:
 			n.queue_free()
 		else:
 			soltos += 1
-	var falta := lotacao() - soltos
+	lugares.cuidar(_encher)
+	var falta := lotacao() - soltos - lugares.na_rua()
 	if _encher and falta > 0:
 		for i in falta:
 			_nascer(true)
@@ -369,6 +377,13 @@ func _ao_fim_da_abordagem(alvo: Node3D, resultado: Dictionary) -> void:
 # --- Contrato -------------------------------------------------------------
 
 
+## Pessoas daquele lugar em cena agora, com a função em ficha.funcao: "posto" (frentista), "estacionamento" (guarita),
+## "quadra" (jogador e plateia) e "farmacia" (balconista e cliente, só com o jogador dentro). Para usar alguém numa cena,
+## troque o `dono`; ao terminar, liberar(). Ver lugares.gd.
+func no_lugar(id: String) -> Array:
+	return lugares.no_lugar(id)
+
+
 ## Quem está seguindo o jogador atravessa a porta com ele; quem ficou num interior abandonado some.
 func _ao_trocar_ambiente() -> void:
 	var j := Jogo.jogador
@@ -438,6 +453,8 @@ func _recipiente(onde: Vector3) -> Node3D:
 ## Devolve o NPC à cidade: some quando ninguém estiver olhando.
 func liberar(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
+		return
+	if lugares.receber(npc):
 		return
 	npc.dono = ""
 	if npc.estado in ["abordado", "seguindo"] and not npc.algemado:
@@ -679,6 +696,7 @@ func rota_fuga(de: Vector3, ameaca: Vector3) -> PackedVector3Array:
 func novo_jogo() -> void:
 	_encher = true
 	_focos.clear()
+	lugares.limpar()
 
 
 ## Pessoas não vão para o save: pedestres renascem e quem tem dono é recriado pelo dono.

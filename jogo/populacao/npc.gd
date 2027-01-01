@@ -34,10 +34,15 @@ var alvo: Node3D
 var distancia_seguir := 2.2
 var lado_seguir := 0.0
 var corpo: Corpo
+## Trabalha parado num lugar apertado (guarita, balcão): não sai para dar passagem a carro.
+var plantado := false
 
 var _rota := PackedVector3Array()
 var _passo_rota := 0
 var _correndo := false
+var _ritmo := 0.0 ## m/s de correr_ate(); 0 = o passo de sempre
+var _gesto := "" ## toca por cima do andar
+var _t_gesto := 0.0
 var _pose := "" ## animação pedida por animar(), vale enquanto estiver parado
 var _olhar: Variant = null
 var _ameaca: Variant = null ## Node3D ou Vector3 de quem foge
@@ -117,6 +122,34 @@ func ir_para(pos: Vector3, correndo := false) -> void:
 	alvo = null if estado != "agredindo" else alvo
 	_pose = ""
 	_tracar(pos, correndo)
+
+
+## Trajeto já pronto, sem procurar caminho: para quem conhece o lugar por dentro. Emite chegou() no último ponto.
+func ir_por(pontos: PackedVector3Array, correndo := false) -> void:
+	if estado not in ["parado", "andando"] or veiculo or pontos.is_empty():
+		return
+	parar_de_chamar()
+	_passeio = false
+	_pose = ""
+	_mudar("andando")
+	_correndo = correndo
+	_ritmo = 0.0
+	_destino = pontos[-1]
+	_rota = pontos.duplicate()
+	_passo_rota = 0
+
+
+## Linha reta, em chão que quem manda já sabe que é livre (a quadra), a `ritmo` m/s.
+func correr_ate(pos: Vector3, ritmo: float) -> void:
+	ir_por(PackedVector3Array([pos]))
+	_ritmo = ritmo
+
+
+## Gesto curto que aparece mesmo andando.
+func gesto(nome: String, segundos: float) -> void:
+	_gesto = nome
+	_t_gesto = segundos
+	corpo.repetir(nome)
 
 
 func seguir(quem: Node3D) -> void:
@@ -499,6 +532,8 @@ func _velocidade() -> float:
 		return 0.0
 	if algemado:
 		return PASSO * 0.9
+	if _ritmo > 0.0 and estado == "andando":
+		return _ritmo
 	var v := PASSO
 	if estado == "fugindo":
 		v = CORRIDA if _folego > 0.0 else 2.1
@@ -524,6 +559,10 @@ func _virar(delta: float, v: Vector3) -> void:
 func _animar_corpo() -> void:
 	if estado in FORA_DE_ACAO:
 		corpo.tocar("caido" if _pose == "" else _pose)
+		return
+	if _t_gesto > 0.0:
+		_t_gesto -= get_physics_process_delta_time()
+		corpo.tocar(_gesto)
 		return
 	var v := Vector2(velocity.x, velocity.z).length()
 	if v > 0.15:
@@ -560,7 +599,7 @@ func _pensar(passou: float) -> void:
 			_mudar("algemado" if algemado else "parado")
 	if _chamando:
 		_pensar_chamado(passou)
-	if estado in ["parado", "andando", "seguindo"] and _distancia < 60.0 and _dar_passagem(passou):
+	if not plantado and estado in ["parado", "andando", "seguindo"] and _distancia < 60.0 and _dar_passagem(passou):
 		return
 	match estado:
 		"seguindo":
@@ -727,8 +766,12 @@ func _rota_do_trecho() -> void:
 	var pts: PackedVector3Array = Populacao.calcadas().pontos
 	var alvo_ := pts[_no]
 	if _no_antes >= 0:
-		var d := (alvo_ - pts[_no_antes]).slide(Vector3.UP).normalized()
-		alvo_ += d.cross(Vector3.UP) * _faixa_lado
+		var lado := (alvo_ - pts[_no_antes]).slide(Vector3.UP).normalized().cross(Vector3.UP)
+		# Haste no meio da calçada (mastro, coluna de marquise): anda por outra faixa neste trecho.
+		for f: float in [_faixa_lado, 0.5, -0.2, 0.0]:
+			if Populacao.passagem_livre(pts[_no_antes] + lado * f, pts[_no] + lado * f) or f == 0.0:
+				alvo_ += lado * f
+				break
 	_rota = PackedVector3Array([alvo_])
 	_passo_rota = 0
 
@@ -1011,6 +1054,7 @@ func _destravar(passou: float) -> void:
 
 func _tracar(pos: Vector3, correndo: bool) -> void:
 	_correndo = correndo
+	_ritmo = 0.0
 	if not _rota.is_empty() and _destino.distance_to(pos) < 0.8:
 		return
 	_destino = pos

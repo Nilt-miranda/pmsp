@@ -207,6 +207,16 @@ def apontar(p):
 ciclo(R, 'Apontar', 2.4, apontar)
 
 
+def chutar(t):
+    """Perna direita arma atrás, bate e volta."""
+    arma = suave(min(1, t / .3)) * (1 - suave(min(1, max(0, t - .3) / .2))); bate = suave(min(1, max(0, t - .3) / .2)) * (1 - suave(min(1, max(0, t - .6) / .4)))
+    q = base(0, (0, .03 * arma - .05 * bate, -.03), 4 * arma - 7 * bate, pernas=False, peso=0)
+    q.perna(L, (.10, 0, .10), rz(8), (.15, -1, 0))
+    q.perna(D, (-.10, .015 + .42 * arma - .46 * bate, .10 + .17 * arma + .14 * bate), rx(38 * arma - 14 * bate), (-.12, -1, 0))
+    return q.basis()
+gravar(R, 'Chutar', [chutar(i / 15) for i in range(16)])
+
+
 def imobilizado(p):
     """De bruços, braços presos nas costas."""
     q = Pose(R, (0, -.05, -.83), rx(88)); q.tronco(rx(-3 + s_(p)), rx(-4), rx(-6), rz(62) @ rx(-10))
