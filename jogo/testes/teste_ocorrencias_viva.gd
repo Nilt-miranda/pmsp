@@ -1,6 +1,9 @@
 extends "res://testes/ocorrencias_viva_comum.gd"
 ## Rua viva: ocorrência presenciada, denúncia na calçada e a limpeza.
 
+## De onde contar o caso de um lugar do mapa, para ele ficar longe como no jogo.
+const LONGE_DO_LUGAR := {"posto": Vector3(-180, 0, 120), "estacionamento": Vector3(-60, 0, 60), "farmacia": Vector3(-60, 0, -60)}
+
 
 func teste_presenciar() -> void:
 	if not await _rua():
@@ -32,6 +35,7 @@ func teste_motivos() -> void:
 		if m.has("tipo"):
 			conferir(Ocorrencias._script(m.tipo).VARIACOES.has(m.variacao), id + ": variação existe")
 		conferir(not m.certas.is_empty() and m.copom != "" and m.atender.size() == 2 and m.orientar.size() == 2, id + ": completo")
+		conferir(not m.has("lugar") or m.lugar in Ocorrencias._script(m.tipo).LUGARES[m.variacao], id + ": o caso é naquele lugar")
 	for h in 24:
 		conferir(Denuncias.ids(h, true).size() >= 2 and Denuncias.ids(h, false).size() >= 2, "%dh: há o que contar" % h)
 	var sem := 0
@@ -55,7 +59,7 @@ func teste_denuncias() -> void:
 			var quem := id + "/" + escolha
 			_zerar()
 			_escolha = escolha
-			_ir(Mundo.calcada_perto(PONTO))
+			_ir(Mundo.calcada_perto(LONGE_DO_LUGAR.get(m.get("lugar", ""), PONTO)))
 			await quadros(3)
 			if not Ocorrencias.rua.forcar("denuncia", {"motivo": id}):
 				erros.append(quem + ": não começou")

@@ -12,6 +12,7 @@ signal comecou(evento: Dictionary)
 signal terminou(evento: Dictionary, como: String)
 
 const Denuncias := preload("res://ocorrencias/denuncias.gd")
+const Lugares := preload("res://ocorrencias/lugares.gd")
 const Interativo := preload("res://comum/componentes/interativo.gd")
 const TIPOS := ["denuncia", "roubado_parado", "flagrante", "camera"]
 ## O roubado parado não entra no sorteio: ele já está na rua, à espera de quem ler a placa.
@@ -25,6 +26,8 @@ const ENTRA_NA_CENA := 22.0
 const PERTO_DEMAIS := 40.0 ## flagrante largado a menos que isso rende fala do colega
 const JANELA := 10.0 ## conversa pela janela da viatura parada, mesmo com a pessoa na calçada do outro lado
 const LONGE := 110.0
+const LUGAR_DE := 140.0 ## denúncia de um lugar do mapa: a cena nasce longe dos olhos
+const LUGAR_ATE := 420.0 ## e perto o bastante para alguém ter visto e vir contar
 const PRAZO := {"denuncia": 40, "roubado_parado": 90, "preparo": 25, "flagrante": 22, "camera": 60}
 
 var ligada := true
@@ -336,12 +339,14 @@ func _abrir_denuncia(dados: Dictionary) -> bool:
 		push_error("Rua: denúncia desconhecida: " + id)
 		return false
 	var m: Dictionary = Denuncias.MOTIVOS[id]
+	if not _lugar_serve(m):
+		return false
 	var n := _denunciante(m.get("genero", ""))
 	if n == null:
 		return false
 	n.dono = "rua"
 	_ev.merge({"npc": n, "pos": n.global_position, "motivo": id, "crime": m.get("crime", false), "fase": "espera",
-		"onde": _local_do_fato(n.global_position) if m.has("tipo") else n.global_position}, true)
+		"onde": Lugares.calcada(m.lugar) if m.has("lugar") else _local_do_fato(n.global_position) if m.has("tipo") else n.global_position}, true)
 	_crimes_seguidos = _crimes_seguidos + 1 if _ev.crime else 0
 	_ultimo_motivo = id
 	n.desistiu.connect(_ao_desistir)
@@ -358,12 +363,20 @@ func _abrir_denuncia(dados: Dictionary) -> bool:
 	return true
 
 
+## Quem não fala de um lugar certo serve sempre.
+func _lugar_serve(m: Dictionary) -> bool:
+	if not m.has("lugar"):
+		return true
+	var d: float = Jogo.jogador.global_position.distance_to(Lugares.calcada(m.lugar)) if Jogo.jogador else INF
+	return Lugares.aberto(m.lugar) and d > LUGAR_DE and d < LUGAR_ATE
+
+
 ## Depois de dois crimes seguidos, a próxima não é crime: pelo menos uma em cada três.
 func _sortear_motivo() -> String:
 	var crime := _crimes_seguidos < 2 and _rng.randf() < 0.58
 	var pesos := {}
 	for id: String in Denuncias.ids(Relogio.hora(), crime):
-		if id != _ultimo_motivo:
+		if id != _ultimo_motivo and _lugar_serve(Denuncias.MOTIVOS[id]):
 			pesos[id] = Denuncias.MOTIVOS[id].peso
 	return _sortear(pesos)
 
