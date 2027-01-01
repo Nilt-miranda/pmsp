@@ -1,5 +1,5 @@
 extends Node
-## Foto dos modelos: jogo.py foto x.png partida=1 codigo=res://testes/foto_veiculos.gd pos=... olhar=... [tipos=a,b] [sirene=1] [dentro=D:/pasta/prefixo] [volta=D:/pasta/prefixo] [vagas=D:/pasta/prefixo]
+## Foto dos modelos: jogo.py foto x.png partida=1 codigo=res://testes/foto_veiculos.gd pos=... olhar=... [tipos=a,b] [sirene=1] [dentro=D:/pasta/prefixo] [volta=D:/pasta/prefixo] [vagas=D:/pasta/prefixo] [tanque=0.1]
 
 
 func preparar(_raiz: Node) -> void:
@@ -23,6 +23,8 @@ func preparar(_raiz: Node) -> void:
 		var v: Node3D = Veiculos.criar(t, Transform3D(Basis.looking_at(Vector3(0, 0, 1)), Vector3(x, 0, 60)), {"cor": cores[i % 7]})
 		if a.has("boneco"):
 			v.tem_condutor = true
+		if a.has("tanque"):
+			v.combustivel = float(a.tanque)
 		if a.has("sirene"):
 			v.ligar_giroflex(true)
 			v.ligar_farol(true)

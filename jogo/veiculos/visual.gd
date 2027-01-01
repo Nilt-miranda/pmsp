@@ -7,6 +7,7 @@ const PASTA := "res://veiculos/modelos/"
 const TINTA_PLACA := Color("16181a")
 const TINTA_OFICIAL := Color("123a86") ## carro oficial usa letra azul na placa Mercosul
 const PERTO_LUZ := 45.0
+const LARGURA_TANQUE := 0.098
 const CAMADA_CABINE := 1 << 9 ## o giroflex não ilumina esta camada: o teto barra a luz
 const MARCHAS := [18.0, 36.0, 60.0, 90.0, 130.0] ## km/h em que cada marcha acaba
 
@@ -35,6 +36,7 @@ var _por_dentro := false
 var _luz_cabine: OmniLight3D
 var _visor: Label3D ## velocidade, atrás do volante
 var _terminal: Label3D ## prefixo e hora, na tela da viatura
+var _tanque: MeshInstance3D ## parte cheia da barra de combustível, na mesma tela
 var _tempo := randf()
 var _devagar := 0.0
 var _estado := ""
@@ -428,10 +430,13 @@ func _mostrar_painel(sim: bool) -> void:
 		add_child(_luz_cabine)
 		_visor = _tela("Visor", 0.030)
 		_terminal = _tela("Terminal", 0.024)
+		_terminal.position.y = 0.019
+		_tanque = _medidor(_pecas["Terminal"])
 	if _luz_cabine:
 		_luz_cabine.visible = sim
 		_visor.visible = sim
 		_terminal.visible = sim
+		(_tanque.get_parent() as Node3D).visible = sim
 	if sim:
 		_atualizar_painel()
 
@@ -443,7 +448,41 @@ func _tela(peca: String, altura_letra: float) -> Label3D:
 	return t
 
 
+## Barra do tanque embaixo da tela: trilho escuro com três marcas de quarto e a parte cheia por cima.
+func _medidor(pai: Node3D) -> MeshInstance3D:
+	var barra := Node3D.new()
+	barra.position = Vector3(-0.012, -0.045, 0.003)
+	pai.add_child(barra)
+	var nome := _letreiro(barra, "TANQUE", 0.011, Color("9bc27e"))
+	nome.shaded = false
+	nome.position.x = -0.047
+	_tira(barra, Vector2(LARGURA_TANQUE, 0.012), LARGURA_TANQUE / 2.0, 0.0, Color("2c3a29"))
+	var cheio := _tira(barra, Vector2(LARGURA_TANQUE, 0.012), 0.0, 0.0004, Color("9bc27e"))
+	for k in 3:
+		_tira(barra, Vector2(0.0012, 0.012), LARGURA_TANQUE * (k + 1) / 4.0, 0.0008, Color("0b1210"))
+	return cheio
+
+
+func _tira(pai: Node3D, tamanho: Vector2, x: float, z: float, cor: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = tamanho
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = cor
+	q.material = mat
+	m.mesh = q
+	m.position = Vector3(x, 0, z)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(m)
+	return m
+
+
 func _atualizar_painel() -> void:
+	var cheio: float = maxf(v.combustivel, 0.02)
+	_tanque.scale.x = cheio
+	_tanque.position.x = LARGURA_TANQUE * cheio / 2.0
+	((_tanque.mesh as QuadMesh).material as StandardMaterial3D).albedo_color = Color("e0a03a") if v.na_reserva() else Color("9bc27e")
 	_luz_cabine.light_energy = 0.12 if Relogio.entre(17.75, 6.25) else 0.7
 	_visor.text = "%d km/h" % roundi(absf(float(v.velocidade_longa)) * 3.6)
 	_terminal.text = "%s\n%s" % [v.ficha.get("prefixo", ""), Relogio.texto_hora()]

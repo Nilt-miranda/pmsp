@@ -18,6 +18,8 @@ const GRAVIDADE := 9.8
 const COMPRESSAO := 0.097 ## compressão da mola com o veículo parado
 const RIGIDEZ := GRAVIDADE / COMPRESSAO
 const AMORTECIMENTO := 9.5
+const AUTONOMIA := 17000.0 ## metros com um tanque: uns 3 turnos de patrulha
+const RESERVA := 0.12
 const ALCANCE := 0.28 ## o raio começa este tanto acima do cubo da roda
 
 var ficha := {}
@@ -33,6 +35,8 @@ var comprimento := 4.0
 var largura := 1.7
 var altura := 1.5
 var dano := 0.0
+## Tanque da viatura ou da moto ROCAM, de 0 a 1 (nos outros fica em 1). Vazio não para o veículo: na reserva só avisa.
+var combustivel := 1.0
 var sirene := false
 var giroflex := false ## só a luz, sem som
 var tombada := false ## moto caída no chão
@@ -81,6 +85,7 @@ func montar(novo_tipo: String, nova: Dictionary) -> void:
 	comprimento = dados.comprimento
 	largura = dados.largura
 	altura = dados.altura
+	combustivel = clampf(float(ficha.get("combustivel", 1.0)), 0.0, 1.0) if eh_viatura() else 1.0
 	name = tipo.capitalize().replace(" ", "")
 	add_to_group("veiculo")
 	mass = dados.massa
@@ -295,6 +300,8 @@ func entrar(quem: Node3D, assento: String = "") -> bool:
 	quem.reset_physics_interpolation()
 	if quem == Jogo.jogador:
 		_troca = 0.4
+		if na_reserva():
+			_avisar_reserva()
 		if a == "motorista":
 			parar_ia()
 			freio = 0.0
@@ -726,12 +733,32 @@ func _physics_process(delta: float) -> void:
 		ia.passo(delta)
 	if not sleeping:
 		_simular(delta)
+		_gastar(delta)
 		_atropelar(delta)
 		_vel_antes = linear_velocity
 		_dormir_se_parado(delta)
 	visual.passo(delta)
 	for a: String in _assentos:
 		_assentos[a].global_transform = transform_assento(a)
+
+
+## Só viaturas gastam, e só pela distância rodada.
+func _gastar(delta: float) -> void:
+	if combustivel <= 0.0 or em_solo == 0 or not eh_viatura() or absf(velocidade_longa) < 0.2: # parada ela ainda treme
+		return
+	var antes := combustivel
+	combustivel = maxf(0.0, combustivel - absf(velocidade_longa) * delta / AUTONOMIA)
+	if antes > RESERVA and combustivel <= RESERVA:
+		_avisar_reserva()
+
+
+func na_reserva() -> bool:
+	return combustivel <= RESERVA
+
+
+func _avisar_reserva() -> void:
+	if _assentos.values().has(Jogo.jogador):
+		Interface.notificar("Viatura na reserva. Dá para abastecer no %s." % Dados.lugar("posto").nome)
 
 
 func _ler_jogador(delta: float) -> void:

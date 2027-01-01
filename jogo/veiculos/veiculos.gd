@@ -16,6 +16,7 @@ extends Node
 ##   dirigir_ate(destino, {"urgente", "sirene", "vel", "encostar"})  segue as ruas e encosta; sinal chegou()
 ##   seguir_rota(pontos, vel_kmh, {"desviar", "ignorar_semaforo", "urgente"}) ; sinal chegou(). Reduz sozinho nas curvas.
 ##   seguir_veiculo(alvo, distancia) ; circular(vel_kmh) ; fugir_de(alvo) ; encostar_em(pos) ; parar_ia()
+## Tanque: v.combustivel (0 a 1) ; v.na_reserva() ; abastecer(v). Só viaturas e moto ROCAM gastam; vazio não para o veículo.
 ## Rua viva: estacionar_perto(ficha, pos) ; roubado_parado_do_dia() ; soltar_perto(ficha, pos, min, max). Os dois que criam carro
 ##   devolvem null se a placa já está em cena, e quem pediu tira o carro depois com remover(v) ou dispensar(v).
 ## Eventos.colisao_veiculo: força = km/h perdidos na batida (ou km/h do carro, se atropelou alguém).
@@ -58,7 +59,7 @@ func _ready() -> void:
 	add_child(parados)
 	Eventos.jogo_iniciado.connect(_ao_iniciar)
 	Eventos.interior_saiu.connect(func(_id): _encher_a_rua.call_deferred())
-	Relogio.dia_passou.connect(func(_d): sortear_roubados())
+	Relogio.dia_passou.connect(func(_d): _virar_o_dia())
 
 
 func novo_jogo() -> void:
@@ -184,7 +185,7 @@ func criar(tipo: String, onde: Transform3D, ficha: Dictionary = {}) -> Node3D:
 	var completa := nova_ficha(tipo)
 	if tipo.begins_with("viatura") or tipo == "moto_rocam":
 		completa.merge({"cor": "branco", "proprietario": "Polícia Militar do Estado de São Paulo", "situacao": "regular", "sinais": [],
-			"prefixo": "%s-57%03d" % ["R" if tipo == "moto_rocam" else "M", randi_range(100, 399)]}, true)
+			"combustivel": randf_range(0.6, 1.0), "prefixo": "%s-57%03d" % ["R" if tipo == "moto_rocam" else "M", randi_range(100, 399)]}, true)
 	# Sem alterar a constante que alguém possa ter passado.
 	if ficha.is_read_only():
 		ficha = ficha.duplicate(true)
@@ -443,6 +444,22 @@ func devolver_viatura(v: Node3D) -> void:
 	remover(v)
 
 
+## Enche o tanque. false se não é veículo de serviço. Quem chama cuida do lugar, do tempo e da fala.
+func abastecer(v: Node3D) -> bool:
+	if not is_instance_valid(v) or not v.eh_viatura():
+		return false
+	v.combustivel = 1.0
+	return true
+
+
+func _virar_o_dia() -> void:
+	sortear_roubados()
+	# As outras equipes também usam o pátio: o que ficou guardado quase vazio volta abastecido.
+	for v in lista():
+		if v.ficha.has("patio") and v.trancado and v.ocupantes.is_empty() and v.combustivel < 0.25:
+			v.combustivel = randf_range(0.6, 1.0)
+
+
 # --- Salvar ----------------------------------------------------------------------------------
 
 ## Trânsito comum e carros de ocorrência renascem sozinhos; guarda só a frota fixa.
@@ -452,7 +469,10 @@ func exportar() -> Dictionary:
 		if not is_instance_valid(v) or not (v.ficha.has("patio") or v.ficha.get("do_jogador", false)):
 			continue
 		var o: Vector3 = v.global_position
-		salvos.append({"tipo": v.tipo, "ficha": v.ficha.duplicate(true), "pos": [o.x, o.y, o.z], "giro": v.global_rotation.y, "dano": v.dano,
+		var f: Dictionary = v.ficha.duplicate(true)
+		if v.eh_viatura():
+			f.combustivel = v.combustivel
+		salvos.append({"tipo": v.tipo, "ficha": f, "pos": [o.x, o.y, o.z], "giro": v.global_rotation.y, "dano": v.dano,
 			"trancado": v.trancado, "permitidos": v.assentos_permitidos, "farol": v.farol,
 			"jogador": v.assento_de(Jogo.jogador) if Jogo.jogador else ""})
 	return {"salvos": salvos, "roubados": roubados_do_dia(), "parados": parados.exportar()}
