@@ -13,6 +13,9 @@ var esperando := false
 var travado_ha := 0.0
 ## Há quantos segundos quer andar e não sai do lugar.
 var parado_ha := 0.0
+## Precisa dar ré para sair de trás de algo e não cabe: quem está colado atrás recua para abrir espaço.
+var quer_re := false
+var _res_seguidas := 0 ## quantas vezes deu ré na mesma saída
 ## True só quando espera o semáforo ou a vez no cruzamento: fila assim anda sozinha.
 var espera_a_vez := false
 
@@ -292,6 +295,9 @@ func passo(delta: float) -> void:
 			_i += 1
 		else:
 			break
+	# De ré o ponto do caminho volta junto: parado lá na frente, pareceria que o carro saiu da rota.
+	while _re_por > 0.0 and _i > 0 and pos.distance_squared_to(_pontos[_i - 1]) < pos.distance_squared_to(_pontos[_i]):
+		_i -= 1
 	_tique += 1
 	if _tique % 6 == 0:
 		_perceber(delta * 6.0)
@@ -331,6 +337,8 @@ func _angulo_para(pos: Vector3, vel: float) -> float:
 	var ee := float(v.dados.entre_eixos)
 	var eixo: Vector3 = pos - v.frente() * ee * 0.5
 	var adiante := clampf(absf(vel) * 0.55 + 3.6, 4.2, 15.0)
+	if _saindo_de_tras > 0.0 and absf(vel) < 3.0:
+		adiante = 3.0 # saindo de trás de alguém, esterça quase tudo
 	var k := _i
 	while k < _pontos.size() - 1 and _pontos[k].distance_to(eixo) < adiante:
 		k += 1
@@ -363,6 +371,7 @@ func _perceber(delta: float) -> void:
 			return
 	var alvo := _vel
 	var livre := true
+	quer_re = false
 	espera_a_vez = false
 	# Curvas e fim do caminho.
 	var dec := 4.5 if _urgente else 2.8
@@ -381,7 +390,13 @@ func _perceber(delta: float) -> void:
 		if resta < 1.2 and vel < 0.35:
 			_chegar()
 			return
-	_saindo_de_tras = maxf(0.0, _saindo_de_tras - delta)
+	# Durante a ré o plano de contornar não vence: senão volta reto e encosta no mesmo lugar.
+	if _re_por > 0.0:
+		_desvio_ate = maxf(_desvio_ate, _relogio + 3.0)
+	elif _saindo_de_tras > 0.0:
+		# Só termina quando saiu mesmo: dar por feito com o carro ainda atrás é empurrar quem está na frente.
+		var falta_sair := _lateral_alvo < -0.5 and _lateral_real() - _lateral_alvo > 0.6
+		_saindo_de_tras = maxf(1.0 if falta_sair else 0.0, _saindo_de_tras - delta)
 	_olhar_estacionados(vel)
 	var o := _obstaculo(_lateral_alvo if _rente else _lateral, minf(8.0 + vel * 2.4, 48.0))
 	var real := _lateral_real() if _saindo_de_tras > 0.0 else _lateral
@@ -397,6 +412,7 @@ func _perceber(delta: float) -> void:
 			_recuar()
 	else:
 		_saindo_de_tras = 0.0
+		_res_seguidas = 0
 		if _lateral_alvo < -0.5 and not _urgente and modo != "fuga" and not _direita_livre(3.0):
 			alvo = minf(alvo, 2.1) # passa devagar ao lado de quem está parado
 	# Cruzamento.
@@ -421,6 +437,8 @@ func _perceber(delta: float) -> void:
 			else:
 				alvo = minf(alvo, 0.0 if ate < 0.6 else sqrt(2.0 * dec * maxf(0.0, ate - 0.3)))
 				livre = false
+	if _re_por <= 0.0 and absf(vel) < 0.3 and modo in ["circular", "rota"] and _pediram_espaco():
+		_recuar() # sem espaço também: passa o pedido para quem vem depois
 	# Quem está no caminho.
 	if o.is_empty():
 		_bloqueado_ha = 0.0
@@ -546,12 +564,28 @@ func _passar_por(o: Dictionary) -> float:
 ## Dá ré para ganhar espaço de manobra, o quanto a rua atrás deixar.
 func _recuar() -> void:
 	# Desvio largo (carro largado e alguém em pé ao lado) precisa de mais pista para virar.
-	if _lateral_real() - _lateral_alvo > 2.0 and _livre_atras(9.0):
+	# Quem já foi e voltou duas vezes sem conseguir, também.
+	if (_lateral_real() - _lateral_alvo > 2.0 or _res_seguidas >= 2) and _livre_atras(9.0):
 		_re_por = 5.5
 	elif _livre_atras(7.0):
 		_re_por = 3.2
 	elif _livre_atras(3.0):
 		_re_por = 1.7
+	quer_re = _re_por <= 0.0
+	if not quer_re:
+		_res_seguidas += 1
+
+
+## Alguém colado na frente precisa dar ré? Olha pela frente do carro, não pela faixa: na fila, quem também está
+## saindo já mira o lado e não veria.
+func _pediram_espaco() -> bool:
+	for o: Node3D in Veiculos.lista():
+		if o == v or o.ia == null or not o.ia.quer_re:
+			continue
+		var l := v.to_local(o.global_position)
+		if l.z < 0.0 and -l.z < (o.comprimento + v.comprimento) / 2.0 + 4.0 and absf(l.x) < (o.largura + v.largura) / 2.0 + 0.3 and absf(l.y) < 3.0 and o.frente().dot(v.frente()) > 0.5:
+			return true
+	return false
 
 
 ## Quanto o veículo está de fato deslocado do eixo da faixa.

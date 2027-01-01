@@ -85,7 +85,11 @@ func _cheio(id: String) -> void:
 	Veiculos.transito.ligado = true
 	Veiculos.transito.encher()
 	var batidas := []
-	var ouvir := func(v, com, f): batidas.append("%s x %s %.0f km/h em %s" % [v.name, com.name, f, v.global_position.round()])
+	var como := func(v: Node) -> String:
+		if not "ia" in v:
+			return str(v.name)
+		return "%s %s %s" % [v.tipo, v.global_position.round(), "parado" if v.ia == null else "%s v%.1f lat%.1f>%.1f sai%.1f re%.1f" % [v.ia.modo, v.velocidade_longa, v.ia._lateral, v.ia._lateral_alvo, v.ia._saindo_de_tras, v.ia._re_por]]
+	var ouvir := func(v, com, f): batidas.append("%.0f km/h: %s x %s" % [f, como.call(v), como.call(com)])
 	Eventos.colisao_veiculo.connect(ouvir)
 	var pior := 0.0
 	var onde := ""

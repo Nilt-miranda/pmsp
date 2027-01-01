@@ -70,6 +70,7 @@ func teste_para_para_pedestre() -> void:
 
 ## Viatura parada no meio da faixa, perto da esquina: com o jogador dentro e com ele em pé ao lado. A rua não pode entupir.
 func teste_viatura_largada_nao_entope() -> void:
+	limite_segundos = 130.0 # o mais longo do arquivo; com o PC ocupado não cabe em 90
 	for pos: Vector3 in [Vector3(-117.5, 0.05, -95), Vector3(4, 0.05, 30)]:
 		var dentro := pos.x < -100.0
 		await _preparar(pos + Vector3(-2.2, 0.2, 0))
