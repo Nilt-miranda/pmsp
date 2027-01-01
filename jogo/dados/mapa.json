@@ -29,7 +29,11 @@
     "bar": {"nome": "Bar do Tonhão", "porta": [60, 0.15, 128], "frente": [0, 0, -1], "interior": true, "terreno": {"x": [48, 72], "z": [128, 148]}},
     "mercado": {"nome": "Mercado Bom Dia", "porta": [-60, 0.15, 11], "frente": [0, 0, -1], "interior": true, "terreno": {"x": [-75, -45], "z": [11, 35]}},
     "hospital": {"nome": "Pronto-Socorro Municipal", "porta": [180, 0.15, -11], "frente": [0, 0, 1], "interior": true, "terreno": {"x": [155, 205], "z": [-50, -11]}},
-    "praca": {"nome": "Praça da Matriz", "porta": [-60, 0.15, 60], "frente": [0, 0, 1], "interior": false, "terreno": {"x": [-100, -20], "z": [40, 105]}}
+    "praca": {"nome": "Praça da Matriz", "porta": [-60, 0.15, 60], "frente": [0, 0, 1], "interior": false, "terreno": {"x": [-100, -20], "z": [40, 105]}},
+    "posto": {"nome": "Posto Sabiá", "porta": [-97, 0.15, -11], "frente": [0, 0, 1], "interior": false, "terreno": {"x": [-112, -82], "z": [-35, -11]}},
+    "estacionamento": {"nome": "Estacionamento Lisboa", "porta": [58, 0.15, -128], "frente": [0, 0, 1], "interior": false, "terreno": {"x": [40, 76], "z": [-152, -128]}},
+    "quadra": {"nome": "Quadra da Vila", "porta": [183, 0.15, 112], "frente": [0, 0, 1], "interior": false, "terreno": {"x": [165, 201], "z": [88, 112]}},
+    "farmacia": {"nome": "Farmácia Boa Hora", "porta": [147, 0.15, -11], "frente": [0, 0, 1], "interior": false, "terreno": {"x": [139, 155], "z": [-31, -11]}}
   },
   "blitz": [{"id": "av_sul", "pos": [4, 0, 180], "direcao": [0, 0, -1]}, {"id": "av_leste", "pos": [180, 0, -4], "direcao": [-1, 0, 0]}, {"id": "av_norte", "pos": [-4, 0, -180], "direcao": [0, 0, 1]}]
 }
