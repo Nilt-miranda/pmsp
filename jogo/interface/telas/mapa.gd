@@ -4,8 +4,17 @@ extends Control
 
 const Estilo := preload("res://interface/estilo.gd")
 const RUA := Color("#F7F3E8")
-const CANETA := preload("res://interface/minimapa.gd").CANETA
+const Minimapa := preload("res://interface/minimapa.gd")
+const CANETA := Minimapa.CANETA
+const PAPEL_ABERTO := {"praca": Color("#A9BE8C"), "quadra": Color("#CF9A7C"), "estacionamento": Color("#B4B7B4"), "posto": Color("#B4B7B4")}
 const COLUNAS := "ABCDEF"
+## Nome encostado na beirada do terreno, para não cair em cima do vizinho. Os outros ficam centrados.
+const LADO_DO_NOME := {"academia": "esquerda", "posto": "direita", "farmacia": "direita"}
+## O nome inteiro encostaria no vizinho; na lista ele está completo.
+const NOME_CURTO := {"posto": "Posto", "farmacia": "Farmácia", "estacionamento": "Estacionamento", "hospital": "Pronto-Socorro",
+	"academia": "Academia", "delegacia": "98º DP"}
+const CORPO_NOME := 17
+const LADO := 640.0 ## coluna da direita, com a lista em duas colunas: cabe inteira até com o texto grande
 
 var _folha: PanelContainer
 var _mapa: Control
@@ -34,7 +43,7 @@ func _ready() -> void:
 	_mapa.gui_input.connect(_ao_mexer_no_mapa)
 	h.add_child(_mapa)
 	var lado := Estilo.coluna(8)
-	lado.custom_minimum_size.x = 370
+	lado.custom_minimum_size.x = LADO
 	lado.size_flags_horizontal = Control.SIZE_SHRINK_END
 	h.add_child(lado)
 	lado.add_child(Estilo.texto("Guia de ruas", "Titulo"))
@@ -43,24 +52,32 @@ func _ready() -> void:
 		lado.add_child(Estilo.campo("Objetivo", Interface.texto_objetivo()))
 	lado.add_child(Estilo.texto("Você está em", "Nota"))
 	var onde := Estilo.texto(_onde(), "Forte", true)
-	onde.custom_minimum_size.x = 360
+	onde.custom_minimum_size.x = LADO - 10.0
 	lado.add_child(onde)
 	_marcado = Estilo.campo("Sua marca", "")
 	lado.add_child(_marcado)
-	var ajuda := Estilo.texto("Clique no mapa ou num lugar da lista para marcar.", "Nota", true)
-	ajuda.custom_minimum_size.x = 360
+	var ajuda := Estilo.texto("Clique no mapa ou na lista para marcar.", "Nota", true)
+	ajuda.custom_minimum_size.x = LADO - 10.0
 	lado.add_child(ajuda)
 	var r := ScrollContainer.new()
 	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	r.follow_focus = true
 	lado.add_child(r)
-	var lista := Estilo.coluna(0)
+	var lista := GridContainer.new()
+	lista.columns = 2
+	lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lista.add_theme_constant_override("h_separation", 12)
+	lista.add_theme_constant_override("v_separation", 0)
 	r.add_child(lista)
 	for id: String in _mapa_dados.lugares:
 		var l: Dictionary = _mapa_dados.lugares[id]
 		var b := Estilo.botao("%s  %s" % [_quadra(Dados.vetor(l.porta)), l.nome], _marcar.bind(id), "BotaoLinha")
 		b.name = id
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 22)
+		for e: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(e, _linha_baixa(Estilo.tema().get_stylebox(e, "BotaoLinha")))
 		b.focus_entered.connect(_mapa.queue_redraw)
 		b.focus_exited.connect(_mapa.queue_redraw)
 		b.set_meta("lugar", id)
@@ -75,6 +92,15 @@ func _ready() -> void:
 	_acomodar()
 
 
+func _linha_baixa(c: StyleBox) -> StyleBox:
+	var n: StyleBox = c.duplicate()
+	n.content_margin_top = 4
+	n.content_margin_bottom = 4
+	n.content_margin_left = 8
+	n.content_margin_right = 4
+	return n
+
+
 func _notification(o_que: int) -> void:
 	if o_que == NOTIFICATION_RESIZED and _folha:
 		_acomodar()
@@ -82,7 +108,7 @@ func _notification(o_que: int) -> void:
 
 func _acomodar() -> void:
 	var alt := size.y - 72.0
-	_folha.size = Vector2(minf(alt - 56.0 + 30.0 + 370.0 + 72.0, size.x - 48.0), alt)
+	_folha.size = Vector2(minf(alt - 56.0 + 30.0 + LADO + 72.0, size.x - 48.0), alt)
 	_folha.position = ((size - _folha.size) / 2.0).round()
 
 
@@ -124,10 +150,10 @@ func _ao_mexer_no_mapa(ev: InputEvent) -> void:
 	if not Interface.marca.is_empty() and b.position.distance_to(_p(Interface.marca.pos.x, Interface.marca.pos.z)) < 14.0:
 		_apagar()
 		return
-	# Em cima de um prédio conhecido, vale a porta dele.
+	# Em cima de um lugar conhecido, vale a porta dele. A praça é grande: vale o ponto clicado.
 	for id: String in _mapa_dados.lugares:
 		var t: Dictionary = _mapa_dados.lugares[id].terreno
-		if _mapa_dados.lugares[id].interior and m.x >= t.x[0] and m.x <= t.x[1] and m.y >= t.z[0] and m.y <= t.z[1]:
+		if id != "praca" and m.x >= t.x[0] and m.x <= t.x[1] and m.y >= t.z[0] and m.y <= t.z[1]:
 			_marcar(id)
 			return
 	var pos := Vector3(m.x, 0, m.y)
@@ -182,11 +208,12 @@ func _desenhar() -> void:
 	for id: String in _mapa_dados.lugares:
 		var t: Dictionary = _mapa_dados.lugares[id].terreno
 		var r := _ret(t.x, t.z)
-		if _mapa_dados.lugares[id].interior:
-			m.draw_rect(r, Estilo.ASFALTO_CLARO)
-		else:
-			m.draw_rect(r, Color("#A9BE8C"))
+		if PAPEL_ABERTO.has(id):
+			m.draw_rect(r, PAPEL_ABERTO[id])
 			m.draw_rect(r, Estilo.TINTA, false, 1.5)
+		else:
+			m.draw_rect(r, Estilo.ASFALTO_CLARO)
+			m.draw_rect(r, RUA, false, 1.5)
 	# Ruas: contorno primeiro, miolo depois, para os cruzamentos ficarem abertos.
 	var ruas: Dictionary = _mapa_dados.ruas
 	var a: float = ruas.extensao[0]
@@ -215,23 +242,19 @@ func _desenhar() -> void:
 		m.draw_string(fb, c - Vector2(l / 2.0, 0), b.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(Estilo.TINTA, 0.42))
 	# Nomes dos lugares, em etiqueta clara abaixo ou acima do terreno
 	var foco := get_viewport().gui_get_focus_owner()
-	for id: String in _mapa_dados.lugares:
-		var lugar: Dictionary = _mapa_dados.lugares[id]
-		var r := _ret(lugar.terreno.x, lugar.terreno.z)
+	var fl := Estilo.fonte(800)
+	var rotulos := _rotulos()
+	for id: String in rotulos:
+		var caixa: Rect2 = rotulos[id].caixa
+		var pos := caixa.position + Vector2(0, 14)
 		var aceso: bool = foco != null and foco.has_meta("lugar") and foco.get_meta("lugar") == id
-		var fl := Estilo.fonte(800)
-		var larg := fl.get_string_size(lugar.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		var acima: bool = lugar.frente[2] > 0
-		var pos := Vector2(r.get_center().x - larg / 2.0, r.position.y - 8.0 if acima else r.end.y + 21.0)
-		if not lugar.interior:
-			pos.y = r.get_center().y + 6.0
-		pos.x = clampf(pos.x, tudo.position.x + 6.0, tudo.end.x - larg - 6.0)
 		if aceso:
-			m.draw_rect(Rect2(pos + Vector2(-6, -18), Vector2(larg + 12, 25)), Estilo.AMARELO)
-			m.draw_rect(r.grow(3), Estilo.AMARELO, false, 4.0)
+			var t: Dictionary = _mapa_dados.lugares[id].terreno
+			m.draw_rect(Rect2(pos + Vector2(-6, -18), Vector2(caixa.size.x + 12, 25)), Estilo.AMARELO)
+			m.draw_rect(_ret(t.x, t.z).grow(3), Estilo.AMARELO, false, 4.0)
 		else:
-			m.draw_string_outline(fl, pos, lugar.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color("#D6CDB4"))
-		m.draw_string(fl, pos, lugar.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Estilo.TINTA)
+			m.draw_string_outline(fl, pos, rotulos[id].texto, HORIZONTAL_ALIGNMENT_LEFT, -1, CORPO_NOME, 5, Color("#D6CDB4"))
+		m.draw_string(fl, pos, rotulos[id].texto, HORIZONTAL_ALIGNMENT_LEFT, -1, CORPO_NOME, Estilo.TINTA)
 	# Grade do guia
 	var n := COLUNAS.length()
 	var fm := Estilo.fonte(700, true)
@@ -267,6 +290,30 @@ func _desenhar() -> void:
 	m.draw_colored_polygon(pts, Estilo.TINTA)
 	pts.append(pts[0])
 	m.draw_polyline(pts, RUA, 2.5, true)
+
+
+## Nome de cada lugar e a caixa que ele ocupa no desenho: acima ou abaixo do terreno, do lado de dentro do quarteirão.
+func _rotulos() -> Dictionary:
+	var saida := {}
+	var fl := Estilo.fonte(800)
+	var tudo := Rect2(_p(-_limite, -_limite), Vector2.ONE * 2.0 * _limite * _escala())
+	for id: String in _mapa_dados.lugares:
+		var lugar: Dictionary = _mapa_dados.lugares[id]
+		var texto: String = NOME_CURTO.get(id, lugar.nome)
+		var larg := fl.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, CORPO_NOME).x
+		var r := _ret(lugar.terreno.x, lugar.terreno.z)
+		var x := r.get_center().x - larg / 2.0
+		match LADO_DO_NOME.get(id, ""):
+			"esquerda":
+				x = r.position.x
+			"direita":
+				x = r.end.x - larg
+		var base: float = r.position.y - 8.0 if lugar.frente[2] > 0 else r.end.y + 21.0
+		if id == "praca":
+			base = r.get_center().y + 6.0
+		x = clampf(x, tudo.position.x + 6.0, tudo.end.x - larg - 6.0)
+		saida[id] = {"texto": texto, "caixa": Rect2(x, base - 14.0, larg, 18.0)}
+	return saida
 
 
 func _nome_rua(f: Font, nome: String, onde: Vector2, giro: float, tam: int) -> void:

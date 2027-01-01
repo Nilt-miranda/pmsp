@@ -432,3 +432,66 @@ func teste_ponto_de_quem_chama_a_policia() -> void:
 		conferir(not m._chamado.visible, tipo + ": o jogador descobre sozinho")
 	rua._ev = {}
 	rua.set_process(true)
+
+
+func teste_medidor_de_velocidade_e_tanque() -> void:
+	await _na_rua(Vector3(-60, 0.15, 11))
+	var m: Control = Interface._hud._medidor
+	conferir(not m.visible, "a pé não aparece")
+	var minimapa_y: float = Interface._hud._minimapa.global_position.y
+	var carro: Node3D = Veiculos.criar("hatch", Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-60, 0.1, 4)))
+	await quadros(3)
+	carro.entrar(Jogo.jogador, "motorista")
+	await quadros(15)
+	conferir(m.is_visible_in_tree(), "no carro aparece")
+	igual(m.tanque, -1, "carro comum não mostra tanque")
+	igual(Interface._hud._minimapa.global_position.y, minimapa_y, "o minimapa não sai do lugar")
+	carro.linear_velocity = Vector3.RIGHT * 10.0
+	conferir(await ate(func() -> bool: return m.kmh > 15, 2.0), "mostra a velocidade")
+	carro.sair(Jogo.jogador)
+	Veiculos.remover(carro)
+	await quadros(15)
+	conferir(not m.visible, "desceu, some")
+	var v: Node3D = Veiculos.criar("viatura_sw4", Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-60, 0.1, 4)))
+	await quadros(3)
+	v.combustivel = 0.5
+	v.entrar(Jogo.jogador, "passageiro")
+	await quadros(15)
+	igual([m.tanque, m.reserva], [50, false], "viatura com meio tanque")
+	v.combustivel = 0.1
+	await quadros(15)
+	igual([m.tanque, m.reserva], [10, true], "na reserva")
+
+
+func teste_lugares_novos_no_guia() -> void:
+	await _na_rua(Vector3(-60, 0.15, 11))
+	Interface.abrir_proprio("mapa")
+	await quadros(4)
+	var tela: Control = Interface._painel
+	var lugares: Dictionary = Dados.mapa().lugares
+	for id: String in lugares:
+		conferir(tela.find_child(id, true, false) != null, id + " na lista")
+		_clicar_no_mapa((lugares[id].terreno.x[0] + lugares[id].terreno.x[1]) / 2.0, (lugares[id].terreno.z[0] + lugares[id].terreno.z[1]) / 2.0)
+		if id != "praca":
+			igual(Interface.marca.get("nome", ""), lugares[id].nome, "clicar em " + id)
+		Interface.marcar("", null)
+	Interface.definir_objetivo("Atender furto em comércio na Avenida Nove de Julho Nova, altura do número 200", Vector3(120, 0, 60))
+	for escala: float in Interface.Preferencias.TEXTOS:
+		get_window().content_scale_factor = escala
+		Interface.abrir_proprio("mapa")
+		_clicar_no_mapa(-60.0, -170.0)
+		await quadros(4)
+		tela = Interface._painel
+		var ultimo: Control = tela.find_child(lugares.keys()[-1], true, false)
+		var rolagem: Control = ultimo.get_parent().get_parent()
+		conferir(rolagem.get_global_rect().grow(1.0).encloses(ultimo.get_global_rect()), "a lista inteira cabe com o texto em %.2f" % escala)
+		conferir(get_window().get_visible_rect().encloses(tela._folha.get_global_rect()), "a folha cabe na tela em %.2f" % escala)
+		var nomes: Dictionary = tela._rotulos()
+		for id: String in nomes:
+			for outro: String in nomes:
+				if id == outro:
+					continue
+				var t: Dictionary = lugares[outro].terreno
+				conferir(not nomes[id].caixa.intersects(nomes[outro].caixa), "nomes de %s e %s não se cobrem em %.2f" % [id, outro, escala])
+				conferir(outro == "praca" or not nomes[id].caixa.intersects(tela._ret(t.x, t.z)), "nome de %s fora de %s em %.2f" % [id, outro, escala])
+	get_window().content_scale_factor = 1.0

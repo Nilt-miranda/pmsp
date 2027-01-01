@@ -294,3 +294,25 @@ func _denuncia_longe() -> void:
 	var n: Node3D = Ocorrencias.rua.atual().get("npc")
 	if n:
 		n.global_position = Mundo.calcada_perto(Jogo.jogador.global_position + Vector3(100, 0, 8))
+
+
+## Viatura andando perto do posto, com o tanque quase no fim.
+func _reserva() -> void:
+	await _dirigindo()
+	Quartel.viatura.combustivel = 0.1
+	Quartel.viatura.linear_velocity = Vector3.RIGHT * 9.0
+	await get_tree().create_timer(0.3).timeout
+
+
+func _tanque() -> void:
+	await _dirigindo()
+	Quartel.viatura.combustivel = 0.7
+
+
+## Rua Itapuã para o norte: quadra à direita, farmácia e pronto-socorro adiante. Na moto da ROCAM.
+func _lugares() -> void:
+	await _na_rua(Vector3(128, 0.15, 90), Vector3.FORWARD)
+	Quartel.patrulha.viatura = Veiculos.criar("moto_rocam", Transform3D(Basis.looking_at(Vector3.FORWARD), Vector3(122.5, 0.1, 70)))
+	Quartel.viatura.entrar(Jogo.jogador, "motorista")
+	for i in 90:
+		await get_tree().process_frame

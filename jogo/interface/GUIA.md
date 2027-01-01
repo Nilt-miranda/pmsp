@@ -62,6 +62,8 @@ Atalhos: `Estilo.texto, botao, campo, etiqueta, carimbo, moldura, linha, coluna,
 ## Minimapa, marca e barras
 - Minimapa (`minimapa.gd`): gira com a câmera. Seta = você; carro claro com faixa vermelha = viatura; argola vermelha = objetivo; X azul = marca; ponto amarelo que pulsa = alguém na calçada chamando a polícia (`Ocorrencias.rua`, só denúncia, some ao ser atendida ou desistir). Fora da área, o sinal fica na beirada. O caminho vai até a marca; sem marca, até o objetivo (`Veiculos.rota` dirigindo, `Mundo.rota_a_pe` a pé), refeito no máximo a cada 0,4 s e só se alguém andou.
 - `marcar(nome, pos)` / `marcar("", null)`; `Interface.marca` = {nome, pos, chegada} ou {}. No guia (M), clicar em qualquer ponto marca; clicar na marca apaga. Ao chegar, some sozinha com aviso.
+- Lugares: prédio é bege no minimapa e escuro no guia; chão aberto tem cor própria (`Minimapa.ABERTOS`: praça verde, quadra tijolo, estacionamento e posto cinza). Lugar novo no `mapa.json` já entra na lista (duas colunas, cabe inteira com o texto grande); se o nome encostar no vizinho, ajuste `LADO_DO_NOME` e `NOME_CURTO` em `telas/mapa.gd`.
+- Medidor (`medidor.gd`): tira em cima do minimapa, só dentro de veículo: velocidade e, em viatura e moto ROCAM, o tanque; vermelho e "Reserva" quando `na_reserva()`.
 - Barras (`barras.gd`): alimentação, energia, estresse e saúde da `Vida`. Apagadas quando está tudo bem; com `Vida.alertas()`, o nome vira o texto do aviso e a barra acende, vermelha se for grave.
 
 ## Registros

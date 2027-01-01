@@ -14,6 +14,9 @@ const PULSO := 1.8 ## segundos de cada pulsada de quem chama
 const RUA := Color("#666C70")
 const RUA_BORDA := Color("#0C0E10")
 const CANETA := Color("#24477A") ## a mesma da marca no guia de ruas
+## Lugares que são chão, não prédio: no minimapa e, mais claros, no guia de papel.
+const ABERTOS := {"praca": Color("#4B5C3C"), "quadra": Color("#7C4F3A"), "estacionamento": Color("#4A5258"), "posto": Color("#4A5258")}
+const PREDIO := Color("#8E8672")
 const CAMINHO_MARCA := Color("#7FB2EA")
 const CAMINHO_OBJETIVO := Color("#E8656D")
 
@@ -218,7 +221,9 @@ func _desenhar_chao() -> void:
 	_chao.draw_rect(Rect2(-l, -l, 2.0 * l, 2.0 * l), Color("#23282B"))
 	for id: String in m.lugares:
 		var t: Dictionary = m.lugares[id].terreno
-		_chao.draw_rect(Rect2(t.x[0], t.z[0], t.x[1] - t.x[0], t.z[1] - t.z[0]), Color("#8E8672") if m.lugares[id].interior else Color("#4B5C3C"))
+		var r := Rect2(t.x[0], t.z[0], t.x[1] - t.x[0], t.z[1] - t.z[0])
+		_chao.draw_rect(r, ABERTOS.get(id, PREDIO))
+		_chao.draw_rect(r, RUA_BORDA, false, 1.5) # vizinhos colados não viram um bloco só
 	var a: float = m.ruas.extensao[0]
 	var z: float = m.ruas.extensao[1]
 	for passo in 2:

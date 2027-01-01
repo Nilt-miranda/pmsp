@@ -5,6 +5,7 @@ const Estilo := preload("res://interface/estilo.gd")
 const Faixa := preload("res://interface/faixa.gd")
 const Minimapa := preload("res://interface/minimapa.gd")
 const Barras := preload("res://interface/barras.gd")
+const Medidor := preload("res://interface/medidor.gd")
 const MAX_AVISOS := 4
 ## Distância em que a marca do mapa se dá por alcançada (de carro, para-se na rua, longe da porta).
 const CHEGOU_A_PE := 6.0
@@ -18,6 +19,7 @@ var _marca: Faixa
 var _canto: VBoxContainer ## minimapa e barras
 var _minimapa := Minimapa.new()
 var _barras := Barras.new()
+var _medidor := Medidor.new()
 var _avisos: VBoxContainer
 var _fila: Array[Dictionary] = []
 var _legendas: VBoxContainer
@@ -67,6 +69,7 @@ func _init() -> void:
 	_canto.add_theme_constant_override("separation", 0)
 	_canto.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_canto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canto.add_child(_medidor)
 	_canto.add_child(_minimapa)
 	_canto.add_child(_barras)
 	_zona("inf_esq", Control.PRESET_BOTTOM_LEFT).add_child(_canto)
@@ -340,6 +343,8 @@ func _process(delta: float) -> void:
 	_data.text = Relogio.texto_data()
 	_zonas.inf_dir.visible = not Interface.radio_na_tela()
 	_apontar_faixas()
+	var v: Variant = Jogo.jogador.get("veiculo") if is_instance_valid(Jogo.jogador) else null
+	_medidor.atualizar(v if is_instance_valid(v) else null, delta)
 
 
 ## Posição atual do destino: Vector3 ou null.
