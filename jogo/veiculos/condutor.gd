@@ -250,6 +250,9 @@ func _preparar() -> void:
 			atual = {"no": dentro, "ini": k, "fim": n - 1, "de": malha.rumo_de(p - _pontos[k - 1] if k > 0 else v.frente()), "para": 0}
 			atual.para = atual.de
 			_cruz.append(atual)
+	# O caminho ainda acaba dentro da esquina: a saída é para onde aponta o último trecho, não "reto".
+	if not atual.is_empty() and n - 1 > int(atual.ini):
+		atual.para = malha.rumo_de(_pontos[n - 1] - _pontos[n - 2])
 
 
 func _comprimento_ate(k: int) -> float:
@@ -420,7 +423,8 @@ func _perceber(delta: float) -> void:
 	if _reservado != NENHUM and (c.is_empty() or c.no != _reservado):
 		_soltar_cruzamento()
 	if not c.is_empty():
-		var dentro: bool = _i >= int(c.ini)
+		# Passar um pouco do ponto de parada (moto freia curta) não é estar dentro: sem a vez, ainda espera ali.
+		var dentro: bool = _i > int(c.ini) or (_i == int(c.ini) and _reservado == c.no)
 		var ate: float = 0.0 if dentro else _comprimento_ate(c.ini) - v.comprimento / 2.0
 		if _urgente and ate < 30.0:
 			alvo = minf(alvo, (15.0 if modo == "fuga" else 9.5) + maxf(0.0, ate) * 0.45)
@@ -429,7 +433,7 @@ func _perceber(delta: float) -> void:
 		if na_fila and not dentro and not _urgente:
 			_soltar_cruzamento()
 		elif ate < vel * vel / (2.0 * dec) + 9.0:
-			var pode := dentro or _urgente or _ignora_sinal or _sinal_aberto(c, ate, vel)
+			var pode := dentro or _urgente or _ignora_sinal or _sinal_aberto(c, maxf(ate, 0.0), vel)
 			if not pode:
 				espera_a_vez = true
 			if pode and Veiculos.transito.pedir_cruzamento(c.no, v, c.de, c.para, dentro or _urgente):
