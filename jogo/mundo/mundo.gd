@@ -5,6 +5,7 @@ const Planta := preload("res://mundo/planta.gd")
 const Sinais := preload("res://mundo/sinais.gd")
 const Pedestres := preload("res://mundo/pedestres.gd")
 const Comunidade := preload("res://mundo/comunidade.gd")
+const Lugares := preload("res://mundo/lugares.gd")
 
 var interior_atual := ""
 var bairro_atual := ""
@@ -85,6 +86,18 @@ func malha_pedestres() -> Dictionary:
 func rota_a_pe(de: Vector3, para: Vector3) -> PackedVector3Array:
 	_garantir_malha()
 	return _malha.rota(de, para)
+
+
+## Vagas de dentro do terreno, no piso, com -Z para a frente do carro: 14 no estacionamento, 4 no posto (ao lado das
+## bombas), [] nos outros.
+func vagas_do_lugar(id: String) -> Array[Transform3D]:
+	return Lugares.vagas(id)
+
+
+## Posições no piso. posto: caixa, bomba_1, bomba_2, entrada, saida; estacionamento: guarita, entrada;
+## quadra: centro, gol_a, gol_b, arquibancada, portao; farmacia: porta. {} nos outros. Entrada e saída ficam na guia.
+func pontos_do_lugar(id: String) -> Dictionary:
+	return Lugares.pontos(id)
 
 
 func _garantir_malha() -> void:

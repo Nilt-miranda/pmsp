@@ -206,3 +206,30 @@ func _tocam(c: Dictionary, triangulos: PackedVector3Array) -> bool:
 		if not tri.is_empty():
 			return true
 	return false
+
+
+## Vagas e pontos dos lugares novos: quantidade, dentro do terreno, sem um carro em cima do outro.
+func teste_lugares_contrato() -> void:
+	igual(["posto", "estacionamento", "quadra", "farmacia", "bar"].map(func(id: String) -> int: return Mundo.vagas_do_lugar(id).size()), [4, 14, 0, 0, 0], "vagas")
+	var nomes := {"posto": ["caixa", "bomba_1", "bomba_2", "entrada", "saida"], "estacionamento": ["guarita", "entrada"],
+		"quadra": ["centro", "gol_a", "gol_b", "arquibancada", "portao"], "farmacia": ["porta"], "bar": []}
+	for id: String in nomes:
+		var pontos: Dictionary = Mundo.pontos_do_lugar(id)
+		igual(pontos.keys(), nomes[id], "pontos de " + id)
+		var t := Planta.terreno(id)
+		for n: String in pontos:
+			var p := Vector2(pontos[n].x, pontos[n].z)
+			if n in ["entrada", "saida"] or id == "farmacia":
+				conferir(not t.has_point(p) and t.grow(3.0).has_point(p), "%s de %s na calçada do lugar" % [n, id])
+			else:
+				conferir(t.has_point(p), "%s dentro de %s" % [n, id])
+		var caixas: Array[Rect2] = []
+		for v: Transform3D in Mundo.vagas_do_lugar(id):
+			var de_lado := absf(v.basis.z.x) > 0.5
+			var tamanho := Vector2(4.9, 2.1) if de_lado else Vector2(2.1, 4.9)
+			var c := Rect2(Vector2(v.origin.x, v.origin.z) - tamanho / 2.0, tamanho)
+			conferir(t.encloses(c), "vaga dentro do terreno de %s: %s" % [id, c])
+			conferir(not caixas.any(func(o: Rect2) -> bool: return o.grow(0.25).intersects(c)), "vagas com folga em " + id)
+			for n: String in pontos:
+				conferir(not c.has_point(Vector2(pontos[n].x, pontos[n].z)), "%s de %s fora das vagas" % [n, id])
+			caixas.append(c)
