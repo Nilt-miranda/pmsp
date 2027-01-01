@@ -8,6 +8,8 @@ Denúncia na calçada, flagrante, roubado parado e aviso de câmera, como em `TA
 - 12 pedaços de patrulha de 2 h, das 7h às 19h: nenhuma viatura presa (maior parada 17 min, o cartão dura 15), nada sobrou na rua.
 - Mistura em blocos de 4 turnos: 19 a 23 acontecimentos por bloco (quatro blocos): 8 a 12 denúncias, 3 a 6 flagrantes, 2 a 5 câmeras, 3 ou 4 roubados parados.
 - De ponta a ponta: denúncia e roubado parado até o BO; câmera e flagrante com prisão até a delegacia; salvar e carregar com roubado parado do dia.
+- Fila de três carros colados atrás da viatura parada se desfaz sozinha (maior tempo parado 9 s). Esquina: nenhum par com a vez em caminhos que se cortam, em 3 sorteios de 1 min.
+- Teste geral só com o que estava em commit: 62 áreas de 63; a que faltou foi o procurado que correu no meio da abordagem (regra do jogo), e passou nas três repetições.
 
 **Falta**
 - Tudo o que está em "Falta" da 0.2 (FPS com o PC livre, partida do diretor, sons, cores das viaturas).

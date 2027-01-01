@@ -57,11 +57,19 @@ func teste_sem_motivo_pesa() -> void:
 
 
 func teste_procurado_detido() -> void:
-	var p := _montar({"procurado": true, "motivo_procurado": "roubo", "cooperacao": 100.0})
-	_robo.plano = ["firme", "posicionar", "documento", "motivo", "denuncia", "radio"]
-	_robo.depois = ["decidir", "detido", "documento", "radio"]
-	p.luta = "rendido"
-	var r: Dictionary = await Abordagem.abordar(p, {"motivo": "homem rondando a loja", "ocorrencia": {"id": 1}})
+	var ficha := {"procurado": true, "motivo_procurado": "roubo", "cooperacao": 100.0}
+	var p := _montar(ficha)
+	var r := {}
+	for vez in 4: # procurado pode correr no meio da abordagem: é regra do jogo, então tenta com outro
+		if vez > 0:
+			p = _pessoa(ficha.merged({"id": 10 + vez}))
+		_robo.plano = ["firme", "posicionar", "documento", "motivo", "denuncia", "radio"]
+		_robo.depois = ["decidir", "detido", "documento", "radio"]
+		p.luta = "rendido"
+		r = await Abordagem.abordar(p, {"motivo": "homem rondando a loja", "ocorrencia": {"id": 1}})
+		if r.decisao != "fugiu":
+			break
+		await _livre()
 	igual(r.decisao, "detido", "decisão")
 	conferir(p.algemado, "algemado")
 	igual(_sinais.detido, 1, "npc_detido uma vez")
@@ -224,7 +232,9 @@ func teste_veiculo_regular() -> void:
 func teste_veiculo_licenciamento() -> void:
 	_montar()
 	var c := _carro({"situacao": "licenciamento_vencido", "sinais": ["farol_apagado"]})
-	_robo.plano = ["firme", "motivo", "farol_apagado", "papeis", "doc_carro"]
+	_robo.plano = ["firme", "motivo", "farol_apagado"]
+	for vez in 5: # o motorista pode enrolar: insiste, que cada pedido aumenta a chance
+		_robo.plano.append_array(["papeis", "doc_carro"])
 	_robo.depois = ["decidir", "autuado", "papeis", "doc_carro"]
 	var r: Dictionary = await Abordagem.abordar(c)
 	igual(r.decisao, "autuado", "autuado")
