@@ -37,3 +37,7 @@ Leitura: o dia cheio cansa (o efeito começa abaixo de 40 de energia, no fim do 
 
 ## Dinheiro do mês
 Salário líquido R$ 3.250 no 5º dia útil; aluguel R$ 1.350 (vence dia 10); luz a partir de R$ 92 mais o consumo (vence dia 20); academia R$ 110, ou R$ 190 com luta. Os valores são fictícios, escolhidos para o equilíbrio do jogo, não uma tabela da PMESP.
+
+## Farmácia
+Aberta das 7h às 22h. Cada item é usado no balcão, gasta 5 min e tem intervalo; sem efeito possível, a venda fica bloqueada e diz por quê.
+Curativo R$ 14,90 (saúde +8, só para quem levou dano, 12 h); analgésico R$ 9,90 (cansaço muscular −12, perto de 5 h de descanso, 8 h); soro R$ 6,90 (cansaço −5, alimentação +4, 6 h); vitamina C R$ 17,90 (saúde +3, 24 h); camomila R$ 5,50 (estresse −4, 8 h). O pronto-socorro continua sendo o lugar de quem está mal: saúde +35.

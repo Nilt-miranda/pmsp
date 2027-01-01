@@ -256,6 +256,99 @@ func teste_mercado() -> void:
 	conferir(not Vida.mercado.aberto(), "fecha à noite")
 
 
+func teste_farmacia_pelos_pontos() -> void:
+	await iniciar_partida()
+	Relogio.correndo = false
+	Relogio.reiniciar(10, 0)
+	Mundo.entrar_interior("farmacia")
+	await quadros(5)
+	_conferir_pontos(Vida.farmacia, ["balcao"])
+	Vida.dinheiro = 100.0
+	Vida.mudar_saude(-30.0)
+	Eventos.jogador_ferido.emit(30.0, null)
+	var saude: float = Vida.saude
+	Interface.respostas_teste.assign([0])
+	await Vida.farmacia.fazer(Vida.farmacia.atender)
+	igual(Relogio.minutos % 1440, 605, "compra gasta 5 min")
+	_perto(Vida.saude, saude + 8.0, 0.3, "curativo no balcão")
+	_perto(Vida.dinheiro, 85.1, 0.01, "pagou o curativo")
+	Interface.respostas_teste.assign([-1])
+	await Vida.farmacia.fazer(Vida.farmacia.atender)
+	_perto(Vida.dinheiro, 85.1, 0.01, "sair sem levar não cobra")
+	Relogio.reiniciar(23, 0)
+	Vida.fadiga = 50.0
+	Interface.respostas_teste.assign([1])
+	await Vida.farmacia.fazer(Vida.farmacia.atender)
+	igual(Interface.respostas_teste.size(), 1, "fechada nem abre a lista")
+	igual(Vida.fadiga, 50.0, "fechada não vende")
+	Interface.respostas_teste.clear()
+	Mundo.sair_interior()
+
+
+func teste_farmacia() -> void:
+	Relogio.reiniciar(10, 0)
+	Vida.novo_jogo()
+	var f := Vida.farmacia
+	var itens: Dictionary = f.regras().itens
+	igual(f.regras().ordem.size(), itens.size(), "todo item está na lista")
+	conferir(itens.size() in [4, 5], "4 ou 5 itens")
+	# Cada item: bloqueado sem necessidade; com ela cobra o preço, faz exatamente o que promete e tem intervalo.
+	for id: String in itens:
+		Vida.novo_jogo()
+		Vida.fadiga = 0.0
+		Vida.estresse = 0.0
+		Vida.fome = 100.0
+		Vida.saude = 100.0
+		igual(f.impedimento(id), itens[id].sem_efeito, "sem necessidade: " + id)
+		igual(f.comprar(id), {}, "não leva à toa: " + id)
+		igual(Vida.dinheiro, 350.0, "não cobra à toa: " + id)
+		Vida.fadiga = 50.0
+		Vida.estresse = 50.0
+		Vida.fome = 50.0
+		Vida.saude = 50.0
+		f.ferido = true
+		var antes := {"saude": 50.0, "fome": 50.0, "estresse": 50.0, "fadiga": 50.0, "energia": Vida.energia}
+		conferir(not f.comprar(id).is_empty(), "levou " + id)
+		_perto(Vida.dinheiro, 350.0 - itens[id].preco, 0.01, "preço de " + id)
+		for n: String in antes:
+			_perto(Vida.get(n), antes[n] + itens[id].efeitos.get(n, 0.0), 0.001, "%s depois de %s" % [n, id])
+			conferir(absf(itens[id].efeitos.get(n, 0.0)) <= 12.0, "efeito pequeno: " + id)
+		f.ferido = true
+		conferir(f.impedimento(id).begins_with("Você já usou"), "tem intervalo: " + id)
+		Relogio.minutos += int(itens[id].intervalo_horas) * 60
+		igual(f.impedimento(id), "", "liberado depois do intervalo: " + id)
+		Vida.dinheiro = 1.0
+		conferir(f.impedimento(id).begins_with("Seu saldo"), "sem saldo: " + id)
+		igual(f.comprar(id), {}, "sem saldo não leva: " + id)
+	Vida.novo_jogo()
+	Vida.saude = 50.0
+	conferir(f.impedimento("curativo") != "", "saúde baixa sem machucado não pede curativo")
+	Vida.saude = 98.0
+	igual(f.comprar("vitamina"), {"saude": 2.0}, "diz só o que mudou de fato")
+	Relogio.reiniciar(6, 59)
+	conferir(not f.aberta(), "fechada às 6h59")
+	Relogio.reiniciar(7, 0)
+	conferir(f.aberta(), "abre às 7h")
+	Relogio.reiniciar(22, 0)
+	conferir(not f.aberta(), "fecha às 22h")
+	# Save: intervalo e machucado voltam; save de antes da farmácia abre sem erro.
+	Relogio.reiniciar(10, 0)
+	Vida.novo_jogo()
+	Vida.fadiga = 50.0
+	f.comprar("analgesico")
+	f.ferido = true
+	var guardado: Dictionary = JSON.parse_string(JSON.stringify(Vida.exportar()))
+	Vida.novo_jogo()
+	Vida.importar(guardado)
+	conferir(f.ferido, "machucado volta do save")
+	conferir(f.impedimento("analgesico").begins_with("Você já usou"), "intervalo volta do save")
+	guardado.erase("farmacia")
+	guardado.saude = 60.0
+	Vida.importar(guardado)
+	conferir(f.ferido and f._usos.is_empty(), "save antigo com saúde baixa libera o curativo")
+	Vida.novo_jogo()
+
+
 func teste_contas_do_mes() -> void:
 	Jogo.estado = Jogo.Estado.JOGANDO
 	Relogio.reiniciar(0, 0)

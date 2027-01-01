@@ -1,10 +1,11 @@
 extends Node
 ## CONTRATO do agente `rotina`: necessidades, atributos, dinheiro, sono, treino, artes marciais.
-## Números em vida/dados/*.json. Casa, academia e mercado ligam os pontos dos interiores e são filhos deste nó.
+## Números em vida/dados/*.json. Casa, academia, mercado e farmácia ligam os pontos dos interiores e são filhos deste nó.
 
 const CasaVida := preload("res://vida/casa.gd")
 const AcademiaVida := preload("res://vida/academia.gd")
 const MercadoVida := preload("res://vida/mercado.gd")
+const FarmaciaVida := preload("res://vida/farmacia.gd")
 const ContasVida := preload("res://vida/contas.gd")
 const AbaCondicao := preload("res://vida/telas/aba_condicao.gd")
 const TelaBanco := preload("res://vida/telas/banco.gd")
@@ -34,6 +35,7 @@ var dormindo := false
 var casa: CasaVida
 var academia: AcademiaVida
 var mercado: MercadoVida
+var farmacia: FarmaciaVida
 var contas: ContasVida
 
 var _ultimo_banho := 0
@@ -55,7 +57,8 @@ func _ready() -> void:
 	casa = CasaVida.new()
 	academia = AcademiaVida.new()
 	mercado = MercadoVida.new()
-	for n: Node in [contas, casa, academia, mercado]:
+	farmacia = FarmaciaVida.new()
+	for n: Node in [contas, casa, academia, mercado, farmacia]:
 		add_child(n)
 	novo_jogo()
 	Relogio.minuto_passou.connect(_minuto)
@@ -114,6 +117,7 @@ func novo_jogo() -> void:
 	contas.novo_jogo()
 	academia.novo_jogo()
 	mercado.novo_jogo()
+	farmacia.novo_jogo()
 
 
 # --- Atributos ---
@@ -516,7 +520,8 @@ func exportar() -> Dictionary:
 	return {"energia": energia, "fome": fome, "estresse": estresse, "saude": saude, "dinheiro": dinheiro,
 		"atributos": atributos.duplicate(), "faixas": faixas.duplicate(), "faixas_judo": academia.faixa_maxima("judo"), "fadiga": fadiga, "estoque": estoque.duplicate(),
 		"marmitas": marmitas_na_mochila, "ultimo_banho": _ultimo_banho, "ultima_pratica": _ultima_pratica.duplicate(),
-		"ganho_hoje": _ganho_hoje.duplicate(), "contas": contas.exportar(), "academia": academia.exportar()}
+		"ganho_hoje": _ganho_hoje.duplicate(), "contas": contas.exportar(), "academia": academia.exportar(),
+		"farmacia": farmacia.exportar()}
 
 
 func importar(d: Dictionary) -> void:
@@ -541,3 +546,4 @@ func importar(d: Dictionary) -> void:
 	_ultimo_banho = int(d.get("ultimo_banho", Relogio.minutos))
 	contas.importar(d.get("contas", {}))
 	academia.importar(d.get("academia", {}))
+	farmacia.importar(d.get("farmacia", {}))

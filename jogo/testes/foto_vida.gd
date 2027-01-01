@@ -1,7 +1,7 @@
 extends Node
 ## uso_<ponto> mostra o corpo no lugar de uso.
-## foto ... partida=1 codigo=res://testes/foto_vida.gd tela=despertador|compras|supino|agachamento|esteira|saco|judo|faixa|contas|condicao|aulas|cama|fogao
-## tela=faixa aceita nivel=1 a 7 (judô).
+## foto ... partida=1 codigo=res://testes/foto_vida.gd tela=despertador|compras|supino|agachamento|esteira|saco|judo|faixa|contas|condicao|aulas|cama|fogao|farmacia
+## tela=faixa aceita nivel=1 a 7 (judô). tela=farmacia nivel=0 mostra só o balcão, com a dica de interação.
 
 
 func preparar(_raiz: Node) -> void:
@@ -39,6 +39,16 @@ func preparar(_raiz: Node) -> void:
 			Vida.casa.fazer(Vida.casa.deitar)
 		"fogao":
 			Vida.casa.fazer(Vida.casa.cozinhar)
+		"farmacia":
+			Relogio.reiniciar(15, 0)
+			Vida.saude = 72.0
+			Vida.farmacia.ferido = true
+			Vida.farmacia._usos = {"vitamina": Relogio.minutos - 300}
+			Mundo.entrar_interior("farmacia")
+			await get_tree().physics_frame
+			Jogo.jogador.teleportar(Vida.farmacia.marcador("balcao").global_transform)
+			if nivel != 0:
+				Vida.farmacia.fazer(Vida.farmacia.atender)
 		"despertador":
 			Interface.abrir_painel(preload("res://vida/telas/despertador.gd").new(1440 + 330, 1440 + 420))
 		"compras":

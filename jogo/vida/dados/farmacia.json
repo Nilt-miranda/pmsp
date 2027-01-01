@@ -1,0 +1,11 @@
+{
+  "abre": 7, "fecha": 22, "minutos": 5,
+  "ordem": ["curativo", "analgesico", "soro", "vitamina", "camomila"],
+  "itens": {
+    "curativo": {"nome": "Curativo e antisséptico", "preco": 14.9, "intervalo_horas": 12, "so_ferido": true, "efeitos": {"saude": 8}, "feito": "Machucado limpo e coberto.", "sem_efeito": "Você não tem machucado para cuidar."},
+    "analgesico": {"nome": "Analgésico simples", "preco": 9.9, "intervalo_horas": 8, "efeitos": {"fadiga": -12}, "feito": "A dor no corpo aliviou.", "sem_efeito": "Você não está com o corpo dolorido."},
+    "soro": {"nome": "Soro de reidratação", "preco": 6.9, "intervalo_horas": 6, "efeitos": {"fadiga": -5, "fome": 4}, "feito": "Soro tomado.", "sem_efeito": "Você está hidratado e alimentado."},
+    "vitamina": {"nome": "Vitamina C efervescente", "preco": 17.9, "intervalo_horas": 24, "efeitos": {"saude": 3}, "feito": "Vitamina do dia tomada.", "sem_efeito": "Sua saúde já está em dia."},
+    "camomila": {"nome": "Chá de camomila", "preco": 5.5, "intervalo_horas": 8, "efeitos": {"estresse": -4}, "feito": "Um copo quente e um minuto de silêncio.", "sem_efeito": "Você já está tranquilo."}
+  }
+}
