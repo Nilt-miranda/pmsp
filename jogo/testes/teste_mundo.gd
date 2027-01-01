@@ -3,6 +3,7 @@ extends "res://testes/caso.gd"
 const Planta := preload("res://mundo/planta.gd")
 const Quadras := preload("res://mundo/quadras.gd")
 const Mobiliario := preload("res://mundo/mobiliario.gd")
+const Lugares := preload("res://mundo/lugares.gd")
 const CHAPA_PARE := Vector3(0.36, 0.36, 0.0105) ## Meia medida; no modelo o meio dela fica a 2,45 m do chão e 4,55 cm à frente do poste.
 
 
@@ -149,7 +150,10 @@ func teste_placas_sem_atravessar() -> void:
 				if Vector2(o.x - p.t.origin.x, o.z - p.t.origin.z).length() < 0.6:
 					postes[o] += 1
 	var com_letreiro: Array = mob._placas.filter(func(p: Dictionary) -> bool: return not p.has("cruz")).map(func(p: Dictionary) -> Vector3: return p.t.origin)
-	igual(com_letreiro, quadras.letreiros.map(func(l: Dictionary) -> Vector3: return l.t.origin), "toda loja e todo galpão com letreiro")
+	var esperados: Array = quadras.letreiros.filter(func(l: Dictionary) -> bool: return l.origem != Quadras.Origem.SAIU).map(func(l: Dictionary) -> Vector3: return l.t.origin)
+	com_letreiro.sort()
+	esperados.sort()
+	igual(com_letreiro, esperados, "toda loja e todo galpão com letreiro")
 	conferir(com_letreiro.any(func(o: Vector3) -> bool: return o.x > 246.0) and com_letreiro.any(func(o: Vector3) -> bool: return o.z > 246.0), "letreiros também do lado de fora do distrito")
 	igual(por_cruz.size(), 25, "cruzamentos com placa de rua")
 	conferir(por_cruz.values().all(func(nomes: Dictionary) -> bool: return nomes.size() == 2), "cada cruzamento anuncia as duas ruas")
@@ -233,3 +237,65 @@ func teste_lugares_contrato() -> void:
 			for n: String in pontos:
 				conferir(not c.has_point(Vector2(pontos[n].x, pontos[n].z)), "%s de %s fora das vagas" % [n, id])
 			caixas.append(c)
+
+
+## Tudo que a cidade põe na rua, em texto: peça, posição e cor.
+func _cidade() -> Dictionary:
+	var q := Quadras.new()
+	q.planejar()
+	var m := Mobiliario.new()
+	m.planejar(q)
+	var s := {}
+	for chave: String in q.kit._lotes:
+		for l: Array in q.kit._lotes[chave]:
+			s["%s %s %s" % [chave.get_slice("|", 0), l[0], l[1]]] = (l[0] as Transform3D).origin
+	for p: Dictionary in m._placas:
+		s["placa %s %s" % [p.t, p.celula]] = (p.t as Transform3D).origin
+	return s
+
+
+## Os lugares novos só trocam o que havia no terreno deles e logo ao lado; o resto do distrito continua igual.
+func teste_cidade_em_volta_nao_muda() -> void:
+	var com := _cidade()
+	var lugares: Dictionary = Dados.mapa().lugares
+	var guardados := {}
+	for id in Lugares.NOVOS:
+		guardados[id] = lugares[id]
+		lugares.erase(id)
+	var sem := _cidade()
+	lugares.merge(guardados)
+	var longe: Array[String] = []
+	var trocas := 0
+	for par: Array in [[com, sem], [sem, com]]:
+		for chave: String in par[0]:
+			if par[1].has(chave):
+				continue
+			trocas += 1
+			var p: Vector3 = par[0][chave]
+			if not Lugares.NOVOS.any(func(id: String) -> bool: return Planta.terreno(id).grow(12.0).has_point(Vector2(p.x, p.z))):
+				longe.append(chave)
+	conferir(longe.is_empty(), "%d mudanças longe dos lugares novos: %s" % [longe.size(), longe.slice(0, 5)])
+	conferir(trocas > 10 and trocas < 60, "trocas só nos quatro terrenos: %d" % trocas)
+
+
+## Por onde entra carro não há poste, árvore, lixeira nem ponto de ônibus, e a guia está baixa.
+func teste_entradas_de_carro_livres() -> void:
+	await _rua()
+	for id: String in ["posto", "estacionamento"]:
+		var pontos: Dictionary = Mundo.pontos_do_lugar(id)
+		for n: String in pontos:
+			if not n in ["entrada", "saida"]:
+				continue
+			var p: Vector3 = pontos[n]
+			var chao := _raio(p, 1.8)
+			conferir(not chao.is_empty() and absf(chao.position.y - p.y) < 0.03, "guia baixa em %s de %s: %s" % [n, id, chao.get("position", "nada")])
+			# Do meio-fio para dentro, no sentido em que o carro cruza a calçada.
+			var dentro := Vector3.FORWARD if n == "entrada" else Vector3.RIGHT
+			var forma := BoxShape3D.new()
+			forma.size = Vector3(5.0, 2.2, 6.0)
+			var c := PhysicsShapeQueryParameters3D.new()
+			c.shape = forma
+			c.transform = Transform3D(Basis.looking_at(dentro), p + dentro * 2.0 + Vector3.UP * 1.5)
+			c.collision_mask = 1
+			var batidas: Array = Jogo.principal.get_world_3d().direct_space_state.intersect_shape(c)
+			conferir(batidas.is_empty(), "%s de %s livre: %s" % [n, id, batidas.map(func(b: Dictionary) -> String: return b.collider.name)])

@@ -7,6 +7,7 @@ const Kit := preload("res://mundo/kit.gd")
 const Comunidade := preload("res://mundo/comunidade.gd")
 const Construtor := preload("res://mundo/construtor.gd")
 const Chao := preload("res://mundo/chao.gd")
+const Lugares := preload("res://mundo/lugares.gd")
 const PLACA_RUA := Vector2(0.96, 0.24)
 const PLACA_AFASTADA := 0.06 ## Do eixo do poste até a beira da chapa; as presilhas do modelo contam com isso.
 const PLACA_MEIA_ESPESSURA := 0.012
@@ -19,6 +20,9 @@ var _kit: Kit
 var _quadras: Quadras
 var _placas: Array[Dictionary] = [] ## {t, l, a, celula, aceso, cruz só nas de rua}
 var _livre: Array[Vector3] = [] ## Pontos da rua que precisam ficar desimpedidos: x, z, raio.
+## O mesmo, só por causa de Lugares.NOVOS. Fica à parte porque _livre comanda o sorteio das calçadas: o que está aqui
+## tira a árvore ou a lixeira do caminho sem mudar as outras.
+var _livre_novo: Array[Vector3] = []
 var _celulas: Dictionary
 var _usos := {} ## Letreiro -> onde já apareceu.
 var _rng := RandomNumberGenerator.new()
@@ -38,23 +42,29 @@ func planejar(quadras: Quadras) -> void:
 	_miolos()
 	_comunidade()
 	_bordas()
+	_letreiros_novos()
 
 
 func _reservar() -> void:
 	for id: String in Dados.mapa().lugares:
 		var p := Dados.vetor(Dados.lugar(id).porta) + Dados.vetor(Dados.lugar(id).frente) * 2.4
-		_livre.append(Vector3(p.x, p.z, 2.4))
+		(_livre_novo if id in Lugares.NOVOS else _livre).append(Vector3(p.x, p.z, 2.4))
 	for q in Planta.quarteiroes():
 		var r: Rect2 = q.rua
 		var lista: Array[Dictionary] = Planta.rebaixos_fixos(q)
 		lista.append_array(_quadras.rebaixos[q.id])
+		lista.append_array(_quadras.rebaixos_de_antes[q.id])
 		for b in lista:
 			var p: Vector2 = {"N": Vector2(b.t, r.position.y), "S": Vector2(b.t, r.end.y), "O": Vector2(r.position.x, b.t), "L": Vector2(r.end.x, b.t)}[b.lado]
-			_livre.append(Vector3(p.x, p.y, b.largura / 2.0 + 0.7))
+			(_livre_novo if b.get("origem") == Quadras.Origem.NOVO else _livre).append(Vector3(p.x, p.y, b.largura / 2.0 + 0.7))
 
 
 func _desimpedido(p: Vector3, folga := 0.0) -> bool:
-	for l in _livre:
+	return _longe(_livre, p, folga)
+
+
+func _longe(lista: Array[Vector3], p: Vector3, folga: float) -> bool:
+	for l in lista:
 		if Vector2(l.x - p.x, l.y - p.z).length() < l.z + folga:
 			return false
 	return true
@@ -64,11 +74,27 @@ func _desimpedido(p: Vector3, folga := 0.0) -> bool:
 func _na_vitrine(p: Vector3) -> bool:
 	for id: String in Dados.mapa().lugares:
 		var l := Dados.lugar(id)
-		if l.interior and Dados.vetor(l.porta).distance_to(p) < (13.0 if id == "hospital" else 10.5):
+		if l.interior and not id in Lugares.NOVOS and Dados.vetor(l.porta).distance_to(p) < (13.0 if id == "hospital" else 10.5):
 			return true
+	return _perto_de_letreiro(p, false)
+
+
+func _perto_de_letreiro(p: Vector3, novo: bool) -> bool:
 	for l in _quadras.letreiros:
-		if Vector2(l.t.origin.x - p.x, l.t.origin.z - p.z).length() < 3.9:
+		if (l.origem == Quadras.Origem.NOVO) == novo and Vector2(l.t.origin.x - p.x, l.t.origin.z - p.z).length() < 3.9:
 			return true
+	return false
+
+
+## Atrapalharia a entrada, a fachada ou a vista de um lugar novo?
+func _barrado(p: Vector3, folga := 0.5) -> bool:
+	if not _longe(_livre_novo, p, folga) or _perto_de_letreiro(p, true):
+		return true
+	for id: String in Lugares.FRENTE_LIMPA:
+		if Dados.mapa().lugares.has(id):
+			var local := Lugares.base(id).affine_inverse() * p
+			if local.z > 0.0 and local.z < 3.5 and absf(local.x) < Lugares.FRENTE_LIMPA[id]:
+				return true
 	return false
 
 
@@ -98,11 +124,17 @@ func _postes() -> void:
 		var para := Vector3(sin(p.giro), 0, cos(p.giro))
 		var ao_longo := Vector3(0, 0, 1) if p.eixo == 0 else Vector3(1, 0, 0)
 		var pos: Vector3 = p.pos
+		var antes := Vector3.INF ## Onde ele ficaria sem os lugares novos: é o que conta para o sorteio.
 		for desvio: float in [0.0, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5]:
-			if _desimpedido(p.pos + ao_longo * desvio, 0.1):
-				pos = p.pos + ao_longo * desvio
-				break
-		_ocupar(pos, 1.0)
+			var tenta: Vector3 = p.pos + ao_longo * desvio
+			if _desimpedido(tenta, 0.1):
+				if antes == Vector3.INF:
+					antes = tenta
+				if _longe(_livre_novo, tenta, -0.3): # Aperta a folga da garagem do vizinho antes de arrastar o poste.
+					pos = tenta
+					break
+		_ocupar(pos if antes == Vector3.INF else antes, 1.0)
+		_livre_novo.append(Vector3(pos.x, pos.z, 1.0))
 		_kit.por("poste", pos, para)
 		n += 1
 		if n % 4 == 0:
@@ -199,6 +231,7 @@ func _calcadas() -> void:
 					continue
 				if _na_vitrine(na_guia):
 					continue
+				var barrado := _barrado(na_guia)
 				if _rng.randf() < chance and not q.comunidade:
 					var especie := "arvore_a"
 					if q.bairro == "jardim_palmeiras":
@@ -206,45 +239,68 @@ func _calcadas() -> void:
 					var e := _rng.randf_range(0.82, 1.12)
 					var giro := _rng.randf() * TAU
 					var semente := _rng.randf()
+					if barrado:
+						continue
 					if especie == "palmeira" or not _copa_no_letreiro(na_guia, 3.0 * e):
 						_kit.por(especie, na_guia, Vector3.FORWARD.rotated(Vector3.UP, giro), Color.WHITE, semente, Vector3(e, e, e))
 				elif _rng.randf() < 0.3:
-					_kit.por("saco_lixo" if _rng.randf() < 0.55 else "lixeira", na_guia, dentro)
+					var peca := "saco_lixo" if _rng.randf() < 0.55 else "lixeira"
+					if not barrado:
+						_kit.por(peca, na_guia, dentro)
 			if avenida:
 				var meio := (a + b) / 2.0
 				for item: Array in [["ponto_onibus", meio - 6.0, 0.62, 2.8, -1.0], ["orelhao", meio + 9.0, 0.95, 1.0, 1.0], ["banca", meio + 24.0, 0.0, 0.0, 0.0]]:
 					if item[0] == "banca":
 						continue
+					var antes := Vector3.INF
 					for desvio: float in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 13.0, -13.0, 20.0, -20.0, 27.0, -27.0]:
 						var d: float = item[1] + desvio
 						var p := (Vector3(d, Planta.ALTURA, l[1]) if no_x else Vector3(l[1], Planta.ALTURA, d)) + dentro * float(item[2])
 						if _desimpedido(p, item[3]) and not _na_vitrine(p):
-							_kit.por(item[0], p, dentro * float(item[4]))
-							_ocupar(p, item[3])
-							break
+							if antes == Vector3.INF:
+								antes = p
+							if not _barrado(p, item[3]):
+								_kit.por(item[0], p, dentro * float(item[4]))
+								_livre_novo.append(Vector3(p.x, p.z, item[3]))
+								break
+					if antes != Vector3.INF:
+						_ocupar(antes, item[3])
 
 
 ## Placas das lojas e galpões, a partir do letreiro número `desde`.
 func _letreiros(desde := 0) -> void:
 	for l: Dictionary in _quadras.letreiros.slice(desde):
-		# Fica com o nome cujo uso mais próximo está mais longe daqui: vizinhos nunca repetem.
-		var o: Vector3 = l.t.origin
-		var opcoes: Array = _celulas[l.ramo]
-		var melhor: Array = opcoes[0]
-		var folga := -1.0
-		var inicio := _rng.randi() % opcoes.size()
-		for k in opcoes.size():
-			var c: Array = opcoes[(inicio + k) % opcoes.size()]
-			var d := 9999.0
-			for u: Vector3 in _usos.get(str(c), []):
-				d = minf(d, u.distance_to(o))
-			if d > folga:
-				folga = d
-				melhor = c
-		if not _usos.has(str(melhor)):
-			_usos[str(melhor)] = []
-		_usos[str(melhor)].append(o)
+		if l.origem != Quadras.Origem.NOVO:
+			_letreiro(l)
+
+
+## Fica com o nome cujo uso mais próximo está mais longe daqui: vizinhos nunca repetem.
+func _letreiro(l: Dictionary) -> void:
+	var o: Vector3 = l.t.origin
+	var opcoes: Array = _celulas[l.ramo]
+	var melhor: Array = opcoes[0]
+	var folga := -1.0
+	var inicio := _rng.randi() % opcoes.size()
+	for k in opcoes.size():
+		var c: Array = opcoes[(inicio + k) % opcoes.size()]
+		var d := 9999.0
+		for u: Vector3 in _usos.get(str(c), []):
+			d = minf(d, u.distance_to(o))
+		if d > folga:
+			folga = d
+			melhor = c
+	if not _usos.has(str(melhor)):
+		_usos[str(melhor)] = []
+	_usos[str(melhor)].append(o)
+	if l.origem != Quadras.Origem.SAIU:
 		_placas.append({"t": l.t, "l": l.l, "a": l.l / 4.0, "celula": melhor, "aceso": 0.75 if l.ramo == "loja" else 0.0})
+
+
+## Lojas que entraram na sobra ao lado de um lugar novo. Por último, para não mexer no nome das outras.
+func _letreiros_novos() -> void:
+	for l in _quadras.letreiros:
+		if l.origem == Quadras.Origem.NOVO:
+			_letreiro(l)
 
 
 # --------------------------------------------------------------- praça
