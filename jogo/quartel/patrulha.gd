@@ -15,6 +15,7 @@ const ESPERA_BRIGA := 20.0 ## quem está em luta quando o jogador embarca
 const BUSCA_PERTO := 7.0 ## vindo buscar, a viatura para a esta distância do jogador
 const COLEGA_PERDIDO := 40.0
 const ESPERA_NA_RUA := 15 ## minutos parado por causa de alguém na calçada, com o jogador ainda sentado
+const TRAVADO_PERTO := 4.0 ## segundos sem conseguir andar, já perto de quem chamou
 const LONGE_DA_VIATURA := 35.0
 const ACELERADO := 14.0
 
@@ -400,7 +401,14 @@ func _retomar_marcha() -> void:
 	if _alguem_fora():
 		_decidir()
 		return
-	if not _ao_volante() or viatura.ia == null or viatura.ia.modo != "" or not viatura.parado():
+	if not _ao_volante() or viatura.ia == null or not viatura.parado():
+		return
+	# Alguma coisa na frente segura a viatura a poucos metros de quem chamou: atende dali mesmo.
+	if rumo.get("tipo", "") == "rua" and rumo.ate == 0 and not _perguntando and viatura.ia.modo != "" and viatura.ia.parado_ha > TRAVADO_PERTO \
+			and viatura.global_position.distance_to(Dados.vetor(rumo.pos)) < 30.0:
+		viatura.ia.encostar()
+		return
+	if viatura.ia.modo != "":
 		return
 	if not Ocorrencias.ativa.is_empty():
 		var pos: Variant = _destino_da_ocorrencia()

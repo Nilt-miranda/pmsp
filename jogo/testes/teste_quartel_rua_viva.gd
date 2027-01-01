@@ -45,8 +45,17 @@ func teste_denuncia_atendida() -> void:
 	conferir(await _na_avenida(), "rodando")
 	_menu({"Tem gente": "Encostar", "Pessoa que chamou": "Passar ao COPOM"})
 	conferir(await _forcar("denuncia", {"motivo": "garagem"}), "alguém acenou")
-	conferir(await ate(func(): return not _fim.is_empty() or (Quartel.patrulha.rumo.get("ate", 0) > 0 and _vtr.parado()), 90.0),
+	Relogio.correndo = true # a cada minuto o colega confere se ficou parado à toa
+	var travou := [""]
+	await ate(func():
+		if travou[0] == "" and _vtr.ia and _vtr.ia.modo != "" and _vtr.ia.parado_ha > 2.0:
+			travou[0] = _situacao()
+		return not _fim.is_empty() or (Quartel.patrulha.rumo.get("ate", 0) > 0 and _vtr.parado()), 25.0)
+	if travou[0] != "":
+		print("       travou antes de encostar" + travou[0])
+	conferir(await ate(func(): return not _fim.is_empty() or (Quartel.patrulha.rumo.get("ate", 0) > 0 and _vtr.parado()), 65.0),
 		"encostou" + _situacao())
+	Relogio.correndo = false
 	await quadros(120) # tempo de a conversa abrir pela janela
 	if _fim.is_empty():
 		conferir(_vtr.global_position.distance_to(Ocorrencias.rua.atual().get("pos", Vector3.INF)) < 25.0, "perto" + _situacao())
@@ -96,4 +105,37 @@ func _situacao() -> String:
 	var pos: Vector3 = ev.get("pos", Vector3.ZERO)
 	return " (rumo %s, viatura %s a %.0f km/h, ia '%s', acontecimento %s em %s, local %s, a %.1f m)" % [Quartel.patrulha.rumo,
 		_vtr.global_position.round(), _vtr.velocidade_kmh(), _vtr.ia.modo if _vtr.ia else "", ev.get("fase", "nada"), pos.round(),
-		_vtr.to_local(pos).round(), _vtr.global_position.distance_to(pos)]
+		_vtr.to_local(pos).round(), _vtr.global_position.distance_to(pos)] + _na_frente()
+
+
+func _na_frente() -> String:
+	var o: Dictionary = _vtr.ia._obstaculo(_vtr.ia._lateral, 25.0) if _vtr.ia and _vtr.ia.modo != "" else {}
+	if o.is_empty():
+		return " nada na frente, parado há %.0f s" % (_vtr.ia.parado_ha if _vtr.ia else 0.0)
+	return " na frente a %.1f m: %s em %s, dono %s, parado há %.0f s" % [o.folga, o.no.ficha.get("papel", o.no.ficha.get("modelo", "?")) if "ficha" in o.no else String(o.no.name),
+		o.no.global_position.round(), o.no.get("dono"), _vtr.ia.parado_ha]
+
+
+## O roubado do dia pode estar na guia logo antes de quem chama: a viatura que não consegue contornar atende dali mesmo.
+func teste_encosta_atras_de_estacionado() -> void:
+	conferir(await _na_avenida(), "rodando")
+	_menu({})
+	var carro: Node3D = Veiculos.estacionar_perto(Veiculos.nova_ficha("hatch"), Vector3(-30, 0, 7))
+	conferir(carro != null, "há vaga")
+	if carro == null:
+		return
+	var r: PackedVector3Array = Veiculos.rota(Vector3(-100, 0, 2), Vector3(60, 0, 2))
+	for adiante: float in [6.0, 9.0, 12.0]:
+		var alvo := Vector3(carro.global_position.x + adiante, 0, 10)
+		_vtr.parar_ia()
+		_vtr.teleportar(Transform3D(Basis.looking_at((r[1] - r[0]).slide(Vector3.UP)), Vector3(carro.global_position.x - 45.0, 0.1, r[0].z)))
+		await quadros(10)
+		Relogio.correndo = true
+		Quartel.patrulha.ir(alvo, "rua")
+		conferir(await ate(func(): return Quartel.patrulha.rumo.get("ate", 0) > 0 and _vtr.parado(), 20.0), "alvo %.0f m depois do carro: não encostou, a %.0f m, %.0f km/h" % [
+			adiante, _vtr.global_position.distance_to(alvo), _vtr.velocidade_kmh()])
+		Relogio.correndo = false
+		conferir(_vtr.global_position.distance_to(alvo) < 30.0, "parou a %.0f m de quem chamou" % _vtr.global_position.distance_to(alvo))
+		print("       alvo %.0f m depois do carro: parou a %.0f m" % [adiante, _vtr.global_position.distance_to(alvo)])
+	conferir(carro.dano < 1.0, "não bateu no estacionado")
+	carro.queue_free()
