@@ -241,6 +241,12 @@ func beira_para_chamar(pos: Vector3, alvo: Node3D) -> PackedVector3Array:
 			perto_dali.append(Estorvos.do_veiculo(v))
 	var ali := perto_dali.filter(func(e: Dictionary) -> bool: return Vector2(base.x, base.z).distance_squared_to(e.c) < 324.0)
 	var olho := alvo.global_position
+	# Os candidatos ficam a menos de 12 m de `base`: só quem está neste corredor pode tapar a vista de algum deles.
+	var base2 := Vector2(base.x, base.z)
+	var olho2 := Vector2(olho.x, olho.z)
+	var na_vista := perto_dali.filter(func(e: Dictionary) -> bool:
+		return Geometry2D.get_closest_point_to_segment(e.c, base2, olho2).distance_squared_to(e.c) < 256.0)
+	var na_chegada := perto_dali.filter(func(e: Dictionary) -> bool: return base2.distance_squared_to(e.c) < 900.0)
 	var melhor := PackedVector3Array([base])
 	var nota := INF
 	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
@@ -262,9 +268,11 @@ func beira_para_chamar(pos: Vector3, alvo: Node3D) -> PackedVector3Array:
 			if not quadra.has_point(Vector2(p.x, p.z)):
 				continue
 			var por := p - d # pelo meio da calçada, que é livre, e só então até a beira
-			if Estorvos.na_linha(perto_dali, olho, p):
+			if Estorvos.na_linha(na_vista, olho, p):
 				n += 8.0
-			if Estorvos.na_linha(perto_dali, p + d * 3.5 + ao_longo * vem * 14.0, p):
+				if n >= nota:
+					continue
+			if Estorvos.na_linha(na_chegada, p + d * 3.5 + ao_longo * vem * 14.0, p):
 				n += 5.0 # nem quando ele chegar mais perto
 			if n >= nota or Mundo.altura_piso(p) < 0.08 or not _livre(base, por) or not _livre(por, p):
 				continue
