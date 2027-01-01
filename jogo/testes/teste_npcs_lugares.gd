@@ -214,3 +214,25 @@ func teste_farmacia_por_dentro() -> void:
 	conferir(await ate(func(): return not Populacao.no_lugar("farmacia").is_empty(), 8.0), "abriu: a equipe chegou")
 	Mundo.sair_interior()
 	await _acabou()
+
+
+func teste_farmacia_pela_porta_da_rua() -> void:
+	for hora: Array in [[10, 1], [23, 0]]:
+		await _perto_de("farmacia", hora[0])
+		var porta: Vector3 = Dados.vetor(Dados.lugar("farmacia").porta)
+		Jogo.jogador.teleportar(Transform3D(Basis(), porta + Dados.vetor(Dados.lugar("farmacia").frente) * 0.8))
+		await quadros(5)
+		var alcas := get_tree().get_nodes_in_group("interativo").filter(func(n: Node) -> bool:
+			return Jogo.principal.exterior.is_ancestor_of(n) and n.global_position.distance_to(porta) < 1.6 and n.pode_interagir(Jogo.jogador))
+		igual(alcas.size(), 1, "uma porta na rua")
+		if alcas.is_empty():
+			return
+		alcas[0].interagir(Jogo.jogador)
+		await ate(func(): return Mundo.interior_atual == "farmacia", 5.0)
+		await quadros(20)
+		igual(Mundo.interior_atual, "farmacia", "entrou pela porta às %dh" % hora[0])
+		igual(Populacao.no_lugar("farmacia").filter(func(n): return n.ficha.funcao == "balconista").size(), hora[1], "balconista às %dh" % hora[0])
+		Mundo.sair_interior()
+		await quadros(10)
+		igual(Populacao.no_lugar("farmacia").size(), 0, "ninguém sobra depois de sair")
+	await _acabou()
