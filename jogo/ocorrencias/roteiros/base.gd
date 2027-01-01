@@ -163,6 +163,19 @@ func vaga(ao_longo: float) -> Transform3D:
 	return Transform3D(Basis.looking_at(lado.cross(Vector3.UP)), Vector3(c.x, 0.05, c.z) + lado * 2.8)
 
 
+## Ponto com nome do lugar do caso (Mundo.pontos_do_lugar), a `afastado` metros dele, no piso.
+func no_lugar(qual: String, afastado := Vector3.ZERO) -> Vector3:
+	var p: Vector3 = Mundo.pontos_do_lugar(d.lugar).get(qual, oc.pos) + afastado
+	return Vector3(p.x, Mundo.altura_piso(p), p.z)
+
+
+## Vagas livres de dentro do lugar do caso, da mais perto para a mais longe da entrada.
+func vagas_livres() -> Array[Transform3D]:
+	var l := Mundo.vagas_do_lugar(d.lugar).filter(func(t: Transform3D) -> bool: return Veiculos.lugar_livre(t.origin, 2.0))
+	l.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return a.origin.distance_to(oc.pos) < b.origin.distance_to(oc.pos))
+	return l
+
+
 func _distancia_da_via(p: Vector3) -> float:
 	var melhor := INF
 	if _eixo == Vector3.BACK:
@@ -175,6 +188,9 @@ func _distancia_da_via(p: Vector3) -> float:
 
 
 func pessoa(id: String, o_papel: String, onde: Vector3, dados := {}) -> Dictionary:
+	var daqui := _do_lugar(dados.get("funcao", ""), onde)
+	if daqui != null:
+		return _emprestar(id, o_papel, daqui, dados)
 	var f: Dictionary = Populacao.nova_ficha(o_papel)
 	f.genero = dados.get("genero", "m" if rng.randf() < 0.5 else "f")
 	var lista: Array = NOMES_M if f.genero == "m" else NOMES_F
@@ -184,7 +200,7 @@ func pessoa(id: String, o_papel: String, onde: Vector3, dados := {}) -> Dictiona
 	f.procurado = false
 	f.armado = ""
 	for k in ["nome", "idade", "temperamento", "cooperacao", "armado", "itens", "embriaguez", "procurado", "motivo_procurado",
-			"antecedentes", "reacao_forcada"]:
+			"antecedentes", "reacao_forcada", "funcao"]:
 		if dados.has(k):
 			f[k] = dados[k]
 	var no: Node3D = Populacao.criar(f, onde, "ocorrencia")
@@ -195,6 +211,35 @@ func pessoa(id: String, o_papel: String, onde: Vector3, dados := {}) -> Dictiona
 	a.papel = o_papel
 	a.bo = dados.get("bo", [])
 	if no and dados.has("animar"):
+		no.animar(dados.animar)
+	_pendurar(a)
+	return a
+
+
+## Quem já trabalha ou joga ali (ficha.funcao) entra na história em vez de aparecer um segundo igual.
+func _do_lugar(funcao: String, onde: Vector3) -> Node3D:
+	if funcao == "" or not Populacao.has_method("no_lugar"):
+		return null
+	for n: Node3D in Populacao.call("no_lugar", d.lugar):
+		if n.ficha.get("funcao", "") == funcao and n.dono != "ocorrencia" and n.global_position.distance_to(onde) < 40.0 \
+				and not n.estado in ["caido", "morto", "fugindo", "agredindo"]:
+			return n
+	return null
+
+
+func _emprestar(id: String, o_papel: String, no: Node3D, dados: Dictionary) -> Dictionary:
+	for k in ["temperamento", "cooperacao", "embriaguez", "itens"]:
+		if dados.has(k):
+			no.ficha[k] = dados[k]
+	no.dono = "ocorrencia"
+	no.parar()
+	var a := _novo_ator(id, no.global_position, dados)
+	a.ficha = no.ficha
+	a.nome = no.ficha.nome
+	a.no = no
+	a.papel = o_papel
+	a.bo = dados.get("bo", [])
+	if dados.has("animar"):
 		no.animar(dados.animar)
 	_pendurar(a)
 	return a
@@ -640,6 +685,27 @@ func _dominar(quem: String) -> bool:
 		return rng.randf() < 0.5 + equipe() * 0.4
 	var r: String = await Combate.lutar(atores[quem].no)
 	return not acabou and r == "venceu" and existe(quem)
+
+
+## Homem com faca ouve a ordem: larga, corre, parte para cima ou continua parado. `chance`: de não ficar parado.
+func testar_rendicao(quem: String, rendeu: bool, chance: float) -> void:
+	if not existe(quem):
+		return
+	if rendeu:
+		nota.largou = true
+		falar(quem, "Larguei! Larguei a faca! Não atira!")
+		if valido(atores[quem].no):
+			atores[quem].no.render()
+		objetivo("Ele se rendeu. Algeme e depois cuide da vítima.", onde_esta(quem))
+	elif rng.randf() < chance:
+		if atores[quem].ficha.temperamento == "agressivo" and valido(atores[quem].no):
+			falar(quem, "Vem, então!")
+			reagir(quem)
+		else:
+			falar(quem, "Não vão me pegar, não!")
+			fugir(quem)
+	else:
+		falar(quem, "Fica longe! Não sei o que eu faço, hein!")
 
 
 func deter(quem: String) -> void:

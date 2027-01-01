@@ -98,6 +98,7 @@ func _chegar(tipo: String, variacao: String, atraso: int) -> bool:
 	if not Ocorrencias.ativa.get("id", -1) == oc.id:
 		erros.append("%s/%s: não ficou ativa" % [tipo, variacao])
 		return false
+	pos = oc.pos # o caso do posto, da farmácia etc. é sempre lá
 	oc.prazo = Relogio.minutos - [-5, 10, 60][atraso]
 	# Com refém, a equipe para longe; nas outras, já desce perto.
 	_ir(Mundo.calcada_perto(pos + (Vector3(3, 0, 3) if tipo != "refem" else Vector3(-20, 0, 0))))
@@ -210,11 +211,14 @@ func _da_ocorrencia() -> int:
 		return n.dono == "ocorrencia" and not n.is_queued_for_deletion()).size()
 
 
-func _varrer(tipos: Array) -> void:
+## Sem `so`, as variações que nascem em qualquer calçada; as presas a um lugar ficam em teste_ocorrencias_lugares.gd.
+func _varrer(tipos: Array, so := []) -> void:
 	await _partida()
 	for tipo: String in tipos:
 		var script: GDScript = load("res://ocorrencias/roteiros/%s.gd" % tipo)
 		for v: String in script.VARIACOES:
+			if not v in so and (not so.is_empty() or not Ocorrencias.Lugares.da_variacao(script, v).is_empty()):
+				continue
 			var notas: Array[int] = []
 			var feridos := 0
 			for atraso in 3:

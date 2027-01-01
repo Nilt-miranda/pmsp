@@ -1,12 +1,19 @@
 extends "base.gd"
 ## Furto em comércio: autor contido pelo segurança, autor que correu, ou cliente acusado por engano.
+## O posto e a farmácia têm roteiro próprio.
 
-const VARIACOES := {"contido": 3.0, "fugiu": 3.0, "engano": 2.0, "flagrante": 0.0} ## o flagrante só nasce na rua (rua.gd)
+const VARIACOES := {"contido": 3.0, "fugiu": 3.0, "engano": 2.0, "flagrante": 0.0, ## o flagrante só nasce na rua (rua.gd)
+	"posto_sem_pagar": 2.5, "farmacia": 2.0}
+const LUGARES := {"posto_sem_pagar": ["posto"], "farmacia": ["farmacia"]}
+const ARQUIVOS := {"posto_sem_pagar": "posto_sem_pagar", "farmacia": "furto_farmacia"}
+const NATUREZAS := {"posto_sem_pagar": "saída do posto sem pagar"}
 const DESPACHOS := {
 	"contido": "Segurança segurou uma pessoa que teria saído da loja sem pagar.",
 	"fugiu": "Furto em comércio, autor saiu correndo com mercadoria. Fato há poucos minutos.",
 	"engano": "Comerciante diz que pegou um cliente furtando e quer a polícia no local.",
 	"flagrante": "Furto em andamento em comércio. Autor saindo a pé com a mercadoria.",
+	"posto_sem_pagar": "Posto Sabiá. Carro encheu o tanque e saiu sem pagar. O frentista leu parte da placa.",
+	"farmacia": "Farmácia Boa Hora. O alarme da porta tocou e um cliente teria produto sem pagar na sacola.",
 }
 
 

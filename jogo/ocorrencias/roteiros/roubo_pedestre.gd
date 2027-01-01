@@ -153,14 +153,14 @@ func _flagrante(quem: String, o: String) -> void:
 		"autor:verbalizar":
 			nota.verbalizou = true
 			marcar("tecnica", 14, "Verbalizou com distância")
-			_testar_rendicao(convence(quem, 66.0), 0.35)
+			testar_rendicao(quem, convence(quem, 66.0), 0.35)
 		"autor:saida":
 			marcar("comunicacao", 14, "Ofereceu uma saída ao autor")
-			_testar_rendicao(convence(quem, 84.0), 0.25)
+			testar_rendicao(quem, convence(quem, 84.0), 0.25)
 		"autor:correr":
 			nota.verbalizou = true
 			marcar("tecnica", -16, "Avançou com a vítima no meio")
-			_testar_rendicao(rng.randf() < 0.3, 0.7)
+			testar_rendicao(quem, rng.randf() < 0.3, 0.7)
 		"autor:abordar":
 			await abordar(quem)
 		"autor:prender":
@@ -180,26 +180,6 @@ func _flagrante(quem: String, o: String) -> void:
 				_preso()
 			else:
 				concluir(58, "O autor fugiu. Vítima ouvida, características irradiadas.", "orientado", _extra())
-
-
-func _testar_rendicao(rendeu: bool, risco: float) -> void:
-	if not existe("autor"):
-		return
-	if rendeu:
-		nota.largou = true
-		falar("autor", "Larguei! Larguei a faca! Não atira!")
-		if valido(atores.autor.no):
-			atores.autor.no.render()
-		objetivo("Ele se rendeu. Algeme e depois cuide da vítima.", ponto(1.6))
-	elif rng.randf() < risco:
-		if atores.autor.ficha.temperamento == "agressivo" and valido(atores.autor.no):
-			falar("autor", "Vem, então!")
-			reagir("autor")
-		else:
-			falar("autor", "Não vão me pegar, não!")
-			fugir("autor")
-	else:
-		falar("autor", "Fica longe! Não sei o que eu faço, hein!")
 
 
 func _saiu(quem: String, o: String) -> void:

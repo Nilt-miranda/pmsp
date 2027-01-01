@@ -19,6 +19,8 @@ extends Node
 ##   conduzir_ao_dp(npc, natureza, resumo, {"objetos", "procedimento", "placa"})   preso feito fora de ocorrência
 ##   envolvido(no) ; contexto_de(no)  quem é da cena e com que motivo pode ser abordado
 ##   fundo_ativas(bairro) ; indice_crime(bairro)
+##   caso_no_lugar(id)                a ocorrência em curso é no posto, estacionamento, quadra ou farmácia? As pessoas de lá
+##       ficam por conta da cena, que pega emprestado quem já estiver (Populacao.no_lugar) e cria quem faltar.
 ##   interativos_da_cena() ; assinar_bo(respostas)   para testes: assinar_bo() sem nada preenche certo
 
 const Interativo := preload("res://comum/componentes/interativo.gd")
@@ -27,6 +29,7 @@ const Bo := preload("res://ocorrencias/bo.gd")
 const TelaBo := preload("res://ocorrencias/tela_bo.gd")
 const Conducao := preload("res://ocorrencias/conducao.gd")
 const Rua := preload("res://ocorrencias/rua.gd")
+const Lugares := preload("res://ocorrencias/lugares.gd")
 
 ## Pesos: horas = [madrugada, manhã, tarde, noite]; fds = multiplicador de sexta à noite a domingo.
 ## Violência doméstica e atitude suspeita não dependem de bairro: acontecem (e são denunciadas) em todos.
@@ -133,17 +136,22 @@ func _nova(tipo: String, pos: Variant, variacao: String) -> Dictionary:
 	if not TIPOS.has(tipo):
 		push_error("Ocorrencias: tipo desconhecido: " + tipo)
 		return {}
-	if not pos is Vector3:
-		pos = _sortear_local(tipo, bairro)
-		bairro = Mundo.bairro_em(pos)
 	var script: GDScript = _script(tipo)
 	if variacao == "":
-		variacao = _sortear(script.VARIACOES)
+		variacao = _sortear_variacao(script, bairro, pos)
+	var lugar := Lugares.escolher(script, variacao, bairro, pos)
+	if lugar != "":
+		pos = Lugares.calcada(lugar)
+		bairro = Mundo.bairro_em(pos)
+	elif not pos is Vector3:
+		pos = _sortear_local(tipo, bairro)
+		bairro = Mundo.bairro_em(pos)
 	var t: Dictionary = TIPOS[tipo]
-	var oc := {"id": _proximo_id, "tipo": tipo, "natureza": t.natureza, "pos": pos, "endereco": Mundo.endereco_em(pos), "bairro": bairro,
+	var natureza: String = script.get_script_constant_map().get("NATUREZAS", {}).get(variacao, t.natureza)
+	var oc := {"id": _proximo_id, "tipo": tipo, "natureza": natureza, "pos": pos, "endereco": Mundo.endereco_em(pos), "bairro": bairro,
 		"prioridade": t.prioridade, "criada": Relogio.minutos, "prazo": 0, "estado": "nova",
 		"dados": {"variacao": variacao, "semente": randi() % 1000000, "despacho": script.DESPACHOS[variacao], "fase": "caminho", "atraso": -1,
-			"origem": "radio"}}
+			"origem": "radio", "lugar": lugar}}
 	oc.prazo = Relogio.minutos + _prazo(oc)
 	_proximo_id += 1
 	return oc
@@ -159,6 +167,16 @@ func _prazo(oc: Dictionary) -> int:
 
 func _script(tipo: String) -> GDScript:
 	return load("res://ocorrencias/roteiros/%s.gd" % tipo)
+
+
+## O caso preso a um lugar só é sorteado quando ninguém escolheu o ponto.
+func _sortear_variacao(script: GDScript, bairro: String, pos: Variant) -> String:
+	var pesos := Lugares.pesos(script, bairro, true)
+	if pos is Vector3:
+		for v: String in pesos.keys():
+			if not Lugares.da_variacao(script, v).is_empty():
+				pesos.erase(v)
+	return _sortear(script.VARIACOES if pesos.is_empty() else pesos)
 
 
 func _sortear(pesos: Dictionary) -> String:
@@ -181,7 +199,11 @@ func _sortear_bairro() -> String:
 
 
 func _sortear_tipo(bairro: String) -> String:
-	return _sortear(pesos_de(bairro))
+	var pesos := pesos_de(bairro)
+	for tipo: String in pesos.keys():
+		if Lugares.pesos(_script(tipo), bairro, true).is_empty():
+			pesos.erase(tipo)
+	return _sortear(pesos)
 
 
 ## Peso de cada tipo agora, naquele bairro.
@@ -199,6 +221,8 @@ func pesos_de(bairro: String) -> Dictionary:
 			p *= 0.6 + 0.4 * indice_crime(bairro)
 		if _ultimos.has(tipo):
 			p *= 0.3
+		if p > 0.0 and Lugares.pesos(_script(tipo), bairro).is_empty():
+			p = 0.0
 		pesos[tipo] = p
 	return pesos
 
@@ -308,7 +332,9 @@ func preparar(tipo: String, pos: Vector3, variacao: String, origem: String) -> D
 
 
 func montar_roteiro(oc: Dictionary) -> RefCounted:
-	var r: RefCounted = _script(oc.tipo).new()
+	# Variação que é uma história à parte tem arquivo próprio: const ARQUIVOS := {variação: nome do roteiro}.
+	var arquivo: String = _script(oc.tipo).get_script_constant_map().get("ARQUIVOS", {}).get(oc.dados.variacao, oc.tipo)
+	var r: RefCounted = _script(arquivo).new()
 	r.preparar(self, oc)
 	r.montar()
 	return r
@@ -423,6 +449,11 @@ func contexto_de(no: Node) -> Dictionary:
 	if roteiro == null:
 		rua.assumir_flagrante()
 	return roteiro.contexto(roteiro.id_do_no(no))
+
+
+## A cena em curso é neste lugar do mapa? Enquanto for, as pessoas de lá são por conta do roteiro.
+func caso_no_lugar(id: String) -> bool:
+	return id != "" and _fase() in ["caminho", "cena"] and str(ativa.dados.get("lugar", "")) == id
 
 
 ## Índice de crime recente do bairro (0–3); o COPOM usa para distribuir efetivo.
