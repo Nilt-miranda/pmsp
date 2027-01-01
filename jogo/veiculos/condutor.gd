@@ -375,7 +375,7 @@ func _perceber(delta: float) -> void:
 			break
 	if _fim_i >= 0:
 		var resta := _comprimento_ate(_fim_i)
-		if _encosta_no_fim and resta < 24.0 and not _rente and _cruz_atual().is_empty():
+		if _encosta_no_fim and resta < 24.0 and not _rente and _cruz_atual().is_empty() and not _guia_ocupada(resta):
 			_lateral_alvo = _ate_a_guia()
 		alvo = minf(alvo, sqrt(2.0 * dec * 0.7 * maxf(0.0, resta - 0.4)))
 		if resta < 1.2 and vel < 0.35:
@@ -480,6 +480,12 @@ func _perceber(delta: float) -> void:
 	elif vel > 1.5:
 		travado_ha = 0.0
 		_tentativas = 0
+
+
+## Tem carro largado na guia entre aqui e o fim: encostar agora poria o carro atrás dele, sem espaço para sair.
+func _guia_ocupada(resta: float) -> bool:
+	var o := _obstaculo(_ate_a_guia(), resta + 1.0)
+	return not o.is_empty() and not o.pessoa and _largado(o)
 
 
 ## Carro estacionado na guia que sobra um pouco na faixa: abre de longe o bastante para passar, sem cruzar o eixo da rua.
