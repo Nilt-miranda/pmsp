@@ -3,7 +3,7 @@ extends Node3D
 ## Fotografa cada interior (da entrada e do ponto mais distante) e cada bairro (3 ruas), de dia e de noite.
 ## O jogo.py junta tudo em capturas/vistoria/interiores.png e bairros.png.
 
-const INTERIORES := ["casa", "academia", "batalhao", "delegacia", "padaria", "bar", "mercado", "hospital"]
+const INTERIORES := ["casa", "academia", "batalhao", "delegacia", "padaria", "bar", "mercado", "hospital", "farmacia"]
 const HORAS := {"dia": 14, "noite": 21}
 
 var _pasta := ""

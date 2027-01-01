@@ -18,11 +18,12 @@ Cada sistema é um autoload com assinaturas já escritas em `jogo/<pasta>/<nome>
 | batalhao | vestiario, armaria, prelecao, escala, comando, rancho, saida_patio, cadeia | quartel (cadeia: carreira) |
 | delegacia | balcao, entrega_preso, cela | ocorrencias |
 | padaria | balcao, mesa_1, mesa_2, caixa | carreira |
+| farmacia | balcao, caixa, gondolas, gerente | rotina |
 | bar | balcao, sinuca, mesa_1, mesa_2 | carreira |
 | mercado | caixa, prateleiras | rotina |
 | hospital | recepcao, leito | combate |
 
-Pontos extras, para NPC e animação: batalhao = armeiro, instrutor_prelecao, comandante, sentinela, prelecao_1..4, rancho_1, cela; delegacia = plantonista, escrivao, carcereiro, dentro_cela; padaria = atendente_balcao, atendente_caixa; bar = atendente, sinuca_2; mercado = atendente_caixa; academia = recepcionista, instrutor; hospital = recepcionista, medico, paciente_1. Corpo deitado ou sentado: `<ponto>_uso` (a caminho).
+Pontos extras, para NPC e animação: batalhao = armeiro, instrutor_prelecao, comandante, sentinela, prelecao_1..4, rancho_1, cela; delegacia = plantonista, escrivao, carcereiro, dentro_cela; padaria = atendente_balcao, atendente_caixa; farmacia = atendente_balcao, atendente_caixa, gerente_mesa, cliente_1, cliente_2; bar = atendente, sinuca_2; mercado = atendente_caixa; academia = recepcionista, instrutor; hospital = recepcionista, medico, paciente_1. Corpo deitado ou sentado: `<ponto>_uso` (a caminho).
 Marcador no chão, onde se fica em pé, −Z olhando para o objeto (0,5–0,9 m à frente). O nome não muda; a posição pode variar alguns centímetros.
 
 ## Fluxos entre sistemas
