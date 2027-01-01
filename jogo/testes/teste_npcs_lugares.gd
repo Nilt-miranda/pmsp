@@ -73,6 +73,10 @@ func teste_quadra_joga() -> void:
 	var veem := g.filter(func(n): return n.ficha.funcao == "plateia")
 	conferir(jogam.size() >= 4 and jogam.size() <= 6, "de 4 a 6 jogando: %d" % jogam.size())
 	conferir(veem.size() in [1, 2], "1 ou 2 olhando: %d" % veem.size())
+	await quadros(30)
+	for n: Node3D in veem:
+		igual(n.corpo.atual, "sentar", "plateia sentada")
+		conferir(n.corpo.global_position.z < 91.9 and n.corpo.global_position.z > 91.1, "no primeiro degrau: %.2f" % n.corpo.global_position.z)
 	await quadros(10)
 	var soltos := get_tree().get_nodes_in_group("npc").filter(func(n): return n.dono == "")
 	conferir(soltos.size() + g.size() <= Populacao.lotacao() + 2, "dentro do limite: %d + %d de %d" % [soltos.size(), g.size(), Populacao.lotacao()])
@@ -187,4 +191,26 @@ func teste_farmacia_por_dentro() -> void:
 		await quadros(5)
 		igual(Populacao.no_lugar("farmacia").size(), 0, "ao sair, some")
 	conferir(mais > 0, "às vezes tem cliente")
+	# Horário de funcionamento (Vida.farmacia): fechada, ninguém.
+	for hora: Array in [[6, 0], [7, 1], [21, 1], [22, 0], [2, 0]]:
+		Relogio.reiniciar(hora[0], 30)
+		Mundo.entrar_interior("farmacia")
+		await quadros(20)
+		igual(Populacao.no_lugar("farmacia").filter(func(n): return n.ficha.funcao == "balconista").size(), hora[1], "balconista às %dh30" % hora[0])
+		if hora[1] == 0:
+			igual(Populacao.no_lugar("farmacia").size(), 0, "ninguém às %dh30" % hora[0])
+		Mundo.sair_interior()
+		await quadros(5)
+	# Fecha e abre com o jogador lá dentro, olhando para a porta.
+	Relogio.reiniciar(21, 50)
+	Mundo.entrar_interior("farmacia")
+	await quadros(20)
+	conferir(not Populacao.no_lugar("farmacia").is_empty(), "aberta às 21h50")
+	var porta: Transform3D = Jogo.jogador.global_transform
+	Jogo.jogador.teleportar(Transform3D(porta.basis.rotated(Vector3.UP, PI), porta.origin))
+	Relogio.reiniciar(22, 5)
+	conferir(await ate(func(): return Populacao.no_lugar("farmacia").is_empty(), 8.0), "fechou: foram embora")
+	Relogio.reiniciar(7, 5)
+	conferir(await ate(func(): return not Populacao.no_lugar("farmacia").is_empty(), 8.0), "abriu: a equipe chegou")
+	Mundo.sair_interior()
 	await _acabou()

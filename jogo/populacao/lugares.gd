@@ -13,6 +13,9 @@ const NASCE := 80.0
 const SOME := 96.0
 const NA_RUA := ["posto", "estacionamento", "quadra"]
 const TRABALHO := {"frentista": "posto", "guarita": "estacionamento", "balconista": "farmacia"}
+## Primeiro degrau da arquibancada: o corpo que colide fica encostado nele, e quem se vê sentado, 0,5 m atrás.
+const BEIRA_DO_DEGRAU := 0.42
+const RECUO_NO_DEGRAU := 0.5
 ## Um por turno no posto (6h, 14h, 22h); guarita e farmácia trocam às 14h. Mesma pessoa, mesma cara.
 const EQUIPE := {
 	"posto": [["Edna Batista", "f", 41], ["Juvenal Rocha", "m", 52], ["Wesley Campos", "m", 27]],
@@ -157,6 +160,8 @@ func _as_ordens(n: Node3D) -> bool:
 func _soltar_de_vez(n: Node3D) -> void:
 	n.plantado = false
 	n.dono = ""
+	if n.ficha.get("funcao", "") == "plateia" and _as_ordens(n):
+		n.animar("parado")
 
 
 func _ao_assustar(origem: Vector3, n: Node3D) -> void:
@@ -262,10 +267,6 @@ func _quadra(p: Dictionary, chegando: bool) -> void:
 			_montar_pelada(p)
 		return
 	if aberta and pelada() and _pelada.da_jogo():
-		for n: Node3D in gente:
-			if n.ficha.funcao == "plateia" and _as_ordens(n):
-				n.olhar_para(_pelada.bola())
-				_esperar(n)
 		return
 	if not gente.any(func(n: Node3D) -> bool: return n.corpo.na_tela()):
 		_tirar("quadra")
@@ -302,10 +303,16 @@ func _montar_pelada(p: Dictionary) -> void:
 		if n:
 			_pelada.entrar(n, time)
 	var longo := ((p.gol_b as Vector3) - (p.gol_a as Vector3)).normalized()
+	var fundo := ((p.arquibancada as Vector3) - (p.centro as Vector3)).normalized()
 	for k in sorte.randi_range(1, 2):
-		var n := _criar("quadra", "plateia", {"papel": "civil", "embriaguez": 0.0, "aparencia": {"mochila": false}}, p.arquibancada + longo * (k * 1.3 - 0.6), p.centro)
+		var lado := longo * (k * 1.3 - 0.6)
+		var n := _criar("quadra", "plateia", {"papel": "civil", "embriaguez": 0.0, "aparencia": {"mochila": false}},
+			p.arquibancada + lado + fundo * BEIRA_DO_DEGRAU, p.centro + lado)
 		if n:
 			n.plantado = true
+			n.recuo_sentado = RECUO_NO_DEGRAU
+			n.corpo.position.z = RECUO_NO_DEGRAU
+			n.animar("sentar")
 
 
 # --- Farmácia (por dentro) ------------------------------------------------
@@ -317,7 +324,7 @@ func entrar(id: String) -> void:
 	if m == null:
 		push_error("Lugares: farmácia sem o ponto 'atendente_balcao'")
 		return
-	if ocupado(id):
+	if ocupado(id) or not Vida.farmacia.aberta():
 		return
 	var t := m.global_transform.orthonormalized()
 	var n := _funcionario(id, 0 if Relogio.hora() < 14 else 1, "balconista", "balconista", "jaleco", t.origin, t * Vector3.FORWARD)
@@ -333,8 +340,19 @@ func entrar(id: String) -> void:
 
 
 func cuidar_dentro() -> void:
-	for n: Node3D in no_lugar("farmacia"):
+	if Mundo.interior_atual != "farmacia":
+		return
+	var aberta: bool = Vida.farmacia.aberta()
+	var gente := no_lugar("farmacia")
+	# O jogador já estava dentro quando abriu: a equipe aparece assim que ele não estiver olhando.
+	if aberta and gente.is_empty() and ["atendente_balcao", "cliente_1", "cliente_2"].all(func(c: String) -> bool:
+			return _marcador(c) == null or _pode_nascer(_marcador(c).global_position, false)):
+		entrar("farmacia")
+	for n: Node3D in gente:
 		_vigiar(n)
+		if not aberta and n.dono == DONO and _as_ordens(n) and not n.corpo.na_tela():
+			n.queue_free() # fechou: vão embora sem ninguém ver sumir
+			continue
 		if n.dono == DONO and _as_ordens(n):
 			_esperar(n)
 			if n.ficha.funcao == "balconista" and n.global_position.distance_to(Jogo.jogador.global_position) < 4.5:

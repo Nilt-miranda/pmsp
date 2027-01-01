@@ -34,6 +34,8 @@ var alvo: Node3D
 var distancia_seguir := 2.2
 var lado_seguir := 0.0
 var corpo: Corpo
+## Quanto o corpo fica para trás do próprio eixo enquanto sentado: o assento é sólido e quem colide fica na frente dele.
+var recuo_sentado := 0.0
 ## Trabalha parado num lugar apertado (guarita, balcão): não sai para dar passagem a carro.
 var plantado := false
 
@@ -557,6 +559,9 @@ func _virar(delta: float, v: Vector3) -> void:
 
 
 func _animar_corpo() -> void:
+	if recuo_sentado > 0.0:
+		var recuo := recuo_sentado if corpo.atual == "sentar" else 0.0
+		corpo.position.z = move_toward(corpo.position.z, recuo, 2.0 * get_physics_process_delta_time())
 	if estado in FORA_DE_ACAO:
 		corpo.tocar("caido" if _pose == "" else _pose)
 		return
