@@ -46,6 +46,8 @@ const TIPOS := {
 		"bairros": {"vila_aurora": 0.9, "centro": 1.2, "jardim_palmeiras": 0.7, "vila_operaria": 1.2}},
 	"violencia_domestica": {"natureza": "violência doméstica", "prioridade": 3, "peso": 1.1, "horas": [1.0, 0.5, 0.7, 1.5], "fds": 1.4,
 		"bairros": {}},
+	"furto_veiculo": {"natureza": "furto em estacionamento", "prioridade": 2, "peso": 0.7, "horas": [0.0, 1.0, 1.2, 0.8], "fds": 0.9,
+		"bairros": {"centro": 1.3}},
 	"veiculo_localizado": {"natureza": "veículo roubado localizado", "prioridade": 2, "peso": 0.8, "horas": [0.7, 1.0, 1.0, 0.9], "fds": 1.0,
 		"bairros": {}},
 	"atitude_suspeita": {"natureza": "pessoa em atitude suspeita", "prioridade": 1, "peso": 1.2, "horas": [0.8, 1.0, 1.0, 1.1], "fds": 1.0,
@@ -556,7 +558,7 @@ func _registrar_fundo(tipo: String, bairro: String, endereco: String) -> void:
 
 
 func _gravidade(tipo: String) -> float:
-	return {"perturbacao": 0.02, "atitude_suspeita": 0.02, "acidente_transito": 0.0, "briga_bar": 0.08, "furto_comercio": 0.14,
+	return {"perturbacao": 0.02, "atitude_suspeita": 0.02, "acidente_transito": 0.0, "briga_bar": 0.08, "furto_comercio": 0.14, "furto_veiculo": 0.12,
 		"violencia_domestica": 0.1, "veiculo_localizado": 0.08, "roubo_pedestre": 0.22, "roubo_comercio": 0.25, "refem": 0.4}.get(tipo, 0.0)
 
 

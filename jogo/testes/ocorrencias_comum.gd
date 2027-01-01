@@ -5,7 +5,7 @@ extends "res://testes/caso.gd"
 const Bo := preload("res://ocorrencias/bo.gd")
 const FINAIS := ["fim", "encerrar", "nada", "liberar", "orientar", "termo", "conduzir", "fugiu"]
 const RUINS := ["ordem", "gritar", "revistar", "culpar", "correr", "conversem", "mandar", "deixar", "embora", "capacete", "revirar",
-	"advertir", "manter", "segurar", "abordar", "folego_"]
+	"advertir", "manter", "registrar", "segurar", "abordar", "folego_"]
 
 var _rng := RandomNumberGenerator.new()
 var _modo := "completo"
