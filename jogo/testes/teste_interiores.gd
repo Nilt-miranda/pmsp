@@ -10,6 +10,7 @@ const PONTOS := {
 	"bar": ["balcao", "sinuca", "mesa_1", "mesa_2"],
 	"mercado": ["caixa", "prateleiras"],
 	"hospital": ["recepcao", "leito"],
+	"farmacia": ["balcao", "caixa", "gondolas", "gerente"],
 }
 const PASSO := 0.2
 const MUNDO := 1

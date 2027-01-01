@@ -1008,26 +1008,35 @@ def bar(o):
     ventilador_teto(s, o, "salao", -2.4, 3.1, .6, "#6B4A2E")
 
 
-def gondola(m, comp, dupla=True, faces=16, h=1.65):
-    """Prateleira ao longo de z; produtos nas duas faces (ou só em +x)."""
+def gondola(m, comp, dupla=True, faces=16, h=1.65, niveis=(.12, .5, .88, 1.26), itens=None, cc="#B3202A", cc2="#E3B23C"):
+    """Prateleira ao longo de z; produtos nas duas faces (ou só em +x).
+    itens: [(impresso, cor da embalagem, é frasco)]; sem isso, os produtos do mercado."""
     m.caixa("brilho", "#E4E2DA", (.05, h, comp), (0 if dupla else -.2, 0, 0), .008)
     lados = (1, -1) if dupla else (1,)
     for lado in lados:
         cx = 0 if dupla else -.2
         m.caixa("brilho", "#C9C7BF", (.42, .12, comp), (cx + lado * .22, 0, 0), .008)
-        for k, y in enumerate((.12, .5, .88, 1.26)):
+        for k, y in enumerate(niveis):
             prof = .42 if k == 0 else .34
             m.caixa("brilho", "#E4E2DA", (prof, .025, comp), (cx + lado * (prof / 2 + .01), y, 0), .005)
-            m.caixa("brilho", "#E3B23C" if k % 2 else "#B3202A", (.012, .04, comp - .02), (cx + lado * (prof + .012), y - .008, 0), .003)
+            m.caixa("brilho", cc2 if k % 2 else cc, (.012, .04, comp - .02), (cx + lado * (prof + .012), y - .008, 0), .003)
             z, xf = -comp / 2 + .06, cx + lado * (prof - .02)
             while z < comp / 2 - .12:
-                p = m.rng.randrange(16)
+                p = m.rng.randrange(len(itens) if itens else 16)
                 w, a = m.rng.choice([(.1, .2), (.13, .24), (.12, .17), (.15, .22)])
                 n = m.rng.randint(2, 3)
                 for q in range(n):
                     if z + w > comp / 2 - .04:
                         break
-                    if m.rng.random() < .93:
+                    if m.rng.random() < .93 and itens:
+                        rotulo, fundo, frasco = itens[p]
+                        corpo = a * (.84 if frasco else 1)
+                        fd = min(.1, w * .7) if frasco else prof * .7
+                        m.caixa("brilho", fundo, (fd, corpo, w - .008 - .012 * frasco), (xf - lado * fd / 2, y + .025, z + w / 2), .02 if frasco else .006)
+                        if frasco:
+                            m.cil("brilho", "#F4F4F0", w * .22, a - corpo, (xf - lado * .05, y + .025 + corpo, z + w / 2), 8, .003)
+                        m.quad("impresso", BR, w - .03 - .016 * frasco, corpo - .03, (xf + lado * .0008, y + .025 + corpo / 2, z + w / 2), REG[rotulo][:4], ry=90 * lado)
+                    elif not itens:
                         fundo = (("#F4F0E2", "#7A3B22", "#2B1A12", "#FFFFFF", "#DDEBF5", "#E9C23C", "#E8C64A", "#B3202A", "#D9722B", "#2A6FA8", "#5FA85A", "#F1F1EE", "#EFE3C4", "#F0C64A", "#5A2B17", "#CFE3EE"))[p]
                         m.caixa("brilho", fundo, (prof * .7, a, w - .008), (xf - lado * prof * .35, y + .025, z + w / 2), .006)
                         u0, v0, u1, v1, _ = REG[f"rotulo_{p}"]
@@ -1036,7 +1045,7 @@ def gondola(m, comp, dupla=True, faces=16, h=1.65):
                 z += .012
     if dupla:
         for z in (-1, 1):
-            m.caixa("brilho", "#B3202A", (.86, .1, .03), (0, h - .02, z * comp / 2), .006)
+            m.caixa("brilho", cc, (.86, .1, .03), (0, h - .02, z * comp / 2), .006)
             m.caixa("brilho", "#E4E2DA", (.8, h - .02, .02), (0, 0, z * comp / 2), .006)
     m.col((.9 if dupla else .48, h, comp + .03), (0 if dupla else -.0, 0, 0))
 
@@ -1181,6 +1190,172 @@ def mercado(o):
     relogio(s, o, "salao", 6.985, 2.6, 1.4, -90)
     with o.parede("salao", "l", 3.2) as m:
         quadro_avisos(m, 1.3, .8, 1.85, [("ima_pizza", -.35, .1, .3, 3), ("ima_chaveiro", .05, .12, .3, -4), ("ima_gas", .4, -.05, .28, 2), ("bilhete", -.1, -.2, .2, 5)])
+
+
+def remedio(m, k, x, y, z, w=.12, h=.06, d=.09):
+    """Caixinha de remédio, só as faces que se veem (frente em +z): são centenas."""
+    u0, v0, u1, v1, _ = REG[f"remedio_{k}"]
+    m.quad("impresso", BR, w, h, (x, y + h / 2, z), (u0, v0, u1, v1))
+    liso = (u0 + (u1 - u0) * .95, v0 + (v1 - v0) * .06) * 2  # canto branco do impresso
+    m.quad("impresso", "#E4E2DA", w, d, (x, y + h, z - d / 2), liso, rx=-90)
+    for s in (-1, 1):
+        m.quad("impresso", "#DAD8D0", d, h, (x + s * w / 2, y + h / 2, z - d / 2), liso, ry=90 * s)
+
+
+def remedios(m, x0, x1, y, z, alto=3):
+    """Fileira de caixinhas empilhadas, em grupos do mesmo remédio."""
+    x = x0 + .065
+    while x < x1 - .06:
+        k = m.rng.randrange(10)
+        for _ in range(m.rng.randint(1, 3)):
+            if x > x1 - .06:
+                break
+            for q in range(m.rng.randint(1, alto)):
+                remedio(m, k, x + m.rng.uniform(-.003, .003), y + q * .061, z - m.rng.uniform(0, .012))
+            x += .126
+        x += m.rng.choice((.01, .01, .05))
+
+
+def farmacia(o):
+    s, teto = o.salas["salao"], o.luzes["salao"]
+    VF, BRANCO = "#1F7A4D", "#F1F2EE"
+    farma = ("#3E8FA8", "#F1DDE4", "#F4F4F0", "#BFE0EC", "#F4F4F0", "#F0A030", "#E8C9A0", "#FFFFFF", "#E8801E", "#E6EFD8", "#2B3A55", "#DDEFE6")
+
+    def setor(*ks):
+        return [(f"farma_{k}", farma[k], k in (0, 5, 8, 9, 10)) for k in ks]
+    # prateleira de remédios na parede do fundo: gavetas embaixo, caixinhas em cima
+    with s.em(-1.65, 0, -3.8) as m:
+        w = 5.6
+        m.caixa("brilho", BRANCO, (w, .8, .4), (0, 0, 0), .008)
+        for i in range(8):
+            for y in (.08, .44):
+                m.caixa("brilho", "#E3E6E0", (w / 8 - .03, .33, .012), (-w / 2 + (i + .5) * w / 8, y, .204), .006)
+                m.caixa("inox", CROMO, (.14, .012, .016), (-w / 2 + (i + .5) * w / 8, y + .27, .214), .003)
+        m.caixa("brilho", BRANCO, (w, 1.5, .02), (0, .8, -.18), .004)
+        for i in range(5):
+            m.caixa("brilho", BRANCO, (.025, 1.5, .28), (-w / 2 + .0125 + i * (w - .025) / 4, .8, -.05), .004)
+        for k in range(6):
+            y = .8 + k * .285
+            m.caixa("brilho", BRANCO, (w, .02, .29), (0, y, -.045), .004)
+            m.caixa("brilho", VF, (w, .03, .008), (0, y - .006, .102), .002)
+            if k < 5:
+                for i in range(4):
+                    a = -w / 2 + i * w / 4
+                    remedios(m, a + .04, a + w / 4 - .02, y + .02, .08)
+        m.col((w, 2.3, .42), (0, 0, 0))
+    with o.parede("salao", "n", -1.65) as m:
+        cartaz(m, "letreiro_farmacia", 2.9, .25, 2.68, .02, moldura=VF)
+        for tam in ((.5, .17, .05), (.17, .5, .05)):  # cruz acesa
+            m.caixa("brilho", BRANCO, (tam[0] + .05, tam[1] + .05, .04), (-1.75, 2.68 - tam[1] / 2 - .025, .025), .006)
+            m.caixa("luz", "#35C486", tam, (-1.75, 2.68 - tam[1] / 2, .03), .006)
+    # balcão, com mostruário de vidro na parte do atendimento
+    with s.em(-1.6, 0, -1.75) as m:
+        w = 5.8
+        m.caixa("brilho", "#3A3E42", (w, .1, .5), (0, 0, -.04), .004)
+        m.caixa("brilho", BRANCO, (w, .9, .4), (0, .1, -.12), .008)
+        m.caixa("granilite", "#5C6663", (w + .03, .04, .72), (0, 1.0, 0), .012)
+        m.caixa("brilho", BRANCO, (1.9, .9, .24), (1.95, .1, .2), .008)  # trecho do caixa
+        m.caixa("brilho", VF, (1.9, .16, .012), (1.95, .72, .322), .004)
+        m.caixa("brilho", BRANCO, (.5, .9, .24), (-2.65, .1, .2), .008)
+        m.caixa("brilho", VF, (.5, .16, .012), (-2.65, .72, .322), .004)
+        x0, x1 = -2.4, 1.0
+        for y in (.1, .4, .7):
+            m.caixa("brilho", BRANCO, (x1 - x0, .02, .22), ((x0 + x1) / 2, y, .19), .004)
+            remedios(m, x0 + .05, x1 - .05, y + .02, .26, 2 if y > .5 else 3)
+        m.caixa("luz", "#EAF3FF", (x1 - x0 - .1, .012, .02), ((x0 + x1) / 2, .985, .27), .002)
+        for k in range(4):
+            m.caixa("inox", INOX, (.025, .9, .025), (x0 + .0125 + k * (x1 - x0 - .025) / 3, .1, .31), .004)
+        m.quad("vidro", BR, x1 - x0, .88, ((x0 + x1) / 2, .55, .318))
+        m.col((w, 1.04, .7), (0, 0, 0))
+        with m.em(-1.35, 1.04, -.12, ry=180):
+            computador(m)
+        with m.em(2.0, 1.04, -.1, ry=180):
+            caixa_registradora(m)
+        with m.em(1.5, 1.04, .12):
+            maquininha(m, 0, 0)
+        with m.em(2.45, 1.04, .16, rx=-8):  # placa de mesa do caixa
+            m.caixa("brilho", "#7A2F17", (.27, .1, .012), (0, 0, -.008), .003)
+            cartaz(m, "caixa", .26, 0, .05, 0)
+        with m.em(-.1, 1.04, .18, rx=-8):
+            m.caixa("brilho", VERM_, (.25, .15, .012), (0, 0, -.008), .003)
+            cartaz(m, "farma_receita", .24, 0, .076, 0)
+        for xx in (.595, .905):  # expositor de pastilhas
+            m.caixa("brilho", VF, (.01, .27, .26), (xx, 1.04, .13), .003)
+        for i in range(3):
+            m.caixa("brilho", VF, (.3, .012, .1), (.75, 1.045 + i * .09, .2 - i * .07), .003)
+            for q in range(6):
+                m.caixa("brilho", ("#E8801E", "#3E8FA8", "#A8436B")[(q // 2 + i) % 3], (.042, .065, .02), (.626 + q * .05, 1.057 + i * .09, .215 - i * .07), .004)
+        papelada(m, -2.3, -.05, 2, 8)
+        m.cil("brilho", "#3A3E42", .035, .1, (-2.05, 1.04, .1), 14)
+        for q, c in enumerate(("#1F4E79", "#B3202A", PRETO)):
+            m.cil("brilho", c, .004, .15, (-2.06 + q * .012, 1.06, .1), 6, .001, rz=-8 + q * 8)
+    # gôndolas do meio, baixas: do balcão se vê a porta
+    for x, ks, n in ((-1.75, (0, 1, 2, 9, 10), 0), (1.75, (3, 4, 1, 3, 0), 1)):
+        with s.em(x, 0, 1.4) as m:
+            gondola(m, 2.4, h=1.3, niveis=(.12, .5, .88), itens=setor(*ks), cc=VF, cc2=VF)
+            cartaz(m, "farma_oferta", .5, 0, .78, 1.222)
+            cartaz(m, "farma_generico", .6, 0, .82, -1.222, 180)
+        with teto.em(x, 2.5, 1.4) as m:
+            cartaz(m, f"farma_setor_{n}", 1.1, 0, 0, .012)
+            cartaz(m, f"farma_setor_{n}", 1.1, 0, 0, -.012, 180)
+            m.caixa("brilho", VF, (1.14, .26, .018), (0, -.13, 0), .004)
+            for xx in (-.45, .45):
+                m.tubo("metal", ACO, [(xx, .12, 0), (xx, .6, 0)], .004, 5)
+    for lado, x, ry, ks, n in (("o", -4.27, 0, (0, 9, 5, 10, 2), 3), ("l", 4.27, 180, (4, 6, 7, 11), 2)):
+        with s.em(x, 0, 1.2, ry=ry) as m:
+            gondola(m, 2.8, False, itens=setor(*ks) + (setor(8, 11) if n == 3 else []), cc=VF, cc2=VF)
+        with o.parede("salao", lado, 1.2) as m:
+            cartaz(m, f"farma_setor_{n}", 1.3, 0, 1.95, moldura=VF)
+    # gerência: mesa no canto, à vista do salão
+    with s.em(3.35, 0, -2.4) as m:
+        mesa_escritorio(m, 1.5, .7)
+        with m.em(-.3, .75, -.05, ry=180):
+            computador(m)
+        with m.em(.35, .75, 0):
+            papelada(m, 0, 0, 3, 170)
+    with s.em(4.2, 0, -3.66) as m:
+        arquivo_aco(m, 3)
+    with o.parede("salao", "n", 3.3) as m:
+        cartaz(m, "farma_gerente", .6, 0, 2.25, moldura=VF)
+    with o.parede("salao", "l", -2.3) as m:
+        quadro_avisos(m, 1.1, .7, 1.7, [("aviso_1", -.35, .06, .28, 2), ("aviso_4", 0, .05, .28, -2), ("aviso_3", .34, .02, .26, 3)])
+    with o.parede("salao", "l", -.75) as m:
+        with m.em(0, 2.45, 0):
+            ar_condicionado(m)
+    # canto de medir a pressão
+    with s.em(-4.1, 0, 3.3, ry=90) as m:
+        cadeira(m, "#8D9296", VF)
+    with s.em(-3.45, 0, 3.62) as m:
+        mesa(m, .46, .46, .72, "brilho", BRANCO)
+        m.caixa("brilho", "#E4E6E2", (.14, .09, .11), (-.05, .72, .02), .012)
+        m.quad("brilho", "#9BC27E", .09, .045, (-.05, .775, .0755))
+        m.tubo("borracha", PRETO, [(.02, .75, .02), (.08, .735, .08), (.13, .74, .02)], .005, 6)
+        m.almofada("tecido", "#33506B", (.13, .06, .1), (.14, .72, -.04), .025)
+    with o.parede("salao", "o", 3.3) as m:
+        cartaz(m, "farma_pressao", .5, 0, 1.75, moldura=VF)
+    # balança
+    with s.em(4.0, 0, 3.35, ry=-90) as m:
+        m.caixa("brilho", BRANCO, (.4, .08, .55), (0, 0, 0), .015)
+        m.caixa("borracha", PRETO, (.34, .008, .36), (0, .08, .06), .003)
+        m.caixa("brilho", BRANCO, (.1, 1.25, .07), (0, .08, -.22), .015)
+        m.caixa("brilho", BRANCO, (.32, .22, .09), (0, 1.33, -.22), .02)
+        m.quad("brilho", "#9BC27E", .2, .07, (0, 1.46, -.174))
+        m.col((.4, 1.5, .55), (0, 0, 0))
+    with s.em(1.5, 0, 3.74, ry=180) as m:  # cestinhas
+        for q in range(4):
+            m.caixa("brilho", VF, (.42, .05, .3), (0, .02 + q * .055, 0), .012)
+        m.tubo("metal", ACO, [(-.14, .24, 0), (-.12, .34, 0), (.12, .34, 0), (.14, .24, 0)], .006, 6)
+        m.col((.42, .3, .3), (0, 0, 0))
+    with s.em(-1.5, 0, 3.72) as m:
+        lixeira(m, "#3A3E42", .5)
+        m.col((.32, .5, .32), (0, 0, 0))
+    with o.parede("salao", "s", 1.5) as m:
+        cartaz(m, "filmado", .42, 0, 1.75)
+    with o.parede("salao", "s", -1.5) as m:
+        cartaz(m, "fumar", .36, 0, 1.75)
+    with o.parede("salao", "o", -.75) as m:
+        extintor(m)
+    relogio(s, o, "salao", 4.485, 2.5, 3.2, -90)
 
 
 def leito(m, cc="#8FB0A8"):

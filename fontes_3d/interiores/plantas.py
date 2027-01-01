@@ -1,4 +1,4 @@
-"""Plantas dos 8 interiores. Coordenadas do Godot: x leste, z sul, metros; porta da rua sempre ao sul (+z).
+"""Plantas dos 9 interiores. Coordenadas do Godot: x leste, z sul, metros; porta da rua sempre ao sul (+z).
 salas: r=(x0,z0,x1,z1), piso=(material,cor), parede=cor, barra=(altura, cor[, material]) (barra lisa), teto=cor
 vaos: (orientação, posição da parede, centro ao longo dela, largura, y0, y1, tipo)   'h' = parede ao longo de x
 pontos/extras: (x, z, giro em graus); giro 0 olha para -z (norte), 90 oeste, 180 sul, -90 leste
@@ -110,6 +110,16 @@ PLANTAS["hospital"] = dict(
     extras=dict(recepcionista=(1.8, 0.75, S), medico=(-0.1, -4.9, O), paciente_1=(-4.4, -3.65, N)),
 )
 
+PLANTAS["farmacia"] = dict(
+    altura=3.1, porta=(0.0, 4.0), entrada=(0.0, 3.0),
+    salas=dict(salao=dict(r=(-4.5, -4.0, 4.5, 4.0), piso=("ceramica", "#DCDCD6"), parede="#E9EBE4", barra=(1.2, "#BCD8CB"))),
+    vaos=[("h", 4.0, 0.0, 2.2, 0, 2.4, "vitrine_porta"), ("h", 4.0, -2.95, 2.3, 0.6, 2.4, "vitrine"), ("h", 4.0, 2.95, 2.3, 0.6, 2.4, "vitrine"),
+          ("h", -4.0, 1.95, 0.9, 0, 2.1, "porta_fechada", dict(placa="funcionarios"))],
+    pontos=dict(balcao=(-2.2, -0.8, N), caixa=(0.6, -0.8, N), gondolas=(-0.65, 1.4, O), gerente=(3.35, -1.45, N)),
+    extras=dict(atendente_balcao=(-2.2, -2.65, S), atendente_caixa=(0.6, -2.65, S), gerente_mesa=(3.35, -3.2, S),
+                cliente_1=(-2.95, 0.8, L), cliente_2=(2.95, 1.9, O)),
+)
+
 # "<ponto>_uso": lugar exato do corpo (x, y, z, giro). Deitado, -Z aponta para os pés.
 PLANTAS["casa"]["usos"] = dict(cama_uso=(-0.3, 0.56, -4.1, S), tv_uso=(-2.25, 0, 3.42, N), chuveiro_uso=(3.05, 0, -3.65, S), mesa_uso=(0.85, 0, 1.55, L))
 PLANTAS["academia"]["usos"] = dict(supino_uso=(-4.0, 0.46, -2.5, S), esteira_uso=(-0.1, 0.17, 4.25, S), agachamento_uso=(-5.35, 0, 1.7, O),
@@ -118,7 +128,8 @@ PLANTAS["hospital"]["usos"] = dict(leito_uso=(-1.5, 0.66, -5.35, S))
 PLANTAS["batalhao"]["usos"] = dict(cela_uso=(7.02, 0.52, -5.3, S))
 
 NOMES = {"casa": "Sair de casa", "padaria": "Sair da padaria", "academia": "Sair da academia", "batalhao": "Sair do batalhão",
-         "delegacia": "Sair da delegacia", "bar": "Sair do bar", "mercado": "Sair do mercado", "hospital": "Sair do pronto-socorro"}
+         "delegacia": "Sair da delegacia", "bar": "Sair do bar", "mercado": "Sair do mercado", "hospital": "Sair do pronto-socorro",
+         "farmacia": "Sair da farmácia"}
 
 # Lâmpadas: (sala, modelo, x, z, cor, energia, alcance, sombra, giro). Modelos: bulbo, plafon, calha, painel, pendente, refletor
 LUZES = {
@@ -149,5 +160,7 @@ LUZES = {
     "hospital": [("recepcao", "painel", -3.2, 3.2, FRIA, 1.6, 6.5, False, 0), ("recepcao", "painel", 1.8, 3.2, FRIA, 1.7, 6.8, True, 0),
                  ("enfermaria", "painel", -4.0, -3.2, FRIA, 1.4, 6.0, True, 0), ("enfermaria", "painel", 0.2, -3.2, FRIA, 1.4, 6.0, False, 0),
                  ("triagem", "painel", 4.3, -3.2, FRIA, 1.4, 6.0, False, 0)],
+    "farmacia": [("salao", "painel", -2.4, 1.4, FRIA, 1.5, 6.5, False, 0), ("salao", "painel", 2.4, 1.4, FRIA, 1.5, 6.5, True, 0),
+                 ("salao", "painel", -2.0, -2.2, FRIA, 1.3, 5.5, True, 0), ("salao", "painel", 2.6, -2.2, FRIA, 1.2, 5.0, False, 0)],
 }
 QUEDA = {"bulbo": .34, "plafon": .1, "calha": .12, "painel": .04, "pendente": .95, "refletor": .2}  # quanto a luz desce do teto

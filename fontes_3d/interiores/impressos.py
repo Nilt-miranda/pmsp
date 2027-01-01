@@ -375,7 +375,54 @@ for k in range(8):
     if k < 5:
         mao(im, 14, 8 + k * 14, rng.choice(["Prado", "Kimura", "Nogueira", "Tavares", "Luz"]) + f"  0{rng.randint(5, 7)}:{rng.randint(10, 59)}", 11, "#24406B", 400)
 
-# empacota em prateleiras; ENCAIXES vai na sobra do fim da 1ª prateleira, sem mudar o lugar (UV) dos outros impressos
+# ---------------------------------------------------------------- farmácia (nomes de princípio ativo e marcas inventadas)
+antes_da_farmacia = set(itens)
+VF, VCLARO = "#1F7A4D", "#DDEFE6"
+im, d = folha("letreiro_farmacia", 620, 92, VF)
+txt(d, 310, 12, "Farmácia Boa Hora", 62, "#FFFFFF", 900, True)
+for k, s in enumerate(("Higiene", "Bebê", "Primeiros socorros", "Vitaminas")):
+    placa(f"farma_setor_{k}", 300, 60, s, VF, "#FFFFFF", 32)
+placa("farma_receita", 220, 130, "Com receita", "#F1EDE2", VERM, 32, VERM, sub="Peça ao farmacêutico")
+placa("farma_gerente", 200, 60, "Gerência", "#F1EDE2", VF, 32, VF)
+papel("farma_pressao", 190, 200, "Meça a pressão", ["Sente e descanse 5 minutos.", "Pés no chão, braço apoiado.", "Não converse durante a medida."], 15, VCLARO, faixa=VF)
+placa("farma_generico", 240, 110, "Peça o genérico", "#F2CF3A", "#1F4E79", 30, "#1F4E79", sub="Mesmo remédio, preço menor")
+im, d = folha("farma_oferta", 150, 110, "#F6D33C")
+d.rectangle([3, 3, 146, 106], outline=VF, width=4)
+txt(d, 75, 10, "Protetor solar", 18, TINTA, 800, True)
+txt(d, 75, 34, "R$", 14, VERM, 800, True)
+txt(d, 75, 50, "34,90", 40, VERM, 900, True)
+REMEDIOS = (("Dipirona", "500 mg", "#C8402E"), ("Paracetamol", "750 mg", "#2A6FA8"), ("Ibuprofeno", "400 mg", "#D9722B"), ("Loratadina", "10 mg", "#5B8FB8"),
+            ("Omeprazol", "20 mg", "#7E3B7A"), ("Losartana", "50 mg", "#1F4E79"), ("Metformina", "850 mg", "#2F6B4A"), ("Amoxicilina", "500 mg", "#B3202A"),
+            ("Sinvastatina", "20 mg", "#4A8F8A"), ("Simeticona", "40 mg", "#5FA85A"))
+for k, (s, q, c) in enumerate(REMEDIOS):
+    im, d = folha(f"remedio_{k}", 104, 52, "#F7F6F0")
+    d.rectangle([0, 0, 14, 52], fill=c)
+    if k % 2 == 0:
+        d.rectangle([14, 37, 104, 52], fill="#F2CF3A")
+        txt(d, 59, 38, "Genérico", 11, "#1F4E79", 800, True)
+    else:
+        d.polygon([(104, 52), (104, 26), (60, 52)], fill=c)
+    t = 16
+    while fonte(t, 800).getlength(s) > 82:
+        t -= 1
+    txt(d, 19, 3, s, t, TINTA, 800)
+    txt(d, 19, 21, q, 11, c, 700)
+PRODUTOS = (("Xampu", "Lumibel", "#3E8FA8", "#FFFFFF"), ("Sabonete", "Lumibel", "#F1DDE4", "#A8436B"), ("Creme dental", "Dentelim", "#F4F4F0", "#B3202A"), ("Fralda", "Xodozim", "#BFE0EC", "#2A5F8F"),
+            ("Algodão", "Nuvelã", "#F4F4F0", "#2A6FA8"), ("Protetor solar", "Solarim", "#F0A030", "#FFFFFF"), ("Curativo", "Sarazim", "#E8C9A0", "#8A4A2A"), ("Gaze", "Sarazim", "#FFFFFF", "#2F6B4A"),
+            ("Vitamina C", "Vigorim", "#E8801E", "#FFFFFF"), ("Hidratante", "Lumibel", "#E6EFD8", "#4F7F45"), ("Desodorante", "Lumibel", "#2B3A55", "#CFE3EE"), ("Soro oral", "Sarazim", "#DDEFE6", "#1F7A4D"))
+for k, (s, m, f, c) in enumerate(PRODUTOS):
+    im, d = folha(f"farma_{k}", 84, 92, f)
+    d.rectangle([0, 24, 84, 56], fill=c)
+    t = 17
+    while fonte(t, 800).getlength(s) > 76:
+        t -= 1
+    txt(d, 42, 40 - t * .6, s, t, f, 800, True)
+    txt(d, 42, 5, m, 13, c, 800, True)
+    d.ellipse([30, 64, 54, 88], fill=c)
+NOVOS = [n for n in itens if n not in antes_da_farmacia]
+
+# empacota em prateleiras. ENCAIXES (lugar fixo) e NOVOS (primeiro buraco que servir) usam as sobras,
+# sem mudar o lugar (UV) dos outros impressos: os interiores já exportados continuam valendo.
 ENCAIXES = {"faixas_judo": (2266, 4)}
 folha_final = Image.new("RGB", (LADO, ALTURA), "#D8D4C8")
 regioes, x, y, alt = {}, 4, 4, 0
@@ -390,7 +437,7 @@ def colar(nome, im, x, y):
 
 for nome, im in sorted(itens.items(), key=lambda i: -i[1].size[1]):
     w, h = im.size
-    if nome in ENCAIXES:
+    if nome in ENCAIXES or nome in NOVOS:
         continue
     if x + w + 4 > LADO:
         x, y, alt = 4, y + alt + 8, 0
@@ -404,6 +451,23 @@ for nome, (ex, ey) in ENCAIXES.items():
     if not dentro or any(ex < b * LADO + 4 and ex + w > a * LADO - 4 and ey < f * ALTURA + 4 and ey + h > c * ALTURA - 4 for a, c, b, f, _ in regioes.values()):
         raise SystemExit(f"encaixe ocupado: {nome}")
     colar(nome, itens[nome], ex, ey)
+
+
+def sobra(w, h):
+    """Primeiro lugar vago, de cima para baixo, com 4 px de folga para os vizinhos."""
+    for y in range(4, ALTURA - h - 3, 2):
+        x = 4
+        while x + w + 4 <= LADO:
+            b = max((v[2] * LADO + 1 for v in regioes.values() if x < v[2] * LADO + 9 and x + w > v[0] * LADO - 9
+                     and y < v[3] * ALTURA + 9 and y + h > v[1] * ALTURA - 9), default=None)
+            if b is None:
+                return x, y
+            x = int(b) + 9
+    raise SystemExit("não sobrou lugar na folha")
+
+
+for nome in sorted(NOVOS, key=lambda n: (-itens[n].size[1], n)):
+    colar(nome, itens[nome], *sobra(*itens[nome].size))
 folha_final.save(RAIZ / "jogo/interiores/texturas/impresso.png")
 (AQUI / "regioes.json").write_text(json.dumps(regioes), "utf8")
 print(len(itens), "impressos; altura usada", y + alt)
