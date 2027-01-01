@@ -8,3 +8,13 @@ func teste_furto_no_posto() -> void:
 
 func teste_furto_na_farmacia() -> void:
 	await _varrer(["furto_comercio"], ["farmacia"])
+
+
+func teste_roubo_no_posto() -> void:
+	await _varrer(["roubo_comercio"], ["saiu", "no_caixa"], Vector3(-97, 0, -9))
+	igual(_ultimo.oc.dados.lugar, "posto", "no posto")
+
+
+func teste_roubo_na_farmacia() -> void:
+	await _varrer(["roubo_comercio"], ["saiu", "no_caixa"], Vector3(147, 0, -9))
+	igual(_ultimo.oc.dados.lugar, "farmacia", "na farmácia")

@@ -84,7 +84,7 @@ func _ir(pos: Vector3) -> void:
 
 
 ## Aceita e chega com o atraso pedido (0, 1 ou 2).
-func _chegar(tipo: String, variacao: String, atraso: int) -> bool:
+func _chegar(tipo: String, variacao: String, atraso: int, perto := Vector3.INF) -> bool:
 	_ultimo = {}
 	_trilha.clear()
 	Jogo.estado = Jogo.Estado.JOGANDO
@@ -93,7 +93,7 @@ func _chegar(tipo: String, variacao: String, atraso: int) -> bool:
 	Vida.saude = 100.0
 	Vida.estresse = 15.0
 	var pos: Vector3 = Mundo.calcada_perto(Vector3(-60, 0, -60) if tipo != "briga_bar" else Vector3(60, 0, 120))
-	var oc: Dictionary = Ocorrencias.criar(tipo, pos, variacao)
+	var oc: Dictionary = Ocorrencias.criar(tipo, perto if perto.is_finite() else pos, variacao)
 	await quadros(2)
 	if not Ocorrencias.ativa.get("id", -1) == oc.id:
 		erros.append("%s/%s: não ficou ativa" % [tipo, variacao])
@@ -212,7 +212,8 @@ func _da_ocorrencia() -> int:
 
 
 ## Sem `so`, as variações que nascem em qualquer calçada; as presas a um lugar ficam em teste_ocorrencias_lugares.gd.
-func _varrer(tipos: Array, so := []) -> void:
+## `perto`: de onde procurar o lugar, quando a variação serve a mais de um.
+func _varrer(tipos: Array, so := [], perto := Vector3.INF) -> void:
 	await _partida()
 	for tipo: String in tipos:
 		var script: GDScript = load("res://ocorrencias/roteiros/%s.gd" % tipo)
@@ -225,7 +226,7 @@ func _varrer(tipos: Array, so := []) -> void:
 				for modo in ["completo", "aleatorio", "aleatorio"]:
 					_modo = modo
 					var quem := "%s/%s atraso %d %s" % [tipo, v, atraso, modo]
-					if not await _chegar(tipo, v, atraso):
+					if not await _chegar(tipo, v, atraso, perto):
 						Ocorrencias.abandonar()
 						continue
 					var acabou := await _jogar_cena(quem)

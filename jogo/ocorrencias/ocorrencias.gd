@@ -40,6 +40,8 @@ const TIPOS := {
 		"bairros": {"vila_aurora": 0.7, "centro": 0.9, "jardim_palmeiras": 0.3, "vila_operaria": 1.6}},
 	"furto_comercio": {"natureza": "furto em comércio", "prioridade": 2, "peso": 1.3, "horas": [0.0, 1.0, 1.4, 0.7], "fds": 1.0,
 		"bairros": {"vila_aurora": 1.0, "centro": 1.6, "jardim_palmeiras": 0.8, "vila_operaria": 0.7}},
+	"roubo_comercio": {"natureza": "roubo a comércio", "prioridade": 3, "peso": 0.4, "horas": [0.7, 0.7, 1.0, 1.4], "fds": 1.1,
+		"bairros": {"vila_aurora": 1.0, "centro": 1.2}},
 	"roubo_pedestre": {"natureza": "roubo a pedestre em andamento", "prioridade": 3, "peso": 0.9, "horas": [0.8, 0.5, 0.8, 1.5], "fds": 1.1,
 		"bairros": {"vila_aurora": 0.9, "centro": 1.2, "jardim_palmeiras": 0.7, "vila_operaria": 1.2}},
 	"violencia_domestica": {"natureza": "violência doméstica", "prioridade": 3, "peso": 1.1, "horas": [1.0, 0.5, 0.7, 1.5], "fds": 1.4,
@@ -555,7 +557,7 @@ func _registrar_fundo(tipo: String, bairro: String, endereco: String) -> void:
 
 func _gravidade(tipo: String) -> float:
 	return {"perturbacao": 0.02, "atitude_suspeita": 0.02, "acidente_transito": 0.0, "briga_bar": 0.08, "furto_comercio": 0.14,
-		"violencia_domestica": 0.1, "veiculo_localizado": 0.08, "roubo_pedestre": 0.22, "refem": 0.4}.get(tipo, 0.0)
+		"violencia_domestica": 0.1, "veiculo_localizado": 0.08, "roubo_pedestre": 0.22, "roubo_comercio": 0.25, "refem": 0.4}.get(tipo, 0.0)
 
 
 func _somar_crime(bairro: String, quanto: float) -> void:

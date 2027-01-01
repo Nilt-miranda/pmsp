@@ -3,7 +3,7 @@ extends "res://testes/ocorrencias_comum.gd"
 
 
 func teste_tabelas() -> void:
-	igual(Ocorrencias.TIPOS.size(), 9, "tipos do GDD")
+	igual(Ocorrencias.TIPOS.size(), 10, "tipos do GDD e dos lugares da 0.4")
 	for tipo in Ocorrencias.TIPOS:
 		var s: GDScript = load("res://ocorrencias/roteiros/%s.gd" % tipo)
 		igual(s.DESPACHOS.keys(), s.VARIACOES.keys(), tipo + ": um despacho por variação")
